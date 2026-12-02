@@ -39,6 +39,8 @@ class GameMap {
     this.bld = new Int16Array(W * H).fill(-1);
     this.deco = new Uint8Array(W * H);   // 1 = мешки с песком
     this.fieldDir = new Uint8Array(W * H);
+    this.hills = [];
+    this.highGround = new Uint8Array(W * H);
     this.buildings = [];
     this.rng = RNG(seed);
     this.dirtyRects = [];
@@ -98,6 +100,16 @@ class GameMap {
   passablePx(px, py, cls) { return this.passable(Math.floor(px / TILE), Math.floor(py / TILE), cls); }
 
   riverX(y) { return 44 + 5 * Math.sin(y / 13) + 2.5 * Math.sin(y / 5.7 + 1); }
+
+  addHill({ x, y, rx, ry, label }) {
+    this.hills.push({ x, y, rx, ry, label });
+    for (let ty = Math.max(0, y - ry); ty < Math.min(this.H, y + ry); ty++) {
+      for (let tx = Math.max(0, x - rx); tx < Math.min(this.W, x + rx); tx++) {
+        const distance = Math.hypot((tx + 0.5 - x) / rx, (ty + 0.5 - y) / ry);
+        if (distance <= 0.64) this.highGround[this.idx(tx, ty)] = 1;
+      }
+    }
+  }
 
   generate() {
     const W = this.W, H = this.H, seed = this.seed;

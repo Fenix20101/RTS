@@ -49,8 +49,7 @@ function startGame() {
   setTimeout(async () => {
     await ASSETS.load();
     const mission = G.mission;
-    const map = mission.createMap ? mission.createMap() : new GameMap(128, 96, 1944);
-    if (!mission.createMap) map.generate();
+    const map = mission.createMap();
     G.map = map;
     PF.init(map);
     VIS.init(map);

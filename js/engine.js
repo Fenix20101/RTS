@@ -180,7 +180,7 @@ const PF = {
 //  Обзор / туман войны
 // ------------------------------------------------------------
 const VIS = {
-  R: 15,
+  R: 16,
   init(map) {
     const N = map.W * map.H;
     G.vis.player = new Uint32Array(N); G.vis.enemy = new Uint32Array(N);
@@ -214,7 +214,8 @@ const VIS = {
     for (const u of G.units) {
       if (!u.alive || u.side !== side) continue;
       const ux = Math.floor(u.x / TILE), uy = Math.floor(u.y / TILE);
-      const r = u.vision * (u.cls === 'inf' && u.suppression > 50 ? 0.7 : 1);
+      const bonus = m.highGround[m.idx(ux, uy)] ? 3 : 0;
+      const r = (u.vision + bonus) * (u.cls === 'inf' && u.suppression > 50 ? 0.7 : 1);
       const r2 = r * r;
       for (const o of this.offs) {
         if (o.d2 > r2) break;

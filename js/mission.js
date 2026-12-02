@@ -5,6 +5,7 @@
 
 const W_ANG = Math.PI;          // смотрит на запад
 const SW_ANG = Math.PI * 0.78;  // на юго-запад
+const SCOUT_HILL = { x: 23, y: 71, rx: 5, ry: 6, label: 'Разведочная высота' };
 
 const TRAINING_RANGE = {
   title: 'Полигон',
@@ -73,6 +74,7 @@ const TRAINING_RANGE = {
 
 const MISSION = {
   title: 'Демо-миссия «Переправа у Вербовки»',
+  startMessage: 'Отправьте бойца на разведочную высоту у западной дороги. С вершины обзор на 3 клетки дальше.',
   flags: [],
   objectives: [],
   timers: [],
@@ -88,7 +90,16 @@ const MISSION = {
       <li>Захватить штаб на высоте (точка <b>В</b>).</li>
     </ol>
     <p><b>Советы.</b> Пехота в лесу и за мешками с песком получает укрытие и труднее обнаруживается. Снайпер видит дальше всех — используйте его для разведки. Танки уязвимы с бортов и кормы. Грузовик снабжения пополняет боезапас и чинит технику рядом с собой. Северный мост — обходной путь, его охраняет небольшой пост.</p>
+    <p><b>Разведочная высота.</b> Перед переправой попробуйте подняться на холм у западной дороги. Внутри верхнего контура обзор на 3 клетки дальше.</p>
     <p>Ваши силы: ${pf.adj} войска. Противник: ${ef.adj} войска.</p>`;
+  },
+
+  createMap() {
+    const map = new GameMap(128, 96, 1944);
+    map.generate();
+    map.addHill(SCOUT_HILL);
+    map.addHill({ x: 112, y: 22, rx: 14, ry: 11 });
+    return map;
   },
 
   setup() {
@@ -101,6 +112,7 @@ const MISSION = {
       { id: 'C', name: 'Штаб', x: 112, y: 22, r: 3, v: -100, owner: 'enemy', captured: false },
     ];
     this.objectives = [
+      { id: 'scout', text: 'Подняться на разведочную высоту (по желанию)', done: false },
       { id: 'A', text: 'Захватить переправу (А)', done: false },
       { id: 'B', text: 'Захватить деревню (Б)', done: false },
       { id: 'C', text: 'Захватить штаб (В)', done: false },
@@ -212,6 +224,18 @@ const MISSION = {
   },
 
   update(dt) {
+    const scout = this.objectives[0];
+    if (!scout.done && G.units.some(u => {
+      if (!u.alive || u.side !== 'player' || u.cls !== 'inf') return false;
+      const x = Math.floor(u.x / TILE), y = Math.floor(u.y / TILE);
+      return Math.abs(x - SCOUT_HILL.x) < SCOUT_HILL.rx && Math.abs(y - SCOUT_HILL.y) < SCOUT_HILL.ry &&
+        G.map.highGround[G.map.idx(x, y)];
+    })) {
+      scout.done = true;
+      UI.renderObjectives();
+      UI.msg('Высота занята. Боец видит на 3 клетки дальше, пока остаётся на вершине.', 'good',
+        SCOUT_HILL.x * TILE, SCOUT_HILL.y * TILE);
+    }
     for (let i = this.timers.length - 1; i >= 0; i--) {
       if (G.time >= this.timers[i].t) { const t = this.timers[i]; this.timers.splice(i, 1); t.fn(); }
     }

@@ -397,8 +397,32 @@ const R = {
     ctx.putImageData(img, px0, py0);
     ctx.save();
     ctx.beginPath(); ctx.rect(px0, py0, pw, ph); ctx.clip();
+    this.paintHills(ctx);
     this.paintOverlays(tx0 - 2, ty0 - 2, tw + 4, th + 4);
     ctx.restore();
+  },
+
+  paintHills(ctx) {
+    for (const { x, y, rx, ry } of G.map.hills) {
+      ctx.save();
+      ctx.translate(x * TILE, y * TILE);
+      ctx.scale(rx * TILE, ry * TILE);
+      const shade = ctx.createRadialGradient(-0.2, -0.24, 0, 0, 0, 1);
+      shade.addColorStop(0, 'rgba(255,235,167,0.42)');
+      shade.addColorStop(0.55, 'rgba(255,235,167,0.11)');
+      shade.addColorStop(0.84, 'rgba(28,26,13,0.3)');
+      shade.addColorStop(1, 'rgba(28,26,13,0)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.lineWidth = 0.012;
+      for (const radius of [0.64, 0.83, 0.96]) {
+        ctx.strokeStyle = radius === 0.64 ? 'rgba(255,233,172,0.65)' : 'rgba(228,211,148,0.32)';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   },
 
   // ---- маски на сетке клеток (размытые): близость леса и воды ----
@@ -663,7 +687,8 @@ const R = {
     const img = c.createImageData(m.W, m.H);
     for (let i = 0; i < m.W * m.H; i++) {
       const col = this.tileColor(m.terr[i]);
-      img.data[i * 4] = col[0]; img.data[i * 4 + 1] = col[1]; img.data[i * 4 + 2] = col[2]; img.data[i * 4 + 3] = 255;
+      const lift = m.highGround[i] ? 28 : 0;
+      img.data[i * 4] = col[0] + lift; img.data[i * 4 + 1] = col[1] + lift; img.data[i * 4 + 2] = col[2] + lift; img.data[i * 4 + 3] = 255;
     }
     c.putImageData(img, 0, 0);
   },
@@ -969,9 +994,25 @@ const R = {
     // --- поверх ---
     ctx.setTransform(z, 0, 0, z, -c.x * z, -c.y * z);
     this.drawOverlay(ctx);
+    this.drawHillLabels(ctx);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.drawVignette(ctx);
     UI.drawScreen(ctx);
+  },
+  drawHillLabels(ctx) {
+    for (const { x, y, label } of G.map.hills) {
+      if (!label || !G.explored[G.map.idx(x, y)]) continue;
+      const [sx, sy] = ISO(x * TILE, y * TILE, 12);
+      ctx.save();
+      ctx.font = 'bold 10px Arial';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#292318';
+      ctx.fillStyle = '#ffe5a9';
+      ctx.strokeText(label, sx, sy);
+      ctx.fillText(label, sx, sy);
+      ctx.restore();
+    }
   },
   inView(x, y, h = 0) {
     const ix = x - y, iy = (x + y) * 0.5;
