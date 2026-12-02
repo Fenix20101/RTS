@@ -499,7 +499,7 @@ def t34(hr, tr, fac):
     # литая маска и манжета ствола
     T.hull('mant', [(x, y, z) for y in (-0.64, 0.64) for (x, z) in ((0.96, 1.84), (1.25, 1.86), (1.42, 2.02), (1.3, 2.24), (0.95, 2.3))], P, 0.045, smooth_angle=30)
     T.tube('sleeve', (1.38, 0, 2.02), (1.78, 0, 2.02), 0.15, 0.13, P, 18)
-    cupola(T, P, M, -0.62, -0.45, zb + 0.8, 0.36, 0.22, 5)
+    cupola(T, P, M, -0.62, -0.45, zb + 0.8, 0.36, 0.13, 5)
     hatch(T, P, -0.55, 0.45, zb + 0.8, 0.27, name='lh')
     for s in (-1, 1):
         T.tube('vent%d' % s, (-1.05, s * 0.24, zb + 0.74), (-1.05, s * 0.24, zb + 0.9), 0.14, 0.12, P, 14)
@@ -1116,7 +1116,12 @@ def with_details(fn):
         if fn is t34:
             # Вытягиваем верх силуэта, сохраняя основание и ось ствола.
             shoulder = 2.08 * K
+            roof_lift = (2.42 * K - shoulder) * 0.62
             for part in tr.children:
+                # Командирская башенка поднимается вместе с крышей, сохраняя свой профиль.
+                if part.name.startswith('cup'):
+                    part.location.z += roof_lift
+                    continue
                 for vertex in part.data.vertices:
                     vertex.co.z += max(0, vertex.co.z - shoulder) * 0.62
         return m
