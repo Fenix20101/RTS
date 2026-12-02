@@ -1086,10 +1086,17 @@ function explode(x, y, radius, dmg, pen, attacker, big) {
 // ------------------------------------------------------------
 //  Снаряды
 // ------------------------------------------------------------
+const TRACE_FADE_TIME = 0.075;
+
 function updateProjectiles(dt) {
   const arr = G.projectiles;
   for (let i = arr.length - 1; i >= 0; i--) {
     const p = arr[i];
+    if (p.traceLife !== undefined) {
+      p.traceLife -= dt;
+      if (p.traceLife <= 0) arr.splice(i, 1);
+      continue;
+    }
     p.t += dt;
     const k = Math.min(1, p.t / p.T);
     p.x = p.sx + (p.tx - p.sx) * k;
@@ -1103,7 +1110,8 @@ function updateProjectiles(dt) {
       spawnParticle('smoke', p.x, p.y, { size: rand(2, 4), life: rand(0.4, 0.8), z: p.zc || 6 });
     }
     if (k >= 1) {
-      arr.splice(i, 1);
+      if (p.kind === 'grenade') arr.splice(i, 1);
+      else p.traceLife = TRACE_FADE_TIME;
       impact(p);
     }
   }
@@ -1125,8 +1133,14 @@ function impact(p) {
       if (t.cls === 'veh') { if (d.pen < (t.armor.s || 0)) dmg = 0; else dmg *= 0.5; }
       applyDamage(t, dmg, p.owner);
       if (t.cls === 'inf') bloodFX(t.x, t.y, p.sx, p.sy);
-    } else if (Math.random() < 0.35) {
-      spawnParticle('dust', p.tx, p.ty, { size: 2, life: 0.35, vz: 12 });
+      else if (t.cls === 'veh') {
+        spawnParticle('spark', p.tx, p.ty, { size: 2, life: 0.18, z: 5, vz: 35, vx: rand(-30, 30), vy: rand(-30, 30) });
+      }
+    } else {
+      spawnParticle('dust', p.tx, p.ty, { size: 3.5, life: 0.38, vz: 26 });
+      for (let i = 0; i < 3; i++) {
+        spawnParticle('debris', p.tx, p.ty, { size: rand(1.1, 2), life: rand(0.22, 0.4), z: 1, vz: rand(36, 65), vx: rand(-23, 23), vy: rand(-23, 23) });
+      }
     }
     // пуля летит дальше и задевает всех на линии огня: стоящую пехоту очередь косит рядами
     bulletLine(p);
@@ -1146,11 +1160,11 @@ function impact(p) {
   if (p.hit && p.target && p.target.alive) {
     resolveAP(p);
     if (d.splash) explode(p.tx, p.ty, d.splash * TILE, d.softDmg || 20, 5, p.owner, false);
-    explosionFX(p.tx, p.ty, 0.5, false);
+    else explosionFX(p.tx, p.ty, 0.5, false);
   } else {
     // промах — разрыв на земле
     if (d.softSplash || d.splash) explode(p.tx, p.ty, (d.softSplash || d.splash) * TILE * 0.8, (d.softDmg || 20) * 0.7, 5, p.owner, false);
-    else { for (let i = 0; i < 5; i++) spawnParticle('dust', p.tx, p.ty, { size: rand(3, 6), life: rand(0.5, 1), vx: rand(-15, 15), vy: rand(-15, 15), vz: rand(5, 20) }); }
+    else explosionFX(p.tx, p.ty, 0.5, false);
   }
   AUDIO.play('explode_small', p.tx, p.ty);
 }
@@ -1164,6 +1178,11 @@ function spawnParticle(type, x, y, o = {}) {
 }
 function explosionFX(x, y, scale, fire) {
   spawnParticle('flash', x, y, { size: 16 * scale, life: 0.15, z: 5 });
+  spawnParticle('blastRing', x, y, { size: 48 * scale, life: 0.34 });
+  for (let i = 0; i < 6 * scale; i++) {
+    const angle = rand(0, Math.PI * 2), speed = rand(45, 115) * scale;
+    spawnParticle('spark', x, y, { size: rand(1.4, 2.5), life: rand(0.2, 0.55), z: 4, vz: rand(35, 100), vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+  }
   for (let i = 0; i < 10 * scale; i++) {   // пылевое кольцо по земле
     const a = Math.random() * 6.283, v = rand(40, 70) * scale;
     spawnParticle('dust', x, y, { size: rand(4, 7) * scale, life: rand(0.8, 1.6), vx: Math.cos(a) * v, vy: Math.sin(a) * v, z: 1, vz: rand(2, 8) });

@@ -1665,24 +1665,34 @@ const R = {
       if (!this.inView(p.x, p.y, 120)) continue;
       if (!VIS.pxVisible('player', p.x, p.y) && !VIS.pxVisible('player', p.sx, p.sy) && !VIS.pxVisible('player', p.tx, p.ty)) continue;
       const k = Math.min(1, p.t / p.T);
-      if (p.kind === 'arty' || p.kind === 'grenade') {
-        const z0 = p.kind === 'arty' ? 8 : 6;
+      if (p.kind === 'grenade') {
         const [gx, gy] = ISO(p.x, p.y, 0);
         ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(gx, gy, 2.5, 1.3, 0, 0, 7); ctx.fill();
-        const [ax, ay] = ISO(p.x, p.y, (p.z || 0) + z0 * (1 - k));
-        ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.arc(ax, ay, p.kind === 'arty' ? 2.6 : 1.8, 0, 7); ctx.fill();
+        const [ax, ay] = ISO(p.x, p.y, (p.z || 0) + 6 * (1 - k));
+        ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.arc(ax, ay, 1.8, 0, 7); ctx.fill();
         continue;
       }
-      const z0 = p.z0 || 8, z1 = 5;
-      const z = z0 + (z1 - z0) * k;
+      const z0 = p.z0 || 8, z1 = p.kind === 'arty' ? 0 : 5;
+      const arc = p.kind === 'arty' ? 4 * p.h : 0;
+      const z = z0 + (z1 - z0) * k + arc * k * (1 - k);
       const dx = p.tx - p.sx, dy = p.ty - p.sy, l = Math.hypot(dx, dy) || 1;
-      const tail = p.kind === 'bullet' ? 12 : 18;
+      const bullet = p.kind === 'bullet';
+      const tail = bullet ? 34 : 50;
+      const tailK = Math.max(0, k - tail / l);
+      const tailZ = z0 + (z1 - z0) * tailK + arc * tailK * (1 - tailK);
       const [hx, hy] = ISO(p.x, p.y, z);
-      const [tx, ty] = ISO(p.x - dx / l * tail, p.y - dy / l * tail, z);
+      const [tx, ty] = ISO(p.sx + dx * tailK, p.sy + dy * tailK, tailZ);
+      if (hx === tx && hy === ty) continue;
       p.zc = z;
-      ctx.strokeStyle = p.kind === 'bullet' ? 'rgba(255,230,150,0.75)' : p.kind === 'rocket' ? 'rgba(255,170,80,0.95)' : 'rgba(255,240,190,0.95)';
-      ctx.lineWidth = p.kind === 'bullet' ? 0.9 : 2;
+      const glow = ctx.createLinearGradient(tx, ty, hx, hy);
+      glow.addColorStop(0, 'rgba(255,150,45,0)');
+      glow.addColorStop(0.65, p.kind === 'rocket' ? '#ff873d' : '#ffc054');
+      glow.addColorStop(1, '#fff3ce');
+      ctx.globalAlpha = p.traceLife === undefined ? 1 : p.traceLife / TRACE_FADE_TIME;
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = bullet ? 1.5 : 2.8;
       ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.globalAlpha = 1;
     }
   },
 
@@ -1743,6 +1753,13 @@ const R = {
         ctx.globalAlpha = 0.55 * k;
         const sz = p.size * (2.4 + (1 - k) * 1.5);
         ctx.drawImage(FX.dust[v % 2], x - sz / 2, y - sz / 2, sz, sz);
+      } else if (p.type === 'blastRing') {
+        if (!VIS.pxVisible('player', p.x, p.y)) continue;
+        const radius = p.size * (0.25 + 0.75 * (1 - k));
+        ctx.globalAlpha = 0.48 * k * k;
+        ctx.strokeStyle = '#dfc098';
+        ctx.lineWidth = 2.5 * k + 0.5;
+        ctx.beginPath(); ctx.ellipse(x, y, radius, radius * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
       } else if (p.type === 'debris') {
         ctx.globalAlpha = Math.min(1, k * 2); ctx.fillStyle = '#2a2420';
         ctx.fillRect(x, y, p.size, p.size);
