@@ -1,6 +1,11 @@
 # Модели техники в метрах по реальным размерам. Выполняется внутри blender_units.py (exec),
 # поэтому Builder, mat_paint, mat_flat и др. уже определены.
 # Оси: x — вперёд от центра корпуса, y — вправо, z — вверх от земли. 1 м = K игровых единиц.
+# Фотографии для сверки внешних деталей:
+# Pz.IV Ausf.H — https://www.deutsches-wehrkundearchiv.de/app/download/5805034140/A0010.pdf#page=6
+# M26 (1945) — https://www.ww2online.org/image/american-m-26-pershing-tank-germany-1945
+# Т-34-85 — https://tankmuseum.org/tank-nuts/tank-collection/t-34-85
+# ИС-2 (1945) — https://archive74.ru/sites/default/files/sites/default/files/ПУТЬ%20К%20ПОБЕДЕ.%20СПб.%2C%202020.pdf#page=8
 
 K = 4.42
 
@@ -45,6 +50,11 @@ def running_gear(B, P, M, y_out, tw, wheels, spr, idl, rollers, ww=None, thk=0.0
         for i, (x, r, dy) in enumerate(wheels):
             wy = side * (y_out - tw / 2 - dy)
             B.roadwheel('rw%d_%d' % (side, i), x, wy, r + thk, r, ww, M['rubber'], disc, side)
+            face = wy + side * (ww / 2 + 0.012)
+            for j in range(6):
+                a = j * math.tau / 6
+                bx, bz = x + math.cos(a) * r * 0.48, r + thk + math.sin(a) * r * 0.48
+                B.tube('hub_bolt', (bx, face, bz), (bx, face + side * 0.027, bz), 0.025, 0.022, M['steel'], 6)
             circ.append((x, r + thk, r))
         for nm, c in (('spr', spr), ('idl', idl)):
             x, z, r = c
@@ -937,9 +947,18 @@ def kit_weld(B, P, p0, p1):
 
 
 # ---------- по машинам
+def deck_louvres(B, P, x0, x1, y0, y1, top, count):
+    pitch = (x1 - x0) / count
+    for i in range(count):
+        x = x0 + (i + 0.2) * pitch
+        B.box('louvre', x, x + pitch * 0.48, y0, y1, top - 0.012, top + 0.022, P, 0.005)
+
+
 def det_tiger(B, T, P, M, fac):
     cv = M['canvas_' + fac]
     for s in (-1, 1):
+        y0, y1 = sorted((s * 0.23, s * 0.77))
+        deck_louvres(B, P, -1.92, -1.23, y0, y1, 1.90, 6)
         kit_periscope(B, P, M, 2.2, s * 0.75, 1.86)
         kit_tools(B, M, -1.0, s * 1.68, 1.16, s)               # на крыльях
         kit_bolts(B, P, -2.9, 2.3, s * 1.6, 1.8, 18, s)          # крыша на болтах по кромке
@@ -954,7 +973,9 @@ def det_tiger(B, T, P, M, fac):
 
 def det_pz4(B, T, P, M, fac):
     cv = M['canvas_' + fac]
+    deck_louvres(B, P, -2.57, -1.43, -0.75, 0.75, 1.75, 9)
     for s in (-1, 1):
+        kit_bolts(B, M['steel'], -2.33, 2.08, s * 1.647, 1.48, 10, s, r=0.036)
         kit_periscope(B, P, M, 2.15, s * 0.6, 1.72)
     kit_tarp(B, M, cv, -2.75, -1.0, 1.0, 1.72, 0.15)
     kit_jerrycan(B, M['can_ger'], M, -2.2, 0.75, 1.72); kit_jerrycan(B, M['can_ger'], M, -2.2, 0.55, 1.72)
@@ -970,6 +991,8 @@ def det_pz4(B, T, P, M, fac):
 
 def det_luchs(B, T, P, M, fac):
     cv = M['canvas_' + fac]
+    deck_louvres(B, P, -2.07, -1.23, -0.66, 0.66, 1.55, 7)
+    B.box('visor_slot', 1.82, 1.835, -0.65, -0.4, 1.312, 1.345, M['dark'], 0)
     kit_tarp(B, M, cv, -2.15, -0.9, 0.9, 1.52, 0.13)
     kit_jerrycan(B, M['can_ger'], M, -1.6, 0.95, 1.52); kit_jerrycan(B, M['can_ger'], M, -1.6, -0.95, 1.52)
     kit_tools(B, M, -0.9, -1.02, 1.53, -1)
@@ -980,6 +1003,7 @@ def det_luchs(B, T, P, M, fac):
 
 def det_sherman(B, T, P, M, fac):
     cv = M['canvas_' + fac]
+    deck_louvres(B, P, -2.43, -1.33, -0.9, 0.9, 2.03, 10)
     for s in (-1, 1):
         kit_links_side(B, M, 0.45, s * 1.31, 1.2, 4, s)
         kit_jerrycan(B, M['can_usa'], M, -2.95, s * 0.75, 0.98, False)
@@ -996,6 +1020,7 @@ def det_sherman(B, T, P, M, fac):
 
 def det_stuart(B, T, P, M, fac):
     cv = M['canvas_' + fac]
+    deck_louvres(B, P, -2.07, -1.13, -0.65, 0.65, 1.63, 8)
     kit_tarp(B, M, cv, -2.15, -0.8, 0.8, 1.6, 0.13)
     kit_jerrycan(B, M['can_usa'], M, -2.42, 0.5, 0.92, False); kit_jerrycan(B, M['can_usa'], M, -2.42, -0.5, 0.92, False)
     kit_tools(B, M, -0.9, 0.78, 1.6, 1)
@@ -1008,6 +1033,8 @@ def det_stuart(B, T, P, M, fac):
 
 def det_pershing(B, T, P, M, fac):
     cv = M['canvas_' + fac]
+    for y0, y1 in ((-1.05, -0.07), (0.07, 1.05)):
+        deck_louvres(B, P, -2.77, -1.23, y0, y1, 1.88, 12)
     for s in (-1, 1):
         kit_tools(B, M, 0.0, s * 1.6, 1.04, s)
         kit_jerrycan(B, M['can_usa'], M, -2.75, s * 1.62, 1.04)
@@ -1021,11 +1048,12 @@ def det_pershing(B, T, P, M, fac):
 
 def det_t34(B, T, P, M, fac):
     cv = M['canvas_' + fac]
+    deck_louvres(B, P, -2.27, -1.23, -0.71, 0.71, 1.65, 9)
     for s in (-1, 1):
         kit_box(B, P, M, 0.9, 1.6, s * 1.18, s * 1.48, 0.93, 1.25)    # ящики ЗИП на надгусеничных полках
         kit_cable_loops(B, M, -1.9, 0.6, s * 1.42, 1.07)
         kit_weld(B, P, (-2.4, s * 1.0, 1.62), (1.85, s * 1.0, 1.62))
-    kit_tarp(B, M, cv, -2.15, -0.85, 0.85, 1.62, 0.15)
+    kit_tarp(B, M, cv, -2.64, -0.7, 0.7, 1.52, 0.12)
     kit_bolt_frame(B, P, -2.3, -1.2, -0.75, 0.75, 1.65)
     kit_bolts_top(B, P, [(-2.6, y) for y in (-0.6, -0.3, 0.0, 0.3, 0.6)], 1.55)
     kit_tools(B, M, -0.2, -1.32, 1.12, -1)
@@ -1036,6 +1064,7 @@ def det_t34(B, T, P, M, fac):
 
 def det_is2(B, T, P, M, fac):
     cv = M['canvas_' + fac]
+    deck_louvres(B, P, -2.57, -1.38, -0.8, 0.8, 1.65, 10)
     for s in (-1, 1):
         kit_links_flat(B, M, 2.62, s * 1.34, s * 1.6, 1.03, 3) if s > 0 else kit_links_flat(B, M, 2.62, -1.6, -1.34, 1.03, 3)
         kit_bolts(B, P, -2.7, 2.2, s * 1.15, 1.58, 20, s)
@@ -1052,6 +1081,7 @@ def det_is2(B, T, P, M, fac):
 
 def det_t70(B, T, P, M, fac):
     cv = M['canvas_' + fac]
+    deck_louvres(B, P, -1.87, -1.03, -0.56, 0.56, 1.33, 7)
     kit_tarp(B, M, cv, -1.75, -0.75, 0.75, 1.3, 0.12)
     kit_tools(B, M, -1.2, 1.09, 0.85, 1)
     kit_box(B, P, M, 0.6, 1.2, -1.0, -1.18, 0.85, 1.08)

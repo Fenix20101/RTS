@@ -934,8 +934,13 @@ def main():
                 render_set(sc, r, name + '_' + pose, True, IDIRS)
             print('DONE', name, round(time.time() - t0, 1), 's', flush=True)
             continue
-        sc = setup_scene(); MATS.clear()
         vk, fn = VEHICLES[name]
+        if vk == 'tank':
+            S = 4.0
+            sc = setup_scene(400, 320, 16)
+        else:
+            sc = setup_scene()
+        MATS.clear()
         if vk == 'tank':
             hr, tr = make_root('hull'), make_root('tur')
             m = fn(hr, tr, fac)
@@ -949,6 +954,7 @@ def main():
             render_set(sc, r, name + '_h', True)
         if m:   # в игровых единицах
             out = {}
+            if vk == 'tank': out['scale'] = S
             if 'to' in m: out['to'] = [round(v * K, 2) for v in m['to']]
             out['mr'] = round(m['mr'] * K, 2); out['mz'] = round(m['mz'] * K, 2)
             meta[name] = out

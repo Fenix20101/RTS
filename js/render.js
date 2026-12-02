@@ -172,6 +172,9 @@ const R = {
             s: 1.1 + hash2(x, y, k * 3 + 13) * 0.5, v: kind < 0.35 ? 5 + Math.floor(kind / 0.35 * 3) : Math.floor((kind - 0.35) / 0.65 * 5), tx: x, ty: y,
           });
         }
+      } else if (t === T.GRASS && hash2(x, y, m.seed + 67) < 0.018) {
+        this.trees.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, s: 0.65 + hash2(x, y, 81) * 0.4,
+          v: Math.floor(hash2(x, y, 82) * 5), tx: x, ty: y });
       }
     }
     this.makeScrub();
@@ -180,8 +183,11 @@ const R = {
       if (t.tuft === 6 || t.tuft === 7) return rd > 2.15;
       return rd > (t.tuft !== undefined ? 3.3 : 3.9);
     });
-    const keep = new Set(this.trees);
-    for (let k = 0; k < this.vegGrid.length; k++) { const l = this.vegGrid[k]; if (l) this.vegGrid[k] = l.filter(o => keep.has(o)); }
+    this.vegGrid = new Array(m.W * m.H);
+    for (const tree of this.trees) {
+      const i = m.idx(tree.tx, tree.ty);
+      (this.vegGrid[i] ||= []).push(tree);
+    }
   },
   // ---- кустарник и трава: заросли у дорог, живые изгороди у полей, подлесок на опушках,
   //      высокая трава на лугах, камыш у воды. m.scrub: 1 — кусты, 2 — высокая трава, 3 — камыш
@@ -213,8 +219,7 @@ const R = {
       }
     }
     // объекты растительности: кусты кучно, разного размера, пучки травы между ними
-    this.vegGrid = new Array(W * H);
-    const add = (o) => { this.trees.push(o); (this.vegGrid[o.ty * W + o.tx] = this.vegGrid[o.ty * W + o.tx] || []).push(o); };
+    const add = (o) => this.trees.push(o);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const v = sc[y * W + x];
       if (!v) continue;
@@ -264,15 +269,26 @@ const R = {
       }
     }
   },
-  // техника подминает кусты и траву
-  flattenVeg(x, y, r) {
+  // Техника подминает кусты и траву, танки также валят одиночные деревья.
+  flattenVeg(x, y, r, tankAngle) {
     const m = G.map, g = this.vegGrid;
     if (!g) return;
-    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
-    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
-      const list = g[(ty + oy) * m.W + tx + ox];
-      if (!list) continue;
-      for (const o of list) if (!o.dead && Math.hypot(o.x - x, o.y - y) < r) o.dead = true;
+    for (let ty = Math.max(0, Math.floor((y - r) / TILE)); ty < m.H && ty <= Math.floor((y + r) / TILE); ty++) {
+      for (let tx = Math.max(0, Math.floor((x - r) / TILE)); tx < m.W && tx <= Math.floor((x + r) / TILE); tx++) {
+        const list = g[m.idx(tx, ty)];
+        if (!list) continue;
+        for (const o of list) {
+          if (o.dead || o.fallen !== undefined || Math.hypot(o.x - x, o.y - y) >= r) continue;
+          if (!o.bush || o.young) {
+            if (tankAngle === undefined || m.get(tx, ty) === T.FOREST) continue;
+            const [dx, dy] = ISO(Math.cos(tankAngle), Math.sin(tankAngle));
+            const angle = Math.atan2(dy, dx) + Math.PI / 2;
+            o.fallen = angle > Math.PI ? angle - 2 * Math.PI : angle;
+            o.fallStarted = G.time;
+            spawnParticle('dust', o.x, o.y, { size: 5, life: 0.55, vz: 12 });
+          } else o.dead = true;
+        }
+      }
     }
   },
   removeTreesIn(tx0, ty0, tw, th) {
@@ -280,7 +296,9 @@ const R = {
     this.trees = this.trees.filter(t => {
       if (t.tx < tx0 || t.ty < ty0 || t.tx >= tx0 + tw || t.ty >= ty0 + th) return true;
       const tt = m.get(t.tx, t.ty);
-      return tt === T.FOREST || (t.bush && (tt === T.GRASS || tt === T.SAND));
+      const keep = tt === T.FOREST || tt === T.GRASS || (t.bush && tt === T.SAND);
+      if (!keep) t.dead = true;
+      return keep;
     });
   },
 
@@ -984,7 +1002,7 @@ const R = {
       if (t.dead || (t.tuft !== undefined && !grassOK)) continue;
       if (!this.inView(t.x, t.y, 50)) continue;
       if (!G.explored[t.ty * m.W + t.tx]) continue;
-      out.push({ d: t.x + t.y, draw: () => this.drawTree(ctx, t, occ[t.ty * m.W + t.tx]) });
+      out.push({ d: t.x + t.y - (t.fallen === undefined ? 0 : TILE), draw: () => this.drawTree(ctx, t, occ[t.ty * m.W + t.tx]) });
     }
     for (const b of m.buildings) {
       if (b.destroyed) continue;
@@ -1090,7 +1108,7 @@ const R = {
 
   // ---------------- деревья и дома ----------------
   drawTree(ctx, t, seeThrough) {
-    const [ix, iy] = ISO(t.x, t.y);
+    let [ix, iy] = ISO(t.x, t.y);
     if (t.tuft !== undefined) {
       const spr = this.tuftSprites[t.tuft], w = 12 * t.s, h = 10.5 * t.s;
       ctx.drawImage(spr, ix - w / 2, iy - h * 0.93, w, h);
@@ -1115,7 +1133,14 @@ const R = {
       ctx.drawImage(this.bushMips[vI][lv], e.x / q, e.y / q, e.w / q, e.h / q, ix - ww / 2, iy - hh + 2.5, ww, hh);
       return;
     }
-    if (seeThrough && !t.bush) ctx.globalAlpha = 0.38;
+    if (t.fallen !== undefined) {
+      const fall = Math.min(1, (G.time - t.fallStarted) / 0.4) ** 2;
+      ctx.save();
+      ctx.translate(ix, iy);
+      ctx.rotate(t.fallen * fall);
+      ctx.scale(1 - 0.35 * fall, 1 - 0.3 * fall);
+      ix = iy = 0;
+    } else if (seeThrough && !t.bush) ctx.globalAlpha = 0.38;
     const A = ASSETS.trees;
     if (A) {
       const kind = t.v < 5 ? 'leafy' : t.v < 8 ? 'pine' : 'bush';
@@ -1135,6 +1160,7 @@ const R = {
       const w = 32 * t.s, h = 48 * t.s;
       ctx.drawImage(spr, ix - w / 2, iy - h * 0.96, w, h);
     }
+    if (t.fallen !== undefined) ctx.restore();
     ctx.globalAlpha = 1;
   },
 

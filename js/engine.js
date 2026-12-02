@@ -689,7 +689,7 @@ class Unit {
   }
 
   crush() {
-    if (this.speed < 1 || this.tpl.truck && false) return;
+    if (this.curSpd <= 0) return;
     // заборы, стога, телеги, проволока под гусеницами
     const m = G.map;
     if (m.propGrid) {
@@ -707,7 +707,9 @@ class Unit {
       }
     }
     if (m.blocksDirty) { m.blocksDirty = false; m.rebuildBlocks(); }
-    if (typeof R !== 'undefined' && R.flattenVeg) R.flattenVeg(this.x, this.y, this.radius + 3);
+    if (typeof R !== 'undefined' && R.flattenVeg) {
+      R.flattenVeg(this.x, this.y, this.radius + 3, this.hasTurret ? this.angle : undefined);
+    }
     for (const e of G.units) {
       if (!e.alive || e.cls !== 'inf' || e.side === this.side) continue;
       if (Math.abs(e.x - this.x) > 16 || Math.abs(e.y - this.y) > 16) continue;
@@ -1336,7 +1338,11 @@ function commandMove(units, x, y, amove) {
 
 function spawnUnit(type, side, tx, ty, angle) {
   const cls = BASE[type].cls;
-  const p = G.map.nearestPassable(Math.floor(tx), Math.floor(ty), cls, 10) || [tx, ty];
+  const m = G.map;
+  const x = Math.floor(tx), y = Math.floor(ty);
+  const occupied = cls === 'inf' ? new Set(G.units.filter(u => u.alive).map(u => m.idx(u.tileX, u.tileY))) : null;
+  const safe = occupied ? m.infantrySpawnTile(x, y, occupied) : null;
+  const p = safe || m.nearestPassable(x, y, cls, 10) || [tx, ty];
   const u = new Unit(type, side, (p[0] + 0.5) * TILE + rand(-3, 3), (p[1] + 0.5) * TILE + rand(-3, 3), angle);
   G.units.push(u);
   return u;

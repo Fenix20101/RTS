@@ -46,7 +46,12 @@ class GameMap {
   idx(x, y) { return y * this.W + x; }
   inb(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H; }
   get(x, y) { return this.inb(x, y) ? this.terr[y * this.W + x] : T.WATER; }
-  set(x, y, t) { if (this.inb(x, y)) this.terr[y * this.W + x] = t; }
+  set(x, y, t) {
+    if (!this.inb(x, y)) return;
+    const i = this.idx(x, y);
+    if ((MOVE_COST.inf[this.terr[i]] > 0) !== (MOVE_COST.inf[t] > 0)) this.infantrySpawnArea = null;
+    this.terr[i] = t;
+  }
   costCls(cls) { return cls === 'inf' ? MOVE_COST.inf : MOVE_COST.veh; }
   cost(x, y, cls) {
     if (!this.inb(x, y)) return 0;
@@ -79,6 +84,7 @@ class GameMap {
   }
   // заграждения для пехоты: целые заборы и проволока; сломанные танком — уже не мешают
   rebuildBlocks() {
+    this.infantrySpawnArea = null;
     const N = this.W * this.H;
     this.fenceH = new Uint8Array(N); this.fenceV = new Uint8Array(N); this.wireT = new Uint8Array(N);
     for (const p of this.props || []) {
@@ -328,14 +334,14 @@ class GameMap {
   }
 
   // ближайшая проходимая клетка
-  nearestPassable(tx, ty, cls, maxR = 12) {
+  nearestPassable(tx, ty, cls, maxR = 12, accept = () => true) {
     tx = Math.max(0, Math.min(this.W - 1, tx)); ty = Math.max(0, Math.min(this.H - 1, ty));
-    if (this.passable(tx, ty, cls)) return [tx, ty];
+    if (this.passable(tx, ty, cls) && accept(tx, ty)) return [tx, ty];
     for (let r = 1; r <= maxR; r++) {
       let best = null, bd = 1e9;
       for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) {
         if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r) continue;
-        if (this.passable(x, y, cls)) {
+        if (this.passable(x, y, cls) && accept(x, y)) {
           const d = (x - tx) ** 2 + (y - ty) ** 2;
           if (d < bd) { bd = d; best = [x, y]; }
         }
@@ -343,6 +349,38 @@ class GameMap {
       if (best) return best;
     }
     return null;
+  }
+
+  infantrySpawnTile(tx, ty, occupied) {
+    // Учитываем проходы между клетками, чтобы замкнутые дворы не были точками высадки.
+    if (!this.infantrySpawnArea) {
+      const areas = new Uint32Array(this.W * this.H);
+      let largest = 0, largestSize = 0, area = 0;
+      const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) {
+        const start = this.idx(x, y);
+        if (areas[start] || !this.passable(x, y, 'inf')) continue;
+        areas[start] = ++area;
+        const queue = [start];
+        for (let i = 0; i < queue.length; i++) {
+          const cx = queue[i] % this.W, cy = Math.floor(queue[i] / this.W);
+          for (const [dx, dy] of directions) {
+            const nx = cx + dx, ny = cy + dy, next = this.idx(nx, ny);
+            if (!this.passable(nx, ny, 'inf') || areas[next] || this.fenceBetween(cx, cy, nx, ny)) continue;
+            areas[next] = area;
+            queue.push(next);
+          }
+        }
+        if (queue.length > largestSize) {
+          largest = area;
+          largestSize = queue.length;
+        }
+      }
+      this.infantrySpawnArea = areas.map(id => Number(id !== 0 && id === largest));
+    }
+    const open = (x, y) => this.infantrySpawnArea[this.idx(x, y)];
+    return this.nearestPassable(tx, ty, 'inf', 10, (x, y) => open(x, y) && !occupied.has(this.idx(x, y))) ||
+           this.nearestPassable(tx, ty, 'inf', Math.max(this.W, this.H), open);
   }
 
   damageBuilding(id, dmg) {

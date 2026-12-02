@@ -5,7 +5,7 @@ import sys, os, re, json, glob
 from PIL import Image
 
 RAW, OUT = sys.argv[1], sys.argv[2]
-FILT = sys.argv[3] if len(sys.argv) > 3 else ''
+FILTERS = sys.argv[3].split(',') if len(sys.argv) > 3 and sys.argv[3] else []
 S = 3.0
 os.makedirs(os.path.join(OUT, 'units'), exist_ok=True)
 
@@ -13,13 +13,13 @@ files = sorted(glob.glob(os.path.join(RAW, '*.png')))
 models = {}
 for f in files:
     m = re.match(r'(.+)_([a-z0-9]+)_(\d+)\.png$', os.path.basename(f))
-    if m and FILT in m.group(1):
+    if m and (not FILTERS or any(f in m.group(1) for f in FILTERS)):
         models.setdefault(m.group(1), {}).setdefault(m.group(2), {})[int(m.group(3))] = f
 
 meta = {}
 total = 0
 js = os.path.join(OUT, 'units.js')
-if FILT and os.path.exists(js):   # дополнить существующий список
+if FILTERS and os.path.exists(js):   # дополнить существующий список
     txt = open(js, encoding='utf-8').read()
     meta = json.loads(txt[txt.index('{'):txt.rindex('}') + 1])['m']
 extra = {}
@@ -55,12 +55,13 @@ for name, parts in sorted(models.items()):
         px, py = pos[k]
         atlas.paste(im, (px, py))
         rec = [px, py, im.width, im.height, round(ax, 1), round(ay, 1)]
-        if '_inf_' in name: rec.append(5.0)   # пехота отрендерена крупнее (5 px на единицу)
+        scale = extra.get(name, {}).get('scale', 5.0 if '_inf_' in name else S)
+        if scale != S: rec.append(scale)
         entry.setdefault(part, [None] * (max(parts[part]) + 1))[i] = rec
     path = os.path.join(OUT, 'units', name + '.webp')
     atlas.save(path, 'WEBP', quality=90, method=4)
     total += os.path.getsize(path)
-    entry.update(extra.get(name, {}))   # смещение башни, вынос и высота дульного среза
+    entry.update({k: v for k, v in extra.get(name, {}).items() if k != 'scale'})
     meta[name] = entry
     print(name, atlas.size, os.path.getsize(path) // 1024, 'KB')
 
