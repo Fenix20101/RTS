@@ -44,7 +44,7 @@ const UI = {
     this.$('btn-restart').onclick = () => location.reload();
     this.$('hud').classList.remove('hidden');
     this.renderObjectives();
-    this.$('mission-title').textContent = MISSION.title;
+    this.$('mission-title').textContent = G.mission.title;
   },
 
   // ---------------- сообщения ----------------
@@ -63,7 +63,7 @@ const UI = {
   },
   renderObjectives() {
     const el = this.$('objectives');
-    el.innerHTML = MISSION.objectives.map(o => `<div class="obj ${o.done ? 'done' : ''}">${o.done ? '☑' : '☐'} ${o.text}</div>`).join('');
+    el.innerHTML = G.mission.objectives.map(o => `<div class="obj ${o.done ? 'done' : ''}">${o.done ? '☑' : '☐'} ${o.text}</div>`).join('');
   },
 
   // ---------------- мышь ----------------
@@ -362,7 +362,7 @@ const UI = {
     ctx.beginPath();
     [[0, 0], [m.W, 0], [m.W, m.H], [0, m.H]].forEach(([tx, ty], i) => { const [x, y] = this.miniPt(tx, ty); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
     ctx.closePath(); ctx.stroke();
-    for (const f of MISSION.flags) {
+    for (const f of G.mission.flags) {
       const [x, y] = this.miniPt(f.x + 0.5, f.y + 0.5);
       ctx.fillStyle = f.owner === 'player' ? '#5fd35f' : f.owner === 'enemy' ? '#e05a4a' : '#ddd';
       ctx.fillRect(x - 3, y - 3, 6, 6);
@@ -500,7 +500,7 @@ const UI = {
       <div>Время операции: <b>${Math.floor(t / 60)} мин ${t % 60} с</b></div>
       <div>Уничтожено противника: <b>${G.stats.player.kills}</b></div>
       <div>Наши потери: <b>${G.stats.player.lost}</b></div>
-      <div>Захвачено точек: <b>${MISSION.flags.filter(f => f.owner === 'player').length} / ${MISSION.flags.length}</b></div>
+      <div>Захвачено точек: <b>${G.mission.flags.filter(f => f.owner === 'player').length} / ${G.mission.flags.length}</b></div>
       <p>${win ? 'Штаб противника захвачен, переправа в наших руках. Демо-миссия пройдена!' : 'Наступление захлебнулось. Попробуйте другой путь — например, через северный мост — и используйте разведку.'}</p>`;
     el.classList.remove('hidden');
   },

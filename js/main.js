@@ -8,6 +8,7 @@ const MENU = {
   init() {
     this.render();
     document.getElementById('btn-start').onclick = () => this.toBriefing();
+    document.getElementById('btn-range').onclick = () => this.toBriefing(TRAINING_RANGE);
     document.getElementById('btn-go').onclick = () => startGame();
   },
   render() {
@@ -30,13 +31,14 @@ const MENU = {
     }).join('');
     document.getElementById('roster').innerHTML = `<tr><th></th><th>${FACTIONS[this.player].name}</th><th>${FACTIONS[this.enemy].name}</th></tr>` + roster;
   },
-  toBriefing() {
+  toBriefing(mission = MISSION) {
+    G.mission = mission;
     G.sides.player.faction = this.player;
     G.sides.enemy.faction = this.enemy;
     document.getElementById('menu').classList.add('hidden');
     document.getElementById('briefing').classList.remove('hidden');
-    document.getElementById('brief-title').textContent = MISSION.title;
-    document.getElementById('brief-text').innerHTML = MISSION.briefing();
+    document.getElementById('brief-title').textContent = mission.title;
+    document.getElementById('brief-text').innerHTML = mission.briefing();
   },
 };
 
@@ -46,20 +48,22 @@ function startGame() {
   br.querySelector('#btn-go').textContent = 'Загрузка карты…';
   setTimeout(async () => {
     await ASSETS.load();
-    const map = new GameMap(128, 96, 1944);
-    map.generate();
+    const mission = G.mission;
+    const map = mission.createMap ? mission.createMap() : new GameMap(128, 96, 1944);
+    if (!mission.createMap) map.generate();
     G.map = map;
     PF.init(map);
     VIS.init(map);
-    MISSION.setup();
+    mission.setup();
     PF.rebuildObs();
     R.init(document.getElementById('game'));
     UI.initGame();
     R.cam.z = 1.6;
-    R.centerOn(22 * TILE, 76 * TILE);
+    const [cx, cy] = mission.camera || [22, 76];
+    R.centerOn(cx * TILE, cy * TILE);
     VIS.compute('player'); VIS.compute('enemy'); R.updateFog();
     br.classList.add('hidden');
-    UI.msg('Командование: захватите переправу у Вербовки. Удачи!', 'info', 16 * TILE, 80 * TILE);
+    UI.msg(mission.startMessage || 'Командование: захватите переправу у Вербовки. Удачи!', 'info', cx * TILE, cy * TILE);
     lastT = performance.now();
     requestAnimationFrame(frame);
   }, 30);
@@ -80,7 +84,7 @@ function step(dt) {
     R.updateFog();
   }
   AI.update(dt);
-  MISSION.update(dt);
+  G.mission.update(dt);
   cleanT -= dt;
   if (cleanT <= 0) { cleanT = 1; G.units = G.units.filter(u => u.alive); }
 }

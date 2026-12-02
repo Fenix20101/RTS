@@ -6,6 +6,71 @@
 const W_ANG = Math.PI;          // смотрит на запад
 const SW_ANG = Math.PI * 0.78;  // на юго-запад
 
+const TRAINING_RANGE = {
+  title: 'Полигон',
+  camera: [10, 15],
+  startMessage: 'Полигон открыт. Выберите юнит и щёлкните ПКМ по мишени.',
+  flags: [],
+  objectives: [{ text: 'Уничтожьте любую мишень' }],
+
+  briefing() {
+    return '<p>На полигоне доступны все юниты СССР, Германии и США. Войска стоят тремя группами вдоль западной дороги.</p>' +
+      '<p>Мишени неподвижны и восстанавливаются через несколько секунд. Подведите войска ближе, чтобы обнаружить цели. ПКМ — атака выбранной цели, F — огонь по площади. Боезапас пополняется автоматически.</p>';
+  },
+
+  createMap() {
+    const map = new GameMap(48, 32, 1945);
+    for (let y = 0; y < map.H; y++) {
+      map.set(3, y, T.ROAD);
+      if (y % 10 === 5) for (let x = 3; x < 42; x++) map.set(x, y, T.ROAD);
+    }
+    map.rebuildBlocks();
+    return map;
+  },
+
+  setup() {
+    this.objectives[0].done = false;
+    this.targets = [];
+    Object.keys(FACTIONS).forEach((faction, row) => {
+      const y = 5 + row * 10;
+      Object.keys(BASE).forEach((type, i) => {
+        const u = spawnUnit(type, 'player', 5 + (i % 4) * 2, y - 2 + Math.floor(i / 4) * 2, 0, faction);
+        u.holdFire = true;
+      });
+      for (const [type, x, dy] of [['atgun', 16, -2], ['truck', 16, 2], ['light', 22, -2], ['medium', 24, 2], ['heavy', 32, 0]]) {
+        const slot = { type, x, y: y + dy, faction };
+        this.spawnTarget(slot);
+        this.targets.push(slot);
+      }
+    });
+  },
+
+  spawnTarget(slot) {
+    const u = spawnUnit(slot.type, 'enemy', slot.x, slot.y, W_ANG, slot.faction);
+    u.practiceTarget = true;
+    u.name = 'Мишень · ' + u.name;
+    slot.unit = u;
+    slot.respawnAt = null;
+  },
+
+  update() {
+    for (const u of G.units) {
+      if (u.side !== 'player' || !u.alive) continue;
+      u.ammo = u.maxAmmo;
+      for (const w of u.weapons) w.ammo = w.def.ammo ?? null;
+    }
+    for (const slot of this.targets) {
+      if (slot.unit.alive) continue;
+      slot.respawnAt ??= G.time + 4;
+      if (G.time >= slot.respawnAt) this.spawnTarget(slot);
+    }
+    if (!this.objectives[0].done && G.stats.player.kills > 0) {
+      this.objectives[0].done = true;
+      UI.renderObjectives();
+    }
+  },
+};
+
 const MISSION = {
   title: 'Демо-миссия «Переправа у Вербовки»',
   flags: [],

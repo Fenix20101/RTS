@@ -264,8 +264,7 @@ const VIS = {
 //  Юнит
 // ------------------------------------------------------------
 class Unit {
-  constructor(type, side, x, y, angle = 0) {
-    const faction = G.sides[side].faction;
+  constructor(type, side, x, y, angle = 0, faction = G.sides[side].faction) {
     const tpl = unitTemplate(type, faction);
     this.tpl = tpl; this.id = G.nextId++;
     this.type = type; this.faction = faction; this.side = side; this.cls = tpl.cls;
@@ -378,7 +377,7 @@ class Unit {
 
   // ---------- обновление ----------
   update(dt) {
-    if (!this.alive) return;
+    if (!this.alive || this.practiceTarget) return;
     this.suppression = Math.max(0, this.suppression - 18 * dt);
     if (this.cls === 'inf') {
       if (this.proneT > 0) this.proneT -= dt; this.coverCD -= dt; this.brain(dt);
@@ -971,6 +970,11 @@ function killUnit(u, attacker, how) {
   G.selection.delete(u);
   G.stats[u.side].lost++;
   if (attacker) { attacker.kills++; G.stats[attacker.side].kills++; }
+  if (u.practiceTarget) {
+    explosionFX(u.x, u.y, 0.6, false);
+    AUDIO.play('explode_small', u.x, u.y);
+    return;
+  }
   if (u.cls === 'inf') {
     R.decalCorpse(u);
   } else {
@@ -1281,7 +1285,8 @@ function separate(dt) {
       if (d2 >= rr * rr) return;
       const d = Math.sqrt(d2) || 0.01, ov = rr - d;
       let wu, wv, k;
-      if (u.moving !== v.moving) { wu = u.moving ? 1 : 0; wv = 1 - wu; k = 0.5; }        // уступает идущий, стоящего не толкаем
+      if (u.practiceTarget || v.practiceTarget) { wu = u.practiceTarget ? 0 : 1; wv = v.practiceTarget ? 0 : 1; k = 0.5; }
+      else if (u.moving !== v.moving) { wu = u.moving ? 1 : 0; wv = 1 - wu; k = 0.5; }   // уступает идущий, стоящего не толкаем
       else if (u.moving) { wu = uV === vV ? 0.5 : (uV ? 0 : 1); wv = 1 - wu; k = 0.4; }  // оба идут: пехота сторонится техники
       else { wu = wv = 0.5; k = 0.08; }                                                  // оба стоят: медленно расходятся
       const push = Math.min(ov, 30 * dt * k + ov * k);
@@ -1336,14 +1341,14 @@ function commandMove(units, x, y, amove) {
   for (const u of units) { const p = t.get(u); u.orderMove(p.x, p.y, amove); }
 }
 
-function spawnUnit(type, side, tx, ty, angle) {
+function spawnUnit(type, side, tx, ty, angle, faction) {
   const cls = BASE[type].cls;
   const m = G.map;
   const x = Math.floor(tx), y = Math.floor(ty);
   const occupied = cls === 'inf' ? new Set(G.units.filter(u => u.alive).map(u => m.idx(u.tileX, u.tileY))) : null;
   const safe = occupied ? m.infantrySpawnTile(x, y, occupied) : null;
   const p = safe || m.nearestPassable(x, y, cls, 10) || [tx, ty];
-  const u = new Unit(type, side, (p[0] + 0.5) * TILE + rand(-3, 3), (p[1] + 0.5) * TILE + rand(-3, 3), angle);
+  const u = new Unit(type, side, (p[0] + 0.5) * TILE + rand(-3, 3), (p[1] + 0.5) * TILE + rand(-3, 3), angle, faction);
   G.units.push(u);
   return u;
 }
