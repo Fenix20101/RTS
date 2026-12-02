@@ -1113,6 +1113,12 @@ def with_details(fn):
     def f(hr, tr, fac):
         m = fn(hr, tr, fac)
         det(Builder(hr, K), Builder(tr, K), paint(fac), mats(), fac)
+        if fn is t34:
+            # Вытягиваем верх силуэта, сохраняя основание и ось ствола.
+            shoulder = 2.08 * K
+            for part in tr.children:
+                for vertex in part.data.vertices:
+                    vertex.co.z += max(0, vertex.co.z - shoulder) * 0.62
         return m
     return f
 
