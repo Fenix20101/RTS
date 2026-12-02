@@ -72,6 +72,11 @@ def headlight(B, M, x, y, z, r=0.09):
     B.tube('hlg%d' % int(y * 100), (x + 0.05, y, z), (x + 0.06, y, z), r * 0.95, r * 0.95, M['lamp'], 14)
 
 
+def turret_seat(T, P, M, deck, top, radius):
+    T.tube('turret_seam', (0, 0, deck - 0.022), (0, 0, deck + 0.035), radius, radius, M['steel'], 40)
+    T.tube('turret_seat', (0, 0, deck + 0.01), (0, 0, top), radius * 0.98, radius * 0.94, P, 40)
+
+
 def mg_ball(B, P, M, x, y, z, ang=0.0):
     B.tube('mgb', (x - 0.08, y, z), (x + 0.08, y, z), 0.13, 0.12, P, 14)
     B.tube('mgbar', (x, y, z), (x + 0.45, y, z + 0.45 * math.sin(ang)), 0.02, 0.018, M['steel'], 8)
@@ -169,11 +174,12 @@ def tiger(hr, tr, fac):
     _ger_cross(B, M, -0.75, 1.6, 1.5, 0.27)
     # ----- башня (подковообразная, вертикальные борта)
     zb, zt = 1.86, 2.68
+    turret_seat(T, P, M, zb, zb + 0.063, 0.92)
     out = [(0.95, -1.0), (0.95, 1.0)]
     for i in range(13):
         a = math.pi / 2 + i / 12 * math.pi
         out.append((-0.15 + math.cos(a) * 1.12, math.sin(a) * 1.08))
-    T.hull('tur', [(x, y, zb) for x, y in out] + [(x * 0.99, y * 0.99, zt) for x, y in out], P, 0.03)
+    T.hull('tur', [(x, y, zb + 0.055) for x, y in out] + [(x * 0.99, y * 0.99, zt) for x, y in out], P, 0.03)
     T.hull('mant', [(x, y, z) for y in (-0.82, 0.82) for (x, z) in ((0.95, 1.95), (1.22, 2.02), (1.3, 2.3), (1.22, 2.58), (0.95, 2.64))], P, 0.03)
     for s in (-1, 1):
         for j in range(3):
@@ -239,8 +245,9 @@ def pz4(hr, tr, fac):
     _ger_cross(B, M, -0.3, 1.645, 1.15, 0.24)
     # ----- башня
     zb, zt = 1.72, 2.4
+    turret_seat(T, P, M, zb, zb + 0.071, 0.83)
     base = [(0.85, -0.62), (0.85, 0.62), (0.25, 0.95), (-0.95, 0.85), (-0.95, -0.85), (0.25, -0.95)]
-    T.hull('tur', [(x, y, zb) for x, y in base] + [(x * 0.93 - 0.02, y * 0.86, zt) for x, y in base], P, 0.02)
+    T.hull('tur', [(x, y, zb + 0.065) for x, y in base] + [(x * 0.93 - 0.02, y * 0.86, zt) for x, y in base], P, 0.02)
     T.hull('mant', [(x, y, z) for x in (0.83, 1.02) for y in (-0.42, 0.42) for z in (1.85, 2.28)], P, 0.04)
     cupola(T, P, M, -0.62, 0, zt, 0.34, 0.26, 6)
     for s in (-1, 1):   # экраны башни
@@ -272,8 +279,9 @@ def luchs(hr, tr, fac):
     B.box('grl', -2.1, -1.2, -0.7, 0.7, 1.52, 1.55, M['dark'], 0.01)
     _ger_cross(B, M, -0.9, 1.22, 1.22, 0.2)
     zb, zt = 1.53, 2.12
+    turret_seat(T, P, M, zb, zb + 0.072, 0.69)
     base = [(0.75, -0.62), (0.75, 0.62), (0.45, 0.82), (-0.95, 0.82), (-0.95, -0.82), (0.45, -0.82)]
-    T.hull('tur', [(x, y, zb) for x, y in base] + [(x * 0.95, y * 0.9, zt) for x, y in base], P, 0.02)
+    T.hull('tur', [(x, y, zb + 0.065) for x, y in base] + [(x * 0.95, y * 0.9, zt) for x, y in base], P, 0.02)
     T.box('mant', 0.72, 0.88, -0.25, 0.25, 1.68, 1.98, P, 0.03)
     hatch(T, P, -0.4, -0.35, zt, 0.22, name='h1'); hatch(T, P, -0.4, 0.35, zt, 0.22, name='h2')
     T.tube('coax', (0.88, 0.14, 1.83), (1.25, 0.14, 1.83), 0.018, 0.018, M['steel'], 8)
@@ -327,7 +335,8 @@ def sherman(hr, tr, fac):
     _star_top(B, M, 2.35, -0.45, 1.6)
     # ----- литая башня с нишей
     zb = 2.0
-    rings = [(zb, 1.0), (zb + 0.45, 0.94), (zb + 0.72, 0.74)]
+    turret_seat(T, P, M, zb, zb + 0.08, 0.84)
+    rings = [(zb + 0.075, 0.85), (zb + 0.19, 1.0), (zb + 0.45, 0.94), (zb + 0.72, 0.74)]
     pts = []
     for z, k in rings:
         for i in range(24):
@@ -379,8 +388,10 @@ def stuart(hr, tr, fac):
     mg_ball(B, P, M, 1.75, 0.45, 1.25, -0.2)
     B.box('grl', -2.1, -1.1, -0.7, 0.7, 1.6, 1.63, M['dark'], 0.01)
     zb = 1.6
+    turret_seat(T, P, M, zb, zb + 0.072, 0.64)
     out = [(0.62, -0.55), (0.62, 0.55), (0.3, 0.72), (-0.55, 0.72), (-1.12, 0.6), (-1.12, -0.6), (-0.55, -0.72), (0.3, -0.72)]
-    T.hull('tur', [(x, y, zb) for x, y in out] + [(x * 0.95, y * 0.88, zb + 0.58) for x, y in out], P, 0.03)
+    T.hull('tur', [(x * 0.9, y * 0.9, zb + 0.062) for x, y in out] + [(x, y, zb + 0.15) for x, y in out] +
+           [(x * 0.95, y * 0.88, zb + 0.58) for x, y in out], P, 0.03)
     T.box('mant', 0.58, 0.78, -0.36, 0.36, 1.7, 2.05, P, 0.03)
     hatch(T, P, -0.3, -0.3, zb + 0.58, 0.24, name='h1'); hatch(T, P, -0.3, 0.3, zb + 0.58, 0.24, name='h2')
     T.tube('aap', (-0.3, 0.75, 1.75), (-0.3, 0.75, 2.35), 0.02, 0.02, M['steel'], 8)
@@ -409,8 +420,9 @@ def pershing(hr, tr, fac):
     mg_ball(B, P, M, 2.75, 0.55, 1.3, -0.3)
     B.box('grl', -2.8, -1.2, -1.1, 1.1, 1.85, 1.88, M['dark'], 0.01)
     zb = 1.85
+    turret_seat(T, P, M, zb, zb + 0.09, 0.9)
     pts = []
-    for z, k in ((zb, 1.0), (zb + 0.45, 0.95), (zb + 0.78, 0.78)):
+    for z, k in ((zb + 0.08, 0.81), (zb + 0.27, 1.0), (zb + 0.45, 0.95), (zb + 0.78, 0.78)):
         for i in range(24):
             a = i / 24 * math.pi * 2
             rx = 1.0 if math.cos(a) > 0 else 1.62
@@ -480,10 +492,12 @@ def t34(hr, tr, fac):
             pts += [(x * k, y * ky, zb + dz), (x * k, -y * ky, zb + dz)]
         pts += [(-1.62 * k, 0, zb + dz), (1.16 * k, 0, zb + dz)]
         return pts
-    T.tube('ring', (0.0, 0, zb - 0.04), (0.0, 0, zb + 0.06), 0.88, 0.88, P, 28)
-    T.hull('tur', outline(1.0, 1.0, 0.04) + outline(0.99, 0.99, 0.48) + outline(0.92, 0.9, 0.8), P, 0.03, smooth_angle=30)
+    # Под широким литьём башни виден узкий пояс над крышей корпуса.
+    turret_seat(T, P, M, zb, zb + 0.22, 0.87)
+    T.hull('tur', outline(0.78, 0.76, 0.19) + outline(1.0, 1.0, 0.34) +
+           outline(0.99, 0.99, 0.55) + outline(0.92, 0.9, 0.8), P, 0.04, smooth_angle=30)
     # литая маска и манжета ствола
-    T.hull('mant', [(x, y, z) for y in (-0.64, 0.64) for (x, z) in ((0.95, 1.76), (1.28, 1.82), (1.42, 2.02), (1.3, 2.24), (0.95, 2.3))], P, 0.03, smooth_angle=30)
+    T.hull('mant', [(x, y, z) for y in (-0.64, 0.64) for (x, z) in ((0.96, 1.84), (1.25, 1.86), (1.42, 2.02), (1.3, 2.24), (0.95, 2.3))], P, 0.045, smooth_angle=30)
     T.tube('sleeve', (1.38, 0, 2.02), (1.78, 0, 2.02), 0.15, 0.13, P, 18)
     cupola(T, P, M, -0.62, -0.45, zb + 0.8, 0.36, 0.22, 5)
     hatch(T, P, -0.55, 0.45, zb + 0.8, 0.27, name='lh')
@@ -538,8 +552,9 @@ def is2(hr, tr, fac):
             pts += [(x * k + dx, y * ky, zb + dz), (x * k + dx, -y * ky, zb + dz)]
         pts += [(-1.84 * k + dx, 0, zb + dz), (1.22 * k + dx, 0, zb + dz)]
         return pts
-    T.tube('ring', (0.0, 0, zb - 0.04), (0.0, 0, zb + 0.06), 1.0, 1.0, P, 28)
-    T.hull('tur', outline(1.0, 1.0, 0.04) + outline(0.98, 0.95, 0.5) + outline(0.86, 0.76, 0.9, -0.05), P, 0.03, smooth_angle=32)
+    turret_seat(T, P, M, zb, zb + 0.11, 0.99)
+    T.hull('tur', outline(0.83, 0.83, 0.095) + outline(1.0, 1.0, 0.26) +
+           outline(0.98, 0.95, 0.5) + outline(0.86, 0.76, 0.9, -0.05), P, 0.03, smooth_angle=32)
     # коробчатая литая маска Д-25Т и манжета
     T.hull('mant', [(x, y, z) for y in (-0.62, 0.62) for (x, z) in ((1.02, 1.9), (1.46, 1.96), (1.54, 2.24), (1.46, 2.54), (1.02, 2.6))], P, 0.03, smooth_angle=25)
     T.tube('sleeve', (1.5, 0, 2.24), (1.95, 0, 2.24), 0.17, 0.15, P, 18)
@@ -576,8 +591,9 @@ def t70(hr, tr, fac):
         B.tube('exh%d' % s, (-2.15, s * 0.5, 0.95), (-2.3, s * 0.5, 0.95), 0.05, 0.05, M['dark'], 10)
     # башня смещена влево; ось вращения — её центр (передаётся в игру как смещение)
     zb = 1.3
+    turret_seat(T, P, M, zb, zb + 0.06, 0.49)
     base = [(0.62, -0.42), (0.62, 0.42), (0.2, 0.62), (-0.72, 0.52), (-0.72, -0.52), (0.2, -0.62)]
-    T.hull('tur', [(x, y, zb) for x, y in base] + [(x * 0.9, y * 0.82, zb + 0.6) for x, y in base], P, 0.02)
+    T.hull('tur', [(x, y, zb + 0.052) for x, y in base] + [(x * 0.9, y * 0.82, zb + 0.6) for x, y in base], P, 0.02)
     T.box('mant', 0.58, 0.75, -0.25, 0.25, 1.42, 1.78, P, 0.03)
     hatch(T, P, -0.2, 0, zb + 0.6, 0.25, name='h')
     T.box('peri', 0.05, 0.18, -0.25, -0.12, zb + 0.6, zb + 0.68, M['dark'], 0)
