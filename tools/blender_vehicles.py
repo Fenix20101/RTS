@@ -486,12 +486,16 @@ def t34(hr, tr, fac):
     for s in (-1, 1):
         B.tube('hook%d' % s, (2.98, s * 0.55, 0.45), (3.1, s * 0.55, 0.45), 0.06, 0.06, M['steel'], 10)
     zb = 1.62
+    front = [(1.16, 0), (1.1, 0.58), (0.9, 0.97), (0.25, 1.08)]
+    # Эллиптическая дуга кормы плавно выходит из боковых стенок литой башни.
+    rear = [(-0.49 - 1.16 * math.sin(i * math.pi / 24), 1.04 * math.cos(i * math.pi / 24))
+            for i in range(12)]
+    rear_tip = (-1.65, 0)
+    rim = front + rear
+    profile = rim + [rear_tip] + [(x, -y) for x, y in reversed(rim[1:])]
+
     def outline(k, ky, dz):
-        pts = []
-        for (x, y) in ((1.1, 0.58), (0.9, 0.97), (0.25, 1.08), (-0.65, 1.04), (-1.3, 0.9), (-1.55, 0.55)):
-            pts += [(x * k, y * ky, zb + dz), (x * k, -y * ky, zb + dz)]
-        pts += [(-1.62 * k, 0, zb + dz), (1.16 * k, 0, zb + dz)]
-        return pts
+        return [(x * k, y * ky, zb + dz) for x, y in profile]
     # Под широким литьём башни виден узкий пояс над крышей корпуса.
     turret_seat(T, P, M, zb, zb + 0.22, 0.87)
     T.hull('tur', outline(0.78, 0.76, 0.19) + outline(1.0, 1.0, 0.34) +
