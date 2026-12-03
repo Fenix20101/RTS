@@ -932,6 +932,14 @@ class Unit {
     });
   }
 
+  transferAmmo(current, capacity, perPack, packCost, maxPacks) {
+    if (current === null) return current;
+    const needed = Math.ceil((capacity - current) / perPack);
+    const packs = Math.min(needed, maxPacks, Math.floor(this.supply / packCost));
+    this.supply -= packs * packCost;
+    return Math.min(capacity, current + packs * perPack);
+  }
+
   supplyStep(dt) {
     this.supplyT -= dt;
     if (this.supplyT > 0 || this.supply <= 0) return;
@@ -940,15 +948,18 @@ class Unit {
       if (!u.alive || u.side !== this.side || u === this) continue;
       if (Math.abs(u.x - this.x) > 3.5 * TILE || Math.abs(u.y - this.y) > 3.5 * TILE) continue;
       if (dist(u, this) > 3.5 * TILE) continue;
-      let used = false;
-      if (u.ammo !== null && u.ammo < u.maxAmmo && this.supply >= 4) { u.ammo = Math.min(u.maxAmmo, u.ammo + 4); this.supply -= 4; used = true; }
+      const before = this.supply;
+      u.ammo = this.transferAmmo(u.ammo, u.maxAmmo, 1, 1, 4);
       for (const w of u.weapons) {
-        if (w.ammo !== null && w.ammo < w.def.ammo && this.supply >= 3) { w.ammo++; this.supply -= 3; used = true; }
+        w.ammo = w.def.type === 'bullet'
+          ? this.transferAmmo(w.ammo, w.def.ammo, 20, 1, 1)
+          : this.transferAmmo(w.ammo, w.def.ammo, 1, 3, 1);
       }
       if ((u.cls === 'veh' || u.cls === 'gun') && u.hp < u.maxHp && this.supply >= 2) {
-        u.hp = Math.min(u.maxHp, u.hp + 10); this.supply -= 2; used = true;
+        u.hp = Math.min(u.maxHp, u.hp + 10);
+        this.supply -= 2;
       }
-      if (used && Math.random() < 0.5) spawnParticle('spark', u.x + rand(-5, 5), u.y + rand(-5, 5), { life: 0.6, color: '#9fe08a', size: 2, z: 6, vz: 20 });
+      if (this.supply < before && Math.random() < 0.5) spawnParticle('spark', u.x + rand(-5, 5), u.y + rand(-5, 5), { life: 0.6, color: '#9fe08a', size: 2, z: 6, vz: 20 });
     }
   }
 }

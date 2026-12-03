@@ -478,10 +478,10 @@ const UI = {
     html += `<div class="bar"><span style="width:${Math.round(hpk * 100)}%;background:${hpk > 0.6 ? '#62d14a' : hpk > 0.3 ? '#e5c43a' : '#e0442e'}"></span><em>${Math.ceil(u.hp)} / ${u.maxHp}</em></div>`;
     if (u.cls !== 'inf' && !u.tpl.truck) html += `<div class="row">Броня: лоб <b>${u.armor.f}</b> · борт <b>${u.armor.s}</b> · корма <b>${u.armor.r}</b> мм</div>`;
     if (u.ammo !== null) html += `<div class="row">Снаряды: <b>${u.ammo}</b> / ${u.maxAmmo}</div>`;
-    if (u.tpl.truck) html += `<div class="row">Запас снабжения: <b>${Math.round(u.supply)}</b> / ${u.maxSupply} · пополняет и чинит в радиусе 3,5 клетки</div>`;
+    if (u.tpl.truck) html += `<div class="row">Запас снабжения: <b>${Math.round(u.supply)}</b> / ${u.maxSupply} · автоматически пополняет боезапас и чинит технику в радиусе 3,5 клетки</div>`;
     for (const w of u.weapons) {
       const d = w.def;
-      html += `<div class="row w">• ${d.name}: дальн. ${d.range}${d.minRange ? ' (мин. ' + d.minRange + ')' : ''}, ${d.type === 'bullet' ? 'урон ' + d.dmg : 'пробитие ' + d.pen + ' мм'}${w.ammo !== null ? ', боезапас ' + w.ammo : ''}</div>`;
+      html += `<div class="row w">• ${d.name}: дальн. ${d.range}${d.minRange ? ' (мин. ' + d.minRange + ')' : ''}, ${d.type === 'bullet' ? 'урон ' + d.dmg : 'пробитие ' + d.pen + ' мм'}${w.ammo !== null ? ', боезапас ' + w.ammo + ' / ' + d.ammo : ''}</div>`;
     }
     if (u.side === 'player') html += `<div class="row">Состояние: ${status} · Уничтожено: ${u.kills}</div>`;
     html += '</div></div>';

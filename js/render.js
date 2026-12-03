@@ -1812,9 +1812,12 @@ const R = {
     ctx.fillStyle = k > 0.6 ? '#62d14a' : k > 0.3 ? '#e5c43a' : '#e0442e';
     if (u.side === 'enemy') ctx.fillStyle = k > 0.3 ? '#e0603e' : '#a82c1c';
     ctx.fillRect(x, y, w * k, 2);
-    if (u.side === 'player' && u.ammo !== null && G.selection.has(u)) {
+    const main = u.mainWeapon();
+    const ammo = u.ammo ?? main?.ammo;
+    const capacity = u.maxAmmo ?? main?.def.ammo;
+    if (u.side === 'player' && capacity > 0 && G.selection.has(u)) {
       ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 3, w + 2, 3);
-      ctx.fillStyle = '#e8b04a'; ctx.fillRect(x, y + 3.5, w * (u.ammo / u.maxAmmo), 1.6);
+      ctx.fillStyle = '#e8b04a'; ctx.fillRect(x, y + 3.5, w * (ammo / capacity), 1.6);
     }
     if (u.side === 'player' && u.group && G.selection.has(u)) {
       ctx.font = 'bold 8px Arial'; ctx.fillStyle = '#fff'; ctx.fillText(u.group, x + w + 2, y + 3);
