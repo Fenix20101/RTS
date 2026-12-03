@@ -1223,9 +1223,6 @@ const R = {
         ctx.beginPath(); this.groundArc(ctx, u.x, u.y, w.def.range * TILE); ctx.stroke();
         if (w.def.minRange) { ctx.strokeStyle = 'rgba(255,90,60,0.25)'; ctx.beginPath(); this.groundArc(ctx, u.x, u.y, w.def.minRange * TILE); ctx.stroke(); }
       }
-      ctx.strokeStyle = 'rgba(120,200,255,0.14)';
-      const bonus = G.map.highGround[G.map.idx(u.tileX, u.tileY)] ? 3 : 0;
-      ctx.beginPath(); this.groundArc(ctx, u.x, u.y, (u.vision + bonus) * TILE); ctx.stroke();
     }
     const h = UI.hover;
     if (h && h.alive && h.side === 'enemy' && h.visibleTo.player) {
