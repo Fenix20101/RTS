@@ -46,6 +46,7 @@ const R = {
     this.collectTrees();
     this.buildRoadField();
     this.paintRegion(0, 0, m.W, m.H);
+    this.buildRelief();
     this.paintMini();
     this.resize();
   },
@@ -71,15 +72,17 @@ const R = {
     c.y = y1 < y0 ? (y0 + y1) / 2 : clamp(c.y, y0, y1);
   },
   centerOn(x, y) {
-    const [ix, iy] = ISO(x, y);
+    const [ix, iy] = ISO(x, y, G.map.heightAt(x, y));
     this.cam.x = ix - this.vw / this.cam.z / 2; this.cam.y = iy - this.vh / this.cam.z / 2; this.clampCam();
   },
   toWorld(sx, sy) {
     const ix = sx / this.cam.z + this.cam.x, iy = sy / this.cam.z + this.cam.y;
-    return { x: iy + ix / 2, y: iy - ix / 2 };
+    const x = iy + ix / 2, y = iy - ix / 2;
+    const lift = this.groundOffset(x, y, this.maxRelief || 0);
+    return { x: x + lift, y: y + lift };
   },
   toScreen(wx, wy, wz = 0) {
-    const [ix, iy] = ISO(wx, wy, wz);
+    const [ix, iy] = ISO(wx, wy, wz + G.map.heightAt(wx, wy));
     return { x: (ix - this.cam.x) * this.cam.z, y: (iy - this.cam.y) * this.cam.z };
   },
   viewCenterWorld() { return this.toWorld(this.vw / 2, this.vh / 2); },
@@ -397,32 +400,84 @@ const R = {
     ctx.putImageData(img, px0, py0);
     ctx.save();
     ctx.beginPath(); ctx.rect(px0, py0, pw, ph); ctx.clip();
-    this.paintHills(ctx);
     this.paintOverlays(tx0 - 2, ty0 - 2, tw + 4, th + 4);
     ctx.restore();
   },
 
-  paintHills(ctx) {
-    for (const { x, y, rx, ry } of G.map.hills) {
-      ctx.save();
-      ctx.translate(x * TILE, y * TILE);
-      ctx.scale(rx * TILE, ry * TILE);
-      const shade = ctx.createRadialGradient(-0.2, -0.24, 0, 0, 0, 1);
-      shade.addColorStop(0, 'rgba(255,235,167,0.42)');
-      shade.addColorStop(0.55, 'rgba(255,235,167,0.11)');
-      shade.addColorStop(0.84, 'rgba(28,26,13,0.3)');
-      shade.addColorStop(1, 'rgba(28,26,13,0)');
-      ctx.fillStyle = shade;
-      ctx.fillRect(-1, -1, 2, 2);
-      ctx.lineWidth = 0.012;
-      for (const radius of [0.64, 0.83, 0.96]) {
-        ctx.strokeStyle = radius === 0.64 ? 'rgba(255,233,172,0.65)' : 'rgba(228,211,148,0.32)';
-        ctx.beginPath();
-        ctx.arc(0, 0, radius, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.restore();
+  // Инверсия проекции вдоль диагонали x = y: подъём сдвигает обе координаты одинаково.
+  groundOffset(x, y, maxHeight) {
+    let low = 0, high = maxHeight;
+    while (high - low > 0.125) {
+      const mid = (low + high) / 2;
+      if (G.map.heightAt(x + mid, y + mid) > mid) low = mid;
+      else high = mid;
     }
+    return low === 0 ? 0 : (low + high) / 2;
+  },
+
+  buildRelief() {
+    const m = G.map;
+    this.maxRelief = Math.max(0, ...m.hills.map(h => h.height));
+    this.relief = m.hills.map(hill => {
+      const x = (hill.x - hill.rx) * TILE - hill.height;
+      const y = (hill.y - hill.ry) * TILE - hill.height;
+      const w = 2 * hill.rx * TILE + hill.height, h = 2 * hill.ry * TILE + hill.height;
+      const canvas = () => {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        return c.getContext('2d');
+      };
+      const terrain = canvas(), fog = canvas(), fogImage = fog.createImageData(w, h);
+      const pixels = new Uint32Array(w * h), fogTiles = new Uint32Array(w * h);
+      const fogX = new Float32Array(w * h), fogY = new Float32Array(w * h);
+      const light = new Float32Array(w * h);
+      for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+        const dx = x + px + 0.5, dy = y + py + 0.5;
+        const lift = this.groundOffset(dx, dy, hill.height);
+        const sx = dx + lift, sy = dy + lift, i = py * w + px;
+        pixels[i] = (Math.floor(sy - y) * w + Math.floor(sx - x)) * 4;
+        const fx = sx / TILE - 0.5, fy = sy / TILE - 0.5;
+        fogTiles[i] = m.idx(Math.floor(fx), Math.floor(fy)) * 4 + 3;
+        fogX[i] = fx - Math.floor(fx); fogY[i] = fy - Math.floor(fy);
+        light[i] = 1 + (m.heightAt(sx + 2, sy + 2) - m.heightAt(sx - 2, sy - 2)) * 0.3;
+      }
+      return { x, y, w, h, terrain, fog, fogImage, pixels, fogTiles, fogX, fogY, light };
+    });
+    this.reliefDirty = true;
+  },
+
+  refreshRelief() {
+    const alpha = this.fogImg.data, stride = G.map.W * 4;
+    for (const p of this.relief) {
+      if (this.reliefDirty) {
+        const source = this.tctx.getImageData(p.x, p.y, p.w, p.h);
+        const image = p.terrain.createImageData(p.w, p.h);
+        for (let i = 0; i < p.pixels.length; i++) {
+          const j = p.pixels[i], k = i * 4, light = p.light[i];
+          image.data[k] = source.data[j] * light;
+          image.data[k + 1] = source.data[j + 1] * light;
+          image.data[k + 2] = source.data[j + 2] * light;
+          image.data[k + 3] = 255;
+        }
+        p.terrain.putImageData(image, 0, 0);
+      }
+      const fog = p.fogImage.data;
+      for (let i = 0; i < p.fogTiles.length; i++) {
+        const k = i * 4;
+        fog[k] = 22; fog[k + 1] = 20; fog[k + 2] = 15;
+        const j = p.fogTiles[i], x = p.fogX[i], y = p.fogY[i];
+        const a = alpha[j] + (alpha[j + 4] - alpha[j]) * x;
+        const b = alpha[j + stride] + (alpha[j + stride + 4] - alpha[j + stride]) * x;
+        fog[k + 3] = a + (b - a) * y;
+      }
+      p.fog.putImageData(p.fogImage, 0, 0);
+    }
+    this.reliefDirty = false;
+  },
+
+  invalidateRelief(x, y, radius) {
+    if (this.relief?.some(p => x + radius >= p.x && x - radius < p.x + p.w &&
+                              y + radius >= p.y && y - radius < p.y + p.h)) this.reliefDirty = true;
   },
 
   // ---- маски на сетке клеток (размытые): близость леса и воды ----
@@ -699,6 +754,7 @@ const R = {
       const [x, y, w, h] = m.dirtyRects.pop();
       this.removeTreesIn(x, y, w, h);
       this.paintRegion(x, y, w, h);
+      this.reliefDirty = true;
       this.paintMini();
     }
   },
@@ -715,6 +771,7 @@ const R = {
     arr.push(tr);
     if (arr.length > 20000) arr.splice(0, 2000);
     this.paintTrack(this.tctx, tr);
+    this.invalidateRelief(u.x, u.y, TILE);
   },
   paintTrack(ctx, tr) {
     const k = TRACK_SOFT[tr.t];
@@ -736,6 +793,7 @@ const R = {
     ctx.restore();
   },
   decalBlood(x, y, r) {
+    this.invalidateRelief(x, y, r);
     const ctx = this.tctx;
     (G.blood = G.blood || []).push([x, y, r]);
     this.paintBlood(ctx, x, y, r);
@@ -746,6 +804,7 @@ const R = {
   },
   // трупы не исчезают: хранятся в списке и заново рисуются при перерисовке земли
   decalCorpse(u) {
+    this.invalidateRelief(u.x, u.y, TILE);
     const c = { x: u.x, y: u.y, a: u.angle + rand(-1, 1), faction: u.faction, type: u.type, tx: u.tileX, ty: u.tileY };
     (G.corpses = G.corpses || []).push(c);
     this.paintCorpse(this.tctx, c);
@@ -771,6 +830,7 @@ const R = {
   },
   // воронка: тёмная чаша, бруствер выброшенной земли, комья вокруг; хранится и перерисовывается
   decalCrater(x, y, r) {
+    this.invalidateRelief(x, y, r * 2);
     const tt = G.map.get(Math.floor(x / TILE), Math.floor(y / TILE));
     if (tt === T.WATER || tt === T.BRIDGE) return;
     r = Math.max(5, r);
@@ -822,6 +882,7 @@ const R = {
       d[i * 4] = 22; d[i * 4 + 1] = 20; d[i * 4 + 2] = 15; d[i * 4 + 3] = a;
     }
     this.fctx.putImageData(this.fogImg, 0, 0);
+    this.refreshRelief();
   },
 
   // ---------------- примитивы ----------------
@@ -956,6 +1017,7 @@ const R = {
     this.wview = { x0: wx0, y0: wy0, x1: wx1, y1: wy1 };
     ctx.imageSmoothingEnabled = true;
     if (wx1 > wx0 && wy1 > wy0) ctx.drawImage(this.terrain, wx0, wy0, wx1 - wx0, wy1 - wy0, wx0, wy0, wx1 - wx0, wy1 - wy0);
+    for (const p of this.relief) ctx.drawImage(p.terrain.canvas, p.x, p.y);
     // при сильном приближении земля мылится — мелкое зерно поверх возвращает фактуру
     if (this.cam.z > 1.9 && wx1 > wx0 && wy1 > wy0) {
       if (!this.grainPat) {
@@ -990,7 +1052,14 @@ const R = {
     ctx.setTransform(z, 0.5 * z, -z, 0.5 * z, -c.x * z, -c.y * z);
     this.drawClouds(ctx);
     ctx.imageSmoothingEnabled = true;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, m.W * TILE, m.H * TILE);
+    for (const p of this.relief) ctx.rect(p.x, p.y, p.w, p.h);
+    ctx.clip('evenodd');
     ctx.drawImage(this.fog, 0, 0, m.W * TILE, m.H * TILE);
+    ctx.restore();
+    for (const p of this.relief) ctx.drawImage(p.fog.canvas, p.x, p.y);
     // --- поверх ---
     ctx.setTransform(z, 0, 0, z, -c.x * z, -c.y * z);
     this.drawOverlay(ctx);
@@ -1002,7 +1071,7 @@ const R = {
   drawHillLabels(ctx) {
     for (const { x, y, label } of G.map.hills) {
       if (!label || !G.explored[G.map.idx(x, y)]) continue;
-      const [sx, sy] = ISO(x * TILE, y * TILE, 12);
+      const [sx, sy] = this.groundISO(x * TILE, y * TILE, 12);
       ctx.save();
       ctx.font = 'bold 10px Arial';
       ctx.textAlign = 'center';
@@ -1013,6 +1082,9 @@ const R = {
       ctx.fillText(label, sx, sy);
       ctx.restore();
     }
+  },
+  groundISO(x, y, z = 0) {
+    return ISO(x, y, z + G.map.heightAt(x, y));
   },
   inView(x, y, h = 0) {
     const ix = x - y, iy = (x + y) * 0.5;
@@ -1026,6 +1098,15 @@ const R = {
 
   collectObjects() {
     const ctx = this.ctx, m = G.map, out = [];
+    const add = (x, y, depth, draw) => {
+      const lift = m.heightAt(x, y);
+      out.push({ d: depth, draw: () => {
+        ctx.save();
+        ctx.translate(0, -lift);
+        draw();
+        ctx.restore();
+      } });
+    };
     // занятость клеток видимыми юнитами — для прозрачности деревьев и домов
     const occ = this.occ; occ.fill(0);
     const units = [];
@@ -1043,7 +1124,7 @@ const R = {
       if (t.dead || (t.tuft !== undefined && !grassOK)) continue;
       if (!this.inView(t.x, t.y, 50)) continue;
       if (!G.explored[t.ty * m.W + t.tx]) continue;
-      out.push({ d: t.x + t.y - (t.fallen === undefined ? 0 : TILE), draw: () => this.drawTree(ctx, t, occ[t.ty * m.W + t.tx]) });
+      add(t.x, t.y, t.x + t.y - (t.fallen === undefined ? 0 : TILE), () => this.drawTree(ctx, t, occ[t.ty * m.W + t.tx]));
     }
     for (const b of m.buildings) {
       if (b.destroyed) continue;
@@ -1052,7 +1133,7 @@ const R = {
       if (!G.explored[Math.floor(cy / TILE) * m.W + Math.floor(cx / TILE)]) continue;
       let hide = false;
       for (let y = b.y; y < b.y + b.h + 1 && !hide; y++) for (let x = b.x; x < b.x + b.w + 1; x++) if (occ[y * m.W + x]) { hide = true; break; }
-      out.push({ d: (b.x + b.w * 0.5) * TILE + (b.y + b.h * 0.5) * TILE, draw: () => this.drawHouse(ctx, b, hide) });
+      add(cx, cy, cx + cy, () => this.drawHouse(ctx, b, hide));
     }
     const A = ASSETS.units;
     if (A && m.props) {
@@ -1061,7 +1142,7 @@ const R = {
         const sp = A['prop_' + p.k];
         if (!sp) continue;
         // поваленные заборы лежат на земле — рисуем раньше всего остального в этой точке
-        out.push({ d: p.x + p.y - (p.broken ? 30 : 0), draw: () => this.blit(ctx, sp.img, sp.h[0], p.x, p.y) });
+        add(p.x, p.y, p.x + p.y - (p.broken ? 30 : 0), () => this.blit(ctx, sp.img, sp.h[0], p.x, p.y));
       }
     }
     if (A && G.corpses) {
@@ -1069,23 +1150,36 @@ const R = {
         if (!this.inView(c.x, c.y, 10) || !G.explored[c.ty * m.W + c.tx]) continue;
         const sp = A[c.faction + '_inf_' + c.type];
         if (!sp || !sp.prone) continue;
-        out.push({ d: c.x + c.y - 12, draw: () => this.blit(ctx, ASSETS.corpseImg(sp), sp.prone[this.dirIdx(c.a, sp.prone.length)], c.x, c.y) });
+        add(c.x, c.y, c.x + c.y - 12, () => this.blit(ctx, ASSETS.corpseImg(sp), sp.prone[this.dirIdx(c.a, sp.prone.length)], c.x, c.y));
       }
     }
     for (const w of G.wrecks) {
       if (!this.inView(w.x, w.y, 20) || !this.explored(w.x, w.y)) continue;
-      out.push({ d: w.x + w.y, draw: () => this.drawWreck(ctx, w) });
+      add(w.x, w.y, w.x + w.y, () => this.drawWreck(ctx, w));
     }
     for (const f of MISSION.flags) {
       const x = (f.x + 0.5) * TILE, y = (f.y + 0.5) * TILE;
       if (!this.inView(x, y, 40)) continue;
-      out.push({ d: x + y, draw: () => this.drawFlag(ctx, f, x, y) });
+      add(x, y, x + y, () => this.drawFlag(ctx, f, x, y));
     }
-    for (const u of units) out.push({ d: u.x + u.y + 1, draw: () => this.drawUnit(ctx, u) });
+    for (const u of units) add(u.x, u.y, u.x + u.y + 1, () => this.drawUnit(ctx, u));
     return out;
   },
 
   // ---------------- метки на земле ----------------
+  groundPoint(x, y) {
+    const h = G.map.heightAt(x, y);
+    return [x - h, y - h];
+  },
+  groundArc(ctx, x, y, radius, start = 0, end = Math.PI * 2) {
+    const steps = Math.max(1, Math.ceil((end - start) * Math.max(8, radius / TILE * 2)));
+    for (let i = 0; i <= steps; i++) {
+      const a = start + (end - start) * i / steps;
+      const p = this.groundPoint(x + Math.cos(a) * radius, y + Math.sin(a) * radius);
+      if (i === 0) ctx.moveTo(...p);
+      else ctx.lineTo(...p);
+    }
+  },
   drawGroundMarks(ctx) {
     // зоны захвата
     for (const f of MISSION.flags) {
@@ -1094,55 +1188,57 @@ const R = {
       ctx.save();
       ctx.setLineDash([6, 6]); ctx.lineDashOffset = -G.time * 8;
       ctx.strokeStyle = own; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); this.groundArc(ctx, x, y, r); ctx.stroke();
       ctx.setLineDash([]); ctx.globalAlpha = 0.9;
       const v = f.v / 100;
       ctx.lineWidth = 4; ctx.strokeStyle = v >= 0 ? '#5fd35f' : '#e05a4a';
-      ctx.beginPath(); ctx.arc(x, y, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.abs(v)); ctx.stroke();
+      ctx.beginPath(); this.groundArc(ctx, x, y, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.abs(v)); ctx.stroke();
       ctx.restore();
     }
     for (const u of G.selection) {
       if (!u.alive) continue;
       const r = u.cls === 'inf' ? 6 : u.radius + 5;
       ctx.strokeStyle = '#8cff6a'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(u.x, u.y, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); this.groundArc(ctx, u.x, u.y, r); ctx.stroke();
       if (u.path && u.pathI < u.path.length) {
         ctx.strokeStyle = u.order && u.order.type === 'amove' ? 'rgba(255,120,90,0.45)' : 'rgba(150,255,120,0.4)';
         ctx.setLineDash([4, 5]); ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(u.x, u.y);
-        for (let i = u.pathI; i < u.path.length; i++) ctx.lineTo(u.path[i].x, u.path[i].y);
+        ctx.beginPath(); ctx.moveTo(...this.groundPoint(u.x, u.y));
+        for (let i = u.pathI; i < u.path.length; i++) ctx.lineTo(...this.groundPoint(u.path[i].x, u.path[i].y));
         ctx.stroke(); ctx.setLineDash([]);
       }
       if (u.order && u.order.type === 'fireground') {
         ctx.strokeStyle = 'rgba(255,90,60,0.7)'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(u.order.x, u.order.y, 2 * TILE, 0, 7); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(u.order.x - 8, u.order.y); ctx.lineTo(u.order.x + 8, u.order.y); ctx.moveTo(u.order.x, u.order.y - 8); ctx.lineTo(u.order.x, u.order.y + 8); ctx.stroke();
+        ctx.beginPath(); this.groundArc(ctx, u.order.x, u.order.y, 2 * TILE); ctx.stroke();
+        const [x, y] = this.groundPoint(u.order.x, u.order.y);
+        ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.stroke();
       }
-      if (u.tpl.truck) { ctx.fillStyle = 'rgba(140,255,120,0.07)'; ctx.beginPath(); ctx.arc(u.x, u.y, 3.5 * TILE, 0, 7); ctx.fill(); }
+      if (u.tpl.truck) { ctx.fillStyle = 'rgba(140,255,120,0.07)'; ctx.beginPath(); this.groundArc(ctx, u.x, u.y, 3.5 * TILE); ctx.fill(); }
     }
     if (G.selection.size === 1) {
       const u = [...G.selection][0];
       const w = u.weapons.find(w => w.def.main) || u.weapons[0];
       if (w) {
         ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(u.x, u.y, w.def.range * TILE, 0, 7); ctx.stroke();
-        if (w.def.minRange) { ctx.strokeStyle = 'rgba(255,90,60,0.25)'; ctx.beginPath(); ctx.arc(u.x, u.y, w.def.minRange * TILE, 0, 7); ctx.stroke(); }
+        ctx.beginPath(); this.groundArc(ctx, u.x, u.y, w.def.range * TILE); ctx.stroke();
+        if (w.def.minRange) { ctx.strokeStyle = 'rgba(255,90,60,0.25)'; ctx.beginPath(); this.groundArc(ctx, u.x, u.y, w.def.minRange * TILE); ctx.stroke(); }
       }
       ctx.strokeStyle = 'rgba(120,200,255,0.14)';
-      ctx.beginPath(); ctx.arc(u.x, u.y, u.vision * TILE, 0, 7); ctx.stroke();
+      const bonus = G.map.highGround[G.map.idx(u.tileX, u.tileY)] ? 3 : 0;
+      ctx.beginPath(); this.groundArc(ctx, u.x, u.y, (u.vision + bonus) * TILE); ctx.stroke();
     }
     const h = UI.hover;
     if (h && h.alive && h.side === 'enemy' && h.visibleTo.player) {
       const r = h.cls === 'inf' ? 7 : h.radius + 6;
       ctx.strokeStyle = '#ff5a40'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, 7); ctx.stroke();
+      ctx.beginPath(); this.groundArc(ctx, h.x, h.y, r); ctx.stroke();
     }
     for (let i = this.markers.length - 1; i >= 0; i--) {
       const mk = this.markers[i];
       mk.life -= 1 / 60;
       if (mk.life <= 0) { this.markers.splice(i, 1); continue; }
       ctx.strokeStyle = mk.color; ctx.globalAlpha = mk.life; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.arc(mk.x, mk.y, 4 + (1 - mk.life) * 12, 0, 7); ctx.stroke();
+      ctx.beginPath(); this.groundArc(ctx, mk.x, mk.y, 4 + (1 - mk.life) * 12); ctx.stroke();
       ctx.globalAlpha = 1;
     }
   },
@@ -1733,13 +1829,14 @@ const R = {
       if (!VIS.pxVisible('player', p.x, p.y) && !VIS.pxVisible('player', p.sx, p.sy) && !VIS.pxVisible('player', p.tx, p.ty)) continue;
       const k = Math.min(1, p.t / p.T);
       if (p.kind === 'grenade') {
-        const [gx, gy] = ISO(p.x, p.y, 0);
+        const [gx, gy] = this.groundISO(p.x, p.y);
         ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(gx, gy, 2.5, 1.3, 0, 0, 7); ctx.fill();
-        const [ax, ay] = ISO(p.x, p.y, (p.z || 0) + 6 * (1 - k));
+        const [ax, ay] = this.groundISO(p.x, p.y, (p.z || 0) + 6 * (1 - k));
         ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.arc(ax, ay, 1.8, 0, 7); ctx.fill();
         continue;
       }
-      const z0 = p.z0 || 8, z1 = p.kind === 'arty' ? 0 : 5;
+      const z0 = (p.z0 || 8) + G.map.heightAt(p.sx, p.sy);
+      const z1 = (p.kind === 'arty' ? 0 : 5) + G.map.heightAt(p.tx, p.ty);
       const arc = p.kind === 'arty' ? 4 * p.h : 0;
       const z = z0 + (z1 - z0) * k + arc * k * (1 - k);
       const dx = p.tx - p.sx, dy = p.ty - p.sy, l = Math.hypot(dx, dy) || 1;
@@ -1792,7 +1889,7 @@ const R = {
     for (const p of G.particles) {
       if (!this.inView(p.x, p.y, 80)) continue;
       const k = p.life / p.max;
-      const [x, y] = ISO(p.x, p.y, p.z);
+      const [x, y] = this.groundISO(p.x, p.y, p.z);
       const v = (p.rot * 10) | 0;
       if (p.type === 'smoke') {
         const set = p.color === 'black' || p.color === '#1e1e1e' ? FX.black : FX.grey;
@@ -1839,7 +1936,7 @@ const R = {
     ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center';
     for (const f of G.floats) {
       if (!VIS.pxVisible('player', f.x, f.y)) continue;
-      const [x, y] = ISO(f.x, f.y, f.z || 20);
+      const [x, y] = this.groundISO(f.x, f.y, f.z || 20);
       ctx.globalAlpha = Math.min(1, f.life);
       ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = 2.5; ctx.strokeText(f.text, x, y);
       ctx.fillStyle = f.color; ctx.fillText(f.text, x, y);

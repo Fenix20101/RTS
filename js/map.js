@@ -21,6 +21,12 @@ function hash2(x, y, seed) {
   return (h >>> 0) / 4294967296;
 }
 function smooth(t) { return t * t * (3 - 2 * t); }
+function hillHeight(hill, x, y) {
+  const dx = (x - hill.x) / hill.rx, dy = (y - hill.y) / hill.ry;
+  if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) return 0;
+  const distance = Math.sqrt(Math.sqrt(dx ** 4 + dy ** 4));
+  return hill.height * smooth(Math.min(1, Math.max(0, (1 - distance) / 0.62)));
+}
 function vnoise(x, y, seed) {
   const xi = Math.floor(x), yi = Math.floor(y);
   const xf = smooth(x - xi), yf = smooth(y - yi);
@@ -101,12 +107,18 @@ class GameMap {
 
   riverX(y) { return 44 + 5 * Math.sin(y / 13) + 2.5 * Math.sin(y / 5.7 + 1); }
 
-  addHill({ x, y, rx, ry, label }) {
-    this.hills.push({ x, y, rx, ry, label });
+  heightAt(px, py) {
+    let height = 0;
+    for (const hill of this.hills) height = Math.max(height, hillHeight(hill, px / TILE, py / TILE));
+    return height;
+  }
+
+  addHill(hill) {
+    const { x, y, rx, ry, height } = hill;
+    this.hills.push(hill);
     for (let ty = Math.max(0, y - ry); ty < Math.min(this.H, y + ry); ty++) {
       for (let tx = Math.max(0, x - rx); tx < Math.min(this.W, x + rx); tx++) {
-        const distance = Math.hypot((tx + 0.5 - x) / rx, (ty + 0.5 - y) / ry);
-        if (distance <= 0.64) this.highGround[this.idx(tx, ty)] = 1;
+        if (hillHeight(hill, tx + 0.5, ty + 0.5) >= height * 0.65) this.highGround[this.idx(tx, ty)] = 1;
       }
     }
   }
@@ -173,6 +185,7 @@ class GameMap {
       [[78, 50], [95, 52], [129, 54]],
       [[78, 50], [84, 62], [96, 76], [129, 85]],
       [[14, 76], [12, 56], [14, 36], [16, 22]],
+      [[14, 76], [17, 73], [23, 71], [27, 71], [30, 72]],
     ];
     this.terrPre = this.terr.slice();   // земля до дорог — видна по краям сглаженной дороги
     for (const r of this.roads) this.drawRoad(r);
