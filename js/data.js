@@ -124,6 +124,14 @@ function weaponCopy(key, faction) {
   return w;
 }
 
+// Точки выхода спаренных пулемётов на спрайтах, относительно оси башни.
+// Координаты в игровых единицах: вперёд, вправо, вверх.
+const TANK_COAX_MUZZLES = {
+  ger:  { light: [5.53, 0.62, 8.09], medium: [4.95, 1.11, 9.37], heavy: [5.97, 1.55, 10.17] },
+  usa:  { light: [4.20, 0.80, 8.22], medium: [4.55, 1.50, 10.12], heavy: [5.78, 1.77, 9.81] },
+  ussr: { light: [3.49, 1.06, 7.07], medium: [5.79, 1.15, 8.75], heavy: [6.85, 1.77, 9.64] },
+};
+
 // Собрать полный шаблон юнита
 function unitTemplate(type, faction) {
   const b = BASE[type];
@@ -139,7 +147,7 @@ function unitTemplate(type, faction) {
     ws.push(w);
   }
   if ((type === 'light' || type === 'medium' || type === 'heavy')) {
-    ws.push({ ...WEAPONS.coax, key: 'coax', ammo: t.coaxAmmo });
+    ws.push({ ...WEAPONS.coax, key: 'coax', ammo: t.coaxAmmo, muzzle: TANK_COAX_MUZZLES[faction][type] });
   }
   t.weaponDefs = ws;
   return t;

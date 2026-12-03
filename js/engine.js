@@ -876,8 +876,23 @@ class Unit {
     // точка вылета
     let ang = this.hasTurret ? this.tAngle : this.angle;
     const muzzleLen = this.cls === 'inf' ? 7 : (this.size[0] * (this.hasTurret ? 0.75 : 0.7));
-    const mx = this.x + Math.cos(ang) * muzzleLen, my = this.y + Math.sin(ang) * muzzleLen;
-    const mz = this.muzzleZ();
+    let mx = this.x + Math.cos(ang) * muzzleLen, my = this.y + Math.sin(ang) * muzzleLen;
+    let mz = this.muzzleZ();
+    if (this.hasTurret && d.type === 'bullet') {
+      const sp = typeof ASSETS !== 'undefined' && ASSETS.units && ASSETS.units[this.faction + '_' + this.type];
+      const hullMounted = d.mount === 'hull';
+      const [ox, oy] = !hullMounted && sp && sp.to || [0, 0];
+      const [forward, side, height] = d.muzzle || (hullMounted ? [this.size[0] * 0.5, 0, mz * 0.6] : [muzzleLen * 0.55, 1, mz]);
+      if (hullMounted) ang = this.angle;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      mx = this.x + Math.cos(this.angle) * ox - Math.sin(this.angle) * oy + ca * forward - sa * side;
+      my = this.y + Math.sin(this.angle) * ox + Math.cos(this.angle) * oy + sa * forward + ca * side;
+      mz = height;
+      if (!hullMounted) {
+        mx -= ca * (this.recoil || 0) * 1.5;
+        my -= sa * (this.recoil || 0) * 1.5;
+      }
+    }
     if (d.type === 'bullet') {
       spawnParticle('flash', mx, my, { size: this.cls === 'inf' ? 2.5 : 3, life: 0.06, z: mz });
     } else {
