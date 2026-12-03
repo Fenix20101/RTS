@@ -58,13 +58,13 @@ const BASE = {
 function makeGun(name, o) {
   return Object.assign({
     name, type: 'ap', range: 10, reload: 3.5, dmg: 100, pen: 90, acc: 0.6, speed: 700,
-    softDmg: 45, softSplash: 1.0, snd: 'cannon', main: true, usesAmmo: true,
+    softDmg: 45, softSplash: 1.0, snd: 'cannon', main: true,
   }, o);
 }
 function makeHowitzer(name, o) {
   return Object.assign({
     name, type: 'he', range: 40, minRange: 8, reload: 7, dmg: 140, pen: 45, splash: 2.1,
-    acc: 1, snd: 'howitzer', main: true, usesAmmo: true, indirect: true,
+    acc: 1, snd: 'howitzer', main: true, indirect: true,
   }, o);
 }
 
@@ -131,7 +131,7 @@ function unitTemplate(type, faction) {
   const t = Object.assign({ type, faction }, b, f);
   t.armor = f.armor || { f: 0, s: 0, r: 0 };
   const ws = [];
-  if (t.gun) ws.push(Object.assign({}, t.gun));
+  if (t.gun) ws.push({ ...t.gun, ammo: t.ammo });
   const wkeys = f.weapons || b.weapons || [];
   for (const k of wkeys) {
     const w = weaponCopy(k, faction);

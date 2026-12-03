@@ -279,7 +279,6 @@ class Unit {
     this.vision = tpl.vision;
     this.hasTurret = this.cls === 'veh' && !tpl.truck;
     this.weapons = tpl.weaponDefs.map(w => ({ def: w, cd: Math.random() * w.reload, burst: 0, ammo: w.ammo != null ? w.ammo : null, target: null, point: null }));
-    this.ammo = tpl.ammo != null ? tpl.ammo : null; this.maxAmmo = this.ammo;
     this.supply = tpl.supply || 0; this.maxSupply = this.supply;
     this.path = null; this.pathI = 0; this.order = null;
     this.holdFire = false; this.suppression = 0; this.lastFire = -99;
@@ -318,11 +317,7 @@ class Unit {
   get isTank() { return this.hasTurret; }
   mainWeapon() { return this.weapons[0]; }
   maxRange() { let r = 0; for (const w of this.weapons) if (this.canUse(w)) r = Math.max(r, w.def.range); return r * TILE; }
-  canUse(w) {
-    if (w.def.usesAmmo && this.ammo !== null && this.ammo <= 0) return false;
-    if (w.ammo !== null && w.ammo <= 0) return false;
-    return true;
-  }
+  canUse(w) { return w.ammo === null || w.ammo > 0; }
 
   terrainHere() { return G.map.get(this.tileX, this.tileY); }
   inCover() {
@@ -870,8 +865,8 @@ class Unit {
 
   fire(w, tgt, px, py) {
     const d = w.def;
-    if (d.usesAmmo && this.ammo !== null) this.ammo--;
-    else if (w.ammo !== null) w.ammo--;
+    if (!this.canUse(w)) return;
+    if (w.ammo !== null) w.ammo--;
     if (d.burst) {
       if (w.burst <= 0) w.burst = d.burst;
       w.burst--;
@@ -949,11 +944,12 @@ class Unit {
       if (Math.abs(u.x - this.x) > 3.5 * TILE || Math.abs(u.y - this.y) > 3.5 * TILE) continue;
       if (dist(u, this) > 3.5 * TILE) continue;
       const before = this.supply;
-      u.ammo = this.transferAmmo(u.ammo, u.maxAmmo, 1, 1, 4);
       for (const w of u.weapons) {
-        w.ammo = w.def.type === 'bullet'
-          ? this.transferAmmo(w.ammo, w.def.ammo, 20, 1, 1)
-          : this.transferAmmo(w.ammo, w.def.ammo, 1, 3, 1);
+        w.ammo = w.def.main
+          ? this.transferAmmo(w.ammo, w.def.ammo, 1, 1, 4)
+          : w.def.type === 'bullet'
+            ? this.transferAmmo(w.ammo, w.def.ammo, 20, 1, 1)
+            : this.transferAmmo(w.ammo, w.def.ammo, 1, 3, 1);
       }
       if ((u.cls === 'veh' || u.cls === 'gun') && u.hp < u.maxHp && this.supply >= 2) {
         u.hp = Math.min(u.maxHp, u.hp + 10);

@@ -1813,8 +1813,8 @@ const R = {
     if (u.side === 'enemy') ctx.fillStyle = k > 0.3 ? '#e0603e' : '#a82c1c';
     ctx.fillRect(x, y, w * k, 2);
     const main = u.mainWeapon();
-    const ammo = u.ammo ?? main?.ammo;
-    const capacity = u.maxAmmo ?? main?.def.ammo;
+    const ammo = main?.ammo;
+    const capacity = main?.def.ammo;
     if (u.side === 'player' && capacity > 0 && G.selection.has(u)) {
       ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 3, w + 2, 3);
       ctx.fillStyle = '#e8b04a'; ctx.fillRect(x, y + 3.5, w * (ammo / capacity), 1.6);
