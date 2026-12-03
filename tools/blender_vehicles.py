@@ -459,9 +459,10 @@ def t34(hr, tr, fac):
     B.hull('upper', [(x, y, z) for (x, y, z) in
                      [(3.08, s * 1.08, 0.95) for s in (-1, 1)] + [(2.50, s * 1.5, 1.02) for s in (-1, 1)] +
                      [(1.88, s * 1.0, 1.62) for s in (-1, 1)] +
-                     [(-2.45, s * 1.0, 1.62) for s in (-1, 1)] + [(-3.0, s * 1.5, 1.05) for s in (-1, 1)] +
-                     [(-3.0, s * 1.5, 0.93) for s in (-1, 1)]], P, 0.025)
-    B.hull('rear', [(x, y, z) for y in (-1.0, 1.0) for (x, z) in ((-2.85, 0.4), (-3.02, 1.0), (-2.85, 1.0))], P, 0.02)
+                     [(-2.37, s * 1.0, 1.62) for s in (-1, 1)] + [(-2.72, s * 1.5, 1.04) for s in (-1, 1)] +
+                     [(-3.13, s * 1.10, 0.94) for s in (-1, 1)]], P, 0.025)
+    B.hull('rear', [(x, s * w, z) for s in (-1, 1) for x, w, z in
+                    ((-2.82, 1.0, 0.39), (-3.13, 1.10, 0.94), (-2.75, 1.0, 0.98))], P, 0.025)
     def glacis(x, y, lift=0):
         return (x, y, 0.95 + (3.08 - x) * (0.67 / 1.20) + lift)
 
@@ -486,14 +487,34 @@ def t34(hr, tr, fac):
     hatch(B, P, -1.25, 0, 1.62, 0.0001, name='none') if False else None
     B.box('louv', -2.3, -1.2, -0.75, 0.75, 1.62, 1.65, M['dark'], 0.01)
     B.box('eng', -1.15, -0.55, -0.5, 0.5, 1.62, 1.66, P, 0.02)
+    def rear_plate(x, y, lift=0):
+        return (x - 0.67 * lift, y, 0.94 + (x + 3.13) * (0.68 / 0.76) + 0.74 * lift)
+
+    B.tube('rear_hatch_seam', rear_plate(-2.74, 0, -0.025), rear_plate(-2.74, 0, 0.018),
+           0.29, 0.29, M['steel'], 28)
+    B.tube('rear_hatch', rear_plate(-2.74, 0, -0.012), rear_plate(-2.74, 0, 0.040), 0.273, 0.273, P, 28)
+    B.tube('rear_hinge', rear_plate(-2.94, -0.17, 0.056), rear_plate(-2.94, 0.17, 0.056), 0.042, 0.042, P, 12)
+    for i, (x, y) in enumerate(
+            [(-3.04, y) for y in (-0.90, -0.67, -0.44, -0.22, 0.22, 0.44, 0.67, 0.90)] +
+            [(-2.48, y) for y in (-0.84, -0.62, 0.62, 0.84)]):
+        B.tube('rear_bolt%d' % i, rear_plate(x, y), rear_plate(x, y, 0.036), 0.023, 0.023, P, 6)
     for s in (-1, 1):
-        _fuel_tank(B, P, -1.6, s * 1.3, 1.2)
-        _fuel_tank(B, P, -0.55, s * 1.3, 1.2)
-        B.tube('exh%d' % s, (-3.0, s * 0.62, 1.05), (-3.18, s * 0.62, 1.02), 0.07, 0.07, M['dark'], 12)
-        side_rails(B, M, -1.9, 1.0, s * 1.22, 1.45)
-        B.tube('smk%d' % s, (-3.05, s * 0.3, 0.75), (-3.05, s * 0.3, 0.98), 0.12, 0.12, P, 14)
-    B.beam('logs', (-2.75, -1.0, 1.25), (-2.75, 1.0, 1.25), 0.2, 0.2, M['wood'], 0.04) if False else None
-    B.tube('log', (-2.8, -1.1, 1.15), (-2.8, 1.1, 1.15), 0.11, 0.11, M['wood'], 12)
+        y = s * 0.56
+        B.hull('exhaust_guard%d' % s, [rear_plate(x, y + dy, lift) for x, spread in
+               ((-2.96, 0.15), (-2.57, 0.13)) for dy, lift in
+               ((-spread, -0.018), (-spread, 0.04), (-0.077, 0.105), (0, 0.146),
+                (0.077, 0.105), (spread, 0.04), (spread, -0.018))], P, 0.022)
+        B.tube('exhaust%d' % s, rear_plate(-2.90, y, 0.074), rear_plate(-3.05, y, 0.082),
+               0.076, 0.070, M['steel'], 16)
+        B.tube('exhaust_end%d' % s, rear_plate(-3.05, y, 0.082), rear_plate(-3.061, y, 0.082),
+               0.056, 0.056, M['dark'], 16)
+        B.hull('rear_fender%d' % s, [(x, s * yy, z + dz) for x, yy, z in
+               ((-2.63, 1.07, 1.08), (-2.63, 1.52, 1.08), (-3.25, 1.06, 0.89), (-3.25, 1.55, 0.89))
+               for dz in (-0.035, 0)], P, 0.010)
+        _fuel_tank(B, P, -1.91, s * 1.28, 1.35, 1.62, 0.22)
+        for x in (-2.62, -1.4):
+            B.box('fuel_bracket', x - 0.055, x + 0.055, s * 1.15, s * 1.42, 1.03, 1.22, P, 0.014)
+        side_rails(B, M, -1.0, 1.0, s * 1.22, 1.45)
     for s in (-1, 1):
         B.hull('front_fender%d' % s, [(x, s * y, z + dz) for x, y, z in
                ((2.43, 1.04, 1.08), (2.43, 1.52, 1.08), (3.21, 1.02, 0.86), (3.21, 1.55, 0.86))
