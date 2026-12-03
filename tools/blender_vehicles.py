@@ -446,12 +446,13 @@ def t34(hr, tr, fac):
     P, M = paint('ussr'), mats()
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.5, 0.5
-    wheels = [(-1.95 + i * 1.0, 0.415, 0) for i in range(5)]
+    wheels = [(-1.99 + i * 1.02, 0.44, 0) for i in range(5)]
     running_gear(B, P, M, yo, tw, wheels, (-2.78, 0.58, 0.32), (2.76, 0.56, 0.31), [], ww=0.42, pitch=0.172, thk=0.075)
     for s in (-1, 1):   # спицы-диски катков Кристи
         for i in range(5):
-            x = -1.95 + i * 1.0
-            B.tube('rim%d%d' % (s, i), (x, s * (yo + 0.0), 0.49), (x, s * (yo + 0.03), 0.49), 0.12, 0.1, P, 12)
+            x, radius, _ = wheels[i]
+            axle_z = radius + 0.075
+            B.tube('rim%d%d' % (s, i), (x, s * yo, axle_z), (x, s * (yo + 0.03), axle_z), 0.12, 0.1, P, 12)
     B.hull('low', [(x, y, z) for x in (-2.85, 2.75) for y in (-1.0, 1.0) for z in (0.4, 0.92)], P, 0.02)
     B.hull('nose', [(x, s * w, z) for s in (-1, 1) for x, w, z in
                     ((2.73, 1.0, 0.39), (3.08, 1.08, 0.88), (3.08, 1.08, 0.95),
@@ -499,6 +500,7 @@ def t34(hr, tr, fac):
             [(-2.48, y) for y in (-0.84, -0.62, 0.62, 0.84)]):
         B.tube('rear_bolt%d' % i, rear_plate(x, y), rear_plate(x, y, 0.036), 0.023, 0.023, P, 6)
     for s in (-1, 1):
+        B.box('track_shelf%d' % s, -2.63, 2.43, s * 1.05, s * 1.52, 1.035, 1.08, P, 0.009)
         y = s * 0.56
         B.hull('exhaust_guard%d' % s, [rear_plate(x, y + dy, lift) for x, spread in
                ((-2.96, 0.15), (-2.57, 0.13)) for dy, lift in
@@ -555,9 +557,9 @@ def t34(hr, tr, fac):
     T.tube('sight', (1.25, -0.38, 2.11), (1.31, -0.38, 2.11), 0.037, 0.033, M['dark'], 12)
     T.tube('coax', (1.25, 0.26, 1.98), (1.31, 0.26, 1.98), 0.025, 0.025, M['steel'], 8)
     # ЗиС-С-53: за нос корпуса выступает около 2 м (длина с пушкой 8,15 м)
-    end = barrel(T, P, M, 1.50, 2.95, 2.02, 0.085, 0.068, None)
+    end = barrel(T, P, M, 1.50, 3.08, 2.02, 0.085, 0.068, None)
     T.tube('muz', (end - 0.12, 0, 2.02), (end, 0, 2.02), 0.078, 0.078, P, 16)
-    return {'to': [0.62, 0], 'mr': end, 'mz': 2.02}
+    return {'to': [0.76, 0], 'mr': end, 'mz': 2.02}
 
 
 def is2(hr, tr, fac):
@@ -1164,14 +1166,14 @@ def with_details(fn):
         if fn is t34:
             # Вытягиваем верх силуэта, сохраняя основание и ось ствола.
             shoulder = 2.08 * K
-            roof_lift = (2.42 * K - shoulder) * 0.62
+            roof_lift = (2.42 * K - shoulder) * 0.35
             for part in tr.children:
                 # Командирская башенка поднимается вместе с крышей, сохраняя свой профиль.
                 if part.name.startswith('cup'):
                     part.location.z += roof_lift
                     continue
                 for vertex in part.data.vertices:
-                    vertex.co.z += max(0, vertex.co.z - shoulder) * 0.62
+                    vertex.co.z += max(0, vertex.co.z - shoulder) * 0.35
         return m
     return f
 
