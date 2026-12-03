@@ -5,7 +5,7 @@
 
 const W_ANG = Math.PI;          // смотрит на запад
 const SW_ANG = Math.PI * 0.78;  // на юго-запад
-const SCOUT_HILL = { x: 23, y: 71, rx: 7, ry: 6, height: 32, label: 'Разведочная высота' };
+const SCOUT_HILL = { x: 23, y: 71, rx: 7, ry: 6, height: 32 };
 
 const TRAINING_RANGE = {
   title: 'Полигон',
