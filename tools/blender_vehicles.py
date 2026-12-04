@@ -289,7 +289,11 @@ def luchs(hr, tr, fac):
 
 
 # ===================================================================== США
-def _star(B, M, x, y, z, r, side, circle=True):
+def _star(B, M, x, y, z, r, side, circle=True, open_ring=False):
+    if open_ring:
+        B.side_ring('star_ring', x, y + side * 0.016, z, r * 1.02, r * 1.18, M['white'], side)
+        B.star('star', x, y + side * 0.016, z, r * 0.92, M['white'], side=side)
+        return
     if circle:
         B.tube('sc%d' % int(x * 100), (x, y, z), (x, y + side * 0.006, z), r * 1.12, r * 1.12, M['white'], 32)
         B.tube('scc%d' % int(x * 100), (x, y + side * 0.003, z), (x, y + side * 0.009, z), r * 1.02, r * 1.02, M['paint'], 32)
@@ -340,7 +344,7 @@ def sherman(hr, tr, fac):
     B.box('tbox', -2.8, -2.45, -1.0, 1.0, 1.95, 2.15, P, 0.02)
     B.beam('axe', (0.4, -1.2, 2.0), (1.3, -1.2, 2.0), 0.1, 0.05, M['wood'], 0.01)
     for s in (-1, 1):
-        _star(B, M, -0.6, s * 1.31, 1.48, 0.33, s)
+        _star(B, M, -0.6, s * 1.31, 1.48, 0.33, s, open_ring=True)
     _star_top(B, M, 2.35, -0.45, 1.6)
     # ----- литая башня с нишей
     zb = 2.0
@@ -409,7 +413,7 @@ def stuart(hr, tr, fac):
         B.box('fender', -2.30, 1.80, s * 0.88, s * 1.16, 0.91, 0.96, P, 0.007)
         B.hull('front_fender', [(x, s * y, z + dz) for y in (0.87, 1.17) for x, z in
                ((1.75, 0.96), (2.00, 0.96), (2.22, 0.91), (2.37, 0.82)) for dz in (-0.028, 0)], P, 0.01)
-        _star(B, M, -0.7, s * 1.03, 1.2, 0.26, s)
+        _star(B, M, -0.7, s * 1.03, 1.2, 0.26, s, open_ring=True)
     mg_ball(B, P, M, 1.75, 0.45, 1.25, -0.2)
     B.box('grl', -2.1, -1.1, -0.7, 0.7, 1.6, 1.63, M['dark'], 0.01)
     zb = 1.6

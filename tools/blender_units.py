@@ -339,7 +339,20 @@ class Builder:
             out.append((cx + math.cos(a) * rx * k, math.sin(a) * ry, z))
         return out
 
-    def star(self, name, x, y, z, r, mat, plane='side', side=1):
+    def side_ring(self, name, x, y, z, inner, outer, mat, side):
+        bm = bmesh.new()
+        rings = [
+            [bm.verts.new(self.G(x + r * math.cos(a), y, z + r * math.sin(a)))
+             for a in (i * math.tau / 48 for i in range(48))]
+            for r in (inner, outer)
+        ]
+        for i in range(48):
+            j = (i + 1) % 48
+            face = [rings[0][i], rings[1][i], rings[1][j], rings[0][j]]
+            bm.faces.new(face if side < 0 else face[::-1])
+        return self._obj(name, bm, mat)
+
+    def star(self, name, x, y, z, r, mat, plane='side', side=None):
         pts = []
         for i in range(10):
             a = i / 10 * math.pi * 2 + math.pi / 2
@@ -352,7 +365,7 @@ class Builder:
             elif plane == 'front': p = (x, y + u, z + v)
             else:                  p = (x + v, y + u, z)
             vs.append(bm.verts.new(self.G(*p)))
-        f = bm.faces.new(vs)
+        f = bm.faces.new(vs[::-1] if plane == 'side' and side == 1 else vs)
         bmesh.ops.solidify(bm, geom=[f], thickness=0.06 * (0.25 if self.k > 1 else 1))
         return self._obj(name, bm, mat)
 
