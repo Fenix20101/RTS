@@ -287,7 +287,7 @@ class Unit {
     this.alive = true; this.moving = false; this.ai = null;
     this.scanT = Math.random() * 0.4; this.stuckT = 0; this.stuckRef = { x, y }; this.repathN = 0;
     this.trackD = 0; this.kills = 0; this.group = 0; this.lastHitT = -99; this.lastAttacker = null;
-    this.supplyT = 0; this.flash = 0; this.anim = Math.random() * 10; this.curSpd = 0;
+    this.flash = 0; this.anim = Math.random() * 10; this.curSpd = 0;
     this.proneT = 0; this.crawl = false; this.brainT = Math.random() * 0.5; this.coverCD = 0;
     this.avoidSide = Math.random() < 0.5 ? 1 : -1; this.waitT = 0; this.dodge = null;   // обход соседей
     this.walkD = Math.random() * 20; this.throwT = 0; this.lookT = 2 + Math.random() * 6;
@@ -358,6 +358,14 @@ class Unit {
     this.repathN = 0;
     this.setPath(x, y);
   }
+  orderService(target) {
+    if (!target.alive || target.side !== this.side || target === this) return false;
+    if (this.tpl.truck ? target.tpl.truck : this.cls !== 'inf' || !target.tpl.truck) return false;
+    this.stop();
+    this.repathN = 0;
+    this.order = { type: 'service', target, repathT: 0, serviceT: 0 };
+    return true;
+  }
   orderAttack(target) {
     this.order = { type: 'attack', target, repathT: 0, lx: target.x, ly: target.y };
     this.path = null;
@@ -389,7 +397,6 @@ class Unit {
     this.handleOrder(dt);
     this.moveStep(dt);
     this.combat(dt);
-    if (this.tpl.truck) this.supplyStep(dt);
     if (this.cls === 'veh' && this.hp < this.maxHp * 0.3 && Math.random() < dt * 6) {
       spawnParticle('smoke', this.x + rand(-4, 4), this.y + rand(-4, 4), { size: rand(4, 7), life: rand(1.5, 3), z: 8, vz: 12, vx: 3 });
     }
@@ -398,7 +405,9 @@ class Unit {
   handleOrder(dt) {
     const o = this.order;
     if (!o) return;
-    if (o.type === 'attack') {
+    if (o.type === 'service') {
+      this.serviceStep(dt);
+    } else if (o.type === 'attack') {
       const t = o.target;
       if (!t.alive) { this.order = null; this.path = null; return; }
       const visible = t.visibleTo[this.side];
@@ -473,7 +482,7 @@ class Unit {
     const o = this.order;
     const underFire = G.time - this.lastHitT < 3 || this.suppression > 20;
     if (underFire) this.proneT = Math.max(this.proneT, 3);
-    if (o && (o.type === 'move' || o.type === 'attack' || o.type === 'fireground' || o.type === 'face')) { this.crawl = false; return; }   // прямой приказ важнее
+    if (o && (o.type === 'move' || o.type === 'attack' || o.type === 'fireground' || o.type === 'face' || o.type === 'service')) { this.crawl = false; return; }   // прямой приказ важнее
     // 1. танк рядом и есть ПТ-граната — подползти и подорвать
     const atw = this.weapons.find(w => w.def.antitank && w.def.thrown && this.canUse(w));
     if (atw && !(o && o.type === 'assault')) {
@@ -950,28 +959,52 @@ class Unit {
     return Math.min(capacity, current + packs * perPack);
   }
 
-  supplyStep(dt) {
-    this.supplyT -= dt;
-    if (this.supplyT > 0 || this.supply <= 0) return;
-    this.supplyT = 1;
-    for (const u of G.units) {
-      if (!u.alive || u.side !== this.side || u === this) continue;
-      if (Math.abs(u.x - this.x) > 3.5 * TILE || Math.abs(u.y - this.y) > 3.5 * TILE) continue;
-      if (dist(u, this) > 3.5 * TILE) continue;
-      const before = this.supply;
-      for (const w of u.weapons) {
-        w.ammo = w.def.main
-          ? this.transferAmmo(w.ammo, w.def.ammo, 1, 1, 4)
-          : w.def.type === 'bullet'
-            ? this.transferAmmo(w.ammo, w.def.ammo, 20, 1, 1)
-            : this.transferAmmo(w.ammo, w.def.ammo, 1, 3, 1);
-      }
-      if ((u.cls === 'veh' || u.cls === 'gun') && u.hp < u.maxHp && this.supply >= 2) {
-        u.hp = Math.min(u.maxHp, u.hp + 10);
-        this.supply -= 2;
-      }
-      if (this.supply < before && Math.random() < 0.5) spawnParticle('spark', u.x + rand(-5, 5), u.y + rand(-5, 5), { life: 0.6, color: '#9fe08a', size: 2, z: 6, vz: 20 });
+  serviceStep(dt) {
+    const o = this.order;
+    const target = o.target;
+    const truck = this.tpl.truck ? this : target;
+    const unit = this.tpl.truck ? target : this;
+    if (!target.alive || target.side !== this.side || !truck.canService(unit)) {
+      this.stop();
+      return;
     }
+    if (dist(this, target) > this.radius + target.radius + 8) {
+      o.repathT -= dt;
+      if (o.repathT <= 0) {
+        o.repathT = 0.75;
+        if (!this.path || Math.hypot(target.x - o.x, target.y - o.y) > TILE / 3) {
+          o.x = target.x;
+          o.y = target.y;
+          this.setPath(o.x, o.y);
+        }
+      }
+      return;
+    }
+    this.path = null;
+    o.serviceT -= dt;
+    if (o.serviceT > 0) return;
+    o.serviceT = 1;
+    truck.serviceUnit(unit);
+    if (!truck.canService(unit)) this.stop();
+  }
+
+  canService(unit) {
+    return (unit.cls !== 'inf' && unit.hp < unit.maxHp && this.supply >= 2) ||
+      unit.weapons.some(w => w.ammo !== null && w.ammo < w.def.ammo &&
+        this.supply >= (w.def.main || w.def.type === 'bullet' ? 1 : 3));
+  }
+
+  serviceUnit(unit) {
+    for (const w of unit.weapons) {
+      if (w.def.main) w.ammo = this.transferAmmo(w.ammo, w.def.ammo, 1, 1, 4);
+      else if (w.def.type === 'bullet') w.ammo = this.transferAmmo(w.ammo, w.def.ammo, 20, 1, 1);
+      else w.ammo = this.transferAmmo(w.ammo, w.def.ammo, 1, 3, 1);
+    }
+    if (unit.cls !== 'inf' && unit.hp < unit.maxHp && this.supply >= 2) {
+      unit.hp = Math.min(unit.maxHp, unit.hp + 10);
+      this.supply -= 2;
+    }
+    spawnParticle('spark', unit.x, unit.y, { life: 0.6, color: '#9fe08a', size: 2, z: 6, vz: 20 });
   }
 }
 
