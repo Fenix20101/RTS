@@ -234,27 +234,7 @@ const MISSION = {
     for (let i = this.timers.length - 1; i >= 0; i--) {
       if (G.time >= this.timers[i].t) { const t = this.timers[i]; this.timers.splice(i, 1); t.fn(); }
     }
-    for (const f of this.flags) {
-      let p = 0, e = 0;
-      const cx = (f.x + 0.5) * TILE, cy = (f.y + 0.5) * TILE, r = f.r * TILE;
-      for (const u of G.units) {
-        if (!u.alive || u.tpl.truck) continue;
-        if (Math.abs(u.x - cx) > r || Math.abs(u.y - cy) > r) continue;
-        if (Math.hypot(u.x - cx, u.y - cy) > r) continue;
-        if (u.side === 'player') p++; else e++;
-      }
-      f.contested = p > 0 && e > 0;
-      f.pc = p; f.ec = e;
-      if (p && !e) f.v = Math.min(100, f.v + (10 + Math.min(p, 6) * 3) * dt);
-      else if (e && !p) f.v = Math.max(-100, f.v - (10 + Math.min(e, 6) * 3) * dt);
-      if (f.v >= 100 && f.owner !== 'player') { f.owner = 'player'; this.onCapture(f); }
-      else if (f.v <= -100 && f.owner !== 'enemy') {
-        f.owner = 'enemy';
-        UI.msg('Противник отбил точку ' + f.id + '!', 'bad', cx, cy);
-        const obj = this.objectives.find(o => o.id === f.id); if (obj) { obj.done = false; UI.renderObjectives(); }
-      } else if (f.owner === 'player' && f.v < 0) f.owner = null;
-      else if (f.owner === 'enemy' && f.v > 0) f.owner = null;
-    }
+    updateCapturePoints(this, dt);
     // поражение
     if (!G.over) {
       const alive = G.units.some(u => u.alive && u.side === 'player' && !u.tpl.truck);
@@ -262,3 +242,173 @@ const MISSION = {
     }
   },
 };
+
+function updateCapturePoints(mission, dt) {
+  for (const f of mission.flags) {
+    let p = 0, e = 0;
+    const cx = (f.x + 0.5) * TILE, cy = (f.y + 0.5) * TILE, r = f.r * TILE;
+    for (const u of G.units) {
+      if (!u.alive || u.tpl.truck) continue;
+      if (Math.abs(u.x - cx) > r || Math.abs(u.y - cy) > r) continue;
+      if (Math.hypot(u.x - cx, u.y - cy) > r) continue;
+      if (u.side === 'player') p++; else e++;
+    }
+    f.contested = p > 0 && e > 0;
+    f.pc = p; f.ec = e;
+    if (p && !e) f.v = Math.min(100, f.v + (10 + Math.min(p, 6) * 3) * dt);
+    else if (e && !p) f.v = Math.max(-100, f.v - (10 + Math.min(e, 6) * 3) * dt);
+    if (f.v >= 100 && f.owner !== 'player') { f.owner = 'player'; mission.onCapture(f); }
+    else if (f.v <= -100 && f.owner !== 'enemy') {
+      f.owner = 'enemy';
+      UI.msg('Противник отбил точку ' + f.id + '!', 'bad', cx, cy);
+      const obj = mission.objectives.find(o => o.id === f.id); if (obj) { obj.done = false; UI.renderObjectives(); }
+    } else if (f.owner === 'player' && f.v < 0) f.owner = null;
+    else if (f.owner === 'enemy' && f.v > 0) f.owner = null;
+  }
+}
+
+function villageCampaign(config) {
+  const { village, seed } = config;
+  const [vx, vy] = village;
+  const defense = Boolean(config.waves);
+  return {
+    ...config,
+    briefing() { return `<p>${this.orders}</p>`; },
+
+    createMap() {
+      const map = new GameMap(56, 38, seed);
+      map.roads = [[[0, vy], [vx, vy], [56, vy]], [[vx, 0], [vx, 38]]];
+      map.terrPre = map.terr.slice();
+      for (const road of map.roads) map.drawRoad(road);
+      map.placeHouses(vx, vy, 9, 8, [2, 3]);
+      map.rebuildBlocks();
+      return map;
+    },
+
+    setup() {
+      this.flags = [{ id: 'A', name: 'Деревня', x: vx, y: vy, r: 4,
+        v: defense ? 100 : -100, owner: defense ? 'player' : 'enemy' }];
+      this.objectives = defense
+        ? [{ text: 'Отбить первую волну' }, { text: 'Отбить вторую волну' }]
+        : [{ id: 'A', text: 'Захватить деревню (А)' }];
+      this.waveIndex = 0;
+      this.attackers = [];
+      this.nextWave = 18;
+      this.drops = (config.airborne || []).map(([type, x, y], i) => {
+        const [tx, ty] = G.map.nearestPassable(x, y, 'inf');
+        const start = 1 + i * 0.16;
+        return { type, x: tx, y: ty, start, land: start + 4 };
+      });
+      for (const [type, x, y] of config.allies || []) spawnUnit(type, 'player', x, y, defense ? 0 : Math.PI);
+      for (const [type, x, y] of config.defenders || []) {
+        AI.setDefend(spawnUnit(type, 'enemy', x, y, config.playerFaction === 'ger' ? 0 : Math.PI), 4);
+      }
+      for (const y of [vy - 2, vy + 2]) {
+        G.map.sandbagArc(vx + (defense ? 3 : -2), y, 1.4, -Math.PI * 0.45, Math.PI * 0.45);
+      }
+    },
+
+    onCapture() {
+      if (defense) return;
+      this.objectives[0].done = true;
+      UI.renderObjectives();
+      UI.endGame(true);
+    },
+
+    update(dt) {
+      if (G.over) return;
+      for (let i = this.drops.length - 1; i >= 0; i--) {
+        const drop = this.drops[i];
+        if (G.time < drop.land) continue;
+        spawnUnit(drop.type, 'player', drop.x, drop.y, 0);
+        this.drops.splice(i, 1);
+        if (!this.drops.length) UI.msg('Десант высадился. Продвигайтесь к точке А.', 'good');
+      }
+      updateCapturePoints(this, dt);
+      if (G.over) return;
+      if ((defense && this.flags[0].owner === 'enemy') ||
+          (!this.drops.length && !G.units.some(u => u.alive && u.side === 'player'))) {
+        UI.endGame(false);
+        return;
+      }
+      if (defense) this.updateWaves();
+    },
+
+    updateWaves() {
+      if (this.attackers.length) {
+        if (this.attackers.some(u => u.alive)) return;
+        this.attackers = [];
+        this.objectives[this.waveIndex - 1].done = true;
+        UI.renderObjectives();
+        if (this.waveIndex === this.waves.length) UI.endGame(true);
+        else {
+          this.nextWave = G.time + 15;
+          UI.msg('Первая волна отбита. Вторая начнётся через 15 секунд.', 'good');
+        }
+        return;
+      }
+      if (G.time < this.nextWave) return;
+      const count = this.waves[this.waveIndex++];
+      this.attackers = Array.from({ length: count }, (_, i) => {
+        const u = spawnUnit('light', 'enemy', 48, vy + (i - 1) * 3, Math.PI);
+        AI.setWave(u, vx + 0.5, vy + 0.5);
+        return u;
+      });
+      UI.msg(`Волна ${this.waveIndex} из ${this.waves.length}. Лёгкие танки идут с востока.`, 'warn');
+    },
+  };
+}
+
+const CAMPAIGNS = [
+  villageCampaign({
+    campaign: 'СССР',
+    title: 'СССР · Оборона деревни',
+    playerFaction: 'ussr', enemyFaction: 'ger',
+    seed: 1941, village: [24, 19], camera: [25, 19],
+    orders: 'Удержите деревню силами пехоты. Германия отправит пять лёгких танков двумя волнами: сначала два, затем три. Первая волна начнётся через 18 секунд.',
+    startMessage: 'Подготовьте пехоту к обороне точки А. Танки появятся с востока.',
+    victoryText: 'Обе волны отбиты. Деревня удержана.',
+    defeatText: 'Деревня потеряна.',
+    waves: [2, 3],
+    allies: [
+      ['at', 27, 16], ['at', 27, 22], ['at', 25, 17], ['at', 25, 21],
+      ['at', 23, 16], ['at', 23, 22],
+      ['rifle', 22, 18], ['rifle', 22, 20], ['rifle', 25, 19], ['rifle', 26, 19],
+      ['mg', 24, 16], ['mg', 24, 22],
+    ],
+  }),
+  villageCampaign({
+    campaign: 'Союзники',
+    title: 'Союзники · Десант у деревни',
+    playerFaction: 'usa', enemyFaction: 'ger',
+    seed: 1944, village: [33, 18], camera: [19, 18],
+    orders: 'Американские парашютисты высадятся к западу от деревни. Соберите десант и захватите точку А, которую обороняет немецкий гарнизон.',
+    startMessage: 'Парашютисты на подходе. После высадки возьмите деревню.',
+    victoryText: 'Десант захватил деревню.',
+    defeatText: 'Десант потерян. Деревня осталась под контролем гарнизона.',
+    airborne: [
+      ['rifle', 14, 14], ['rifle', 15, 17], ['rifle', 15, 20], ['rifle', 14, 23],
+      ['smg', 17, 15], ['smg', 18, 19], ['smg', 17, 22],
+      ['mg', 16, 13], ['mg', 16, 24], ['sniper', 19, 17],
+    ],
+    defenders: [
+      ['rifle', 31, 16], ['rifle', 34, 17], ['rifle', 34, 20], ['rifle', 32, 21],
+      ['smg', 34, 18], ['mg', 31, 19],
+    ],
+  }),
+  villageCampaign({
+    campaign: 'Германия',
+    title: 'Германия · Атака на деревню',
+    playerFaction: 'ger', enemyFaction: 'ussr',
+    seed: 1942, village: [22, 20], camera: [34, 20],
+    orders: 'Захватите точку А тремя лёгкими танками. Советская деревня защищена только пехотой.',
+    startMessage: 'У вас три лёгких танка. Захватите точку А.',
+    victoryText: 'Танки захватили деревню.',
+    defeatText: 'Танки потеряны. Деревня осталась под контролем гарнизона.',
+    allies: [['light', 37, 17], ['light', 37, 20], ['light', 37, 23]],
+    defenders: [
+      ['rifle', 24, 18], ['rifle', 24, 22], ['rifle', 21, 20],
+      ['mg', 23, 20], ['at', 22, 17], ['at', 22, 23],
+    ],
+  }),
+];

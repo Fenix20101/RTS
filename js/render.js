@@ -181,7 +181,7 @@ const R = {
       }
     }
     this.makeScrub();
-    this.trees = this.trees.filter(t => {
+    if (m.hasRiver) this.trees = this.trees.filter(t => {
       const rd = Math.abs(t.x / TILE - m.riverX(t.y / TILE));
       if (t.tuft === 6 || t.tuft === 7) return rd > 2.15;
       return rd > (t.tuft !== undefined ? 3.3 : 3.9);
@@ -357,7 +357,7 @@ const R = {
           }
         }
         // река и берег — по плавной линии русла, а не по клеткам
-        if (tTrue !== T.BRIDGE && t !== T.BRIDGE) {
+        if (m.hasRiver && tTrue !== T.BRIDGE && t !== T.BRIDGE) {
           const rd = Math.abs(wx / TILE - m.riverX(wy / TILE)) + jx[k] * 0.03 + jy[k] * 0.015;
           if (rd < 4.4) {
             if (rd < 2.3) { if (tTrue !== T.ROAD) t = T.WATER; }
@@ -593,7 +593,7 @@ const R = {
           }
         }
         // река и берег — по плавной линии русла, а не по клеткам
-        if (tTrue !== T.BRIDGE && t !== T.BRIDGE) {
+        if (m.hasRiver && tTrue !== T.BRIDGE && t !== T.BRIDGE) {
           const rd = Math.abs(wx / TILE - m.riverX(wy / TILE)) + jx[k] * 0.03 + jy[k] * 0.015;
           if (rd < 4.4) {
             if (rd < 2.3) { if (tTrue !== T.ROAD) t = T.WATER; }
@@ -1063,10 +1063,31 @@ const R = {
     // --- поверх ---
     ctx.setTransform(z, 0, 0, z, -c.x * z, -c.y * z);
     this.drawOverlay(ctx);
+    this.drawParachutes(ctx);
     this.drawHillLabels(ctx);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.drawVignette(ctx);
     UI.drawScreen(ctx);
+  },
+  drawParachutes(ctx) {
+    for (const drop of G.mission.drops || []) {
+      const progress = clamp((G.time - drop.start) / (drop.land - drop.start), 0, 1);
+      if (progress === 0) continue;
+      const height = 88 * (1 - progress);
+      const [x, y] = this.groundISO((drop.x + 0.5) * TILE, (drop.y + 0.5) * TILE, height);
+      ctx.save();
+      ctx.fillStyle = '#d7d1af';
+      ctx.strokeStyle = '#4d4938';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 11, 9, 6, 0, Math.PI, 2 * Math.PI);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - 8, y - 11); ctx.lineTo(x, y); ctx.lineTo(x + 8, y - 11);
+      ctx.stroke();
+      ctx.fillStyle = '#6e7651'; ctx.fillRect(x - 1.6, y - 2, 3.2, 5);
+      ctx.restore();
+    }
   },
   drawHillLabels(ctx) {
     for (const { x, y, label } of G.map.hills) {
@@ -1157,7 +1178,7 @@ const R = {
       if (!this.inView(w.x, w.y, 20) || !this.explored(w.x, w.y)) continue;
       add(w.x, w.y, w.x + w.y, () => this.drawWreck(ctx, w));
     }
-    for (const f of MISSION.flags) {
+    for (const f of G.mission.flags) {
       const x = (f.x + 0.5) * TILE, y = (f.y + 0.5) * TILE;
       if (!this.inView(x, y, 40)) continue;
       add(x, y, x + y, () => this.drawFlag(ctx, f, x, y));
@@ -1182,7 +1203,7 @@ const R = {
   },
   drawGroundMarks(ctx) {
     // зоны захвата
-    for (const f of MISSION.flags) {
+    for (const f of G.mission.flags) {
       const x = (f.x + 0.5) * TILE, y = (f.y + 0.5) * TILE, r = f.r * TILE;
       const own = f.owner === 'player' ? '#5fd35f' : f.owner === 'enemy' ? '#e05a4a' : '#d8d8d8';
       ctx.save();

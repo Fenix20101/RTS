@@ -124,6 +124,7 @@ class GameMap {
   }
 
   generate() {
+    this.hasRiver = true;
     const W = this.W, H = this.H, seed = this.seed;
     // 1. базовая трава
     this.terr.fill(T.GRASS);

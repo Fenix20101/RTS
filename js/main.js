@@ -7,9 +7,21 @@ const MENU = {
   player: 'ussr', enemy: 'ger',
   init() {
     this.render();
+    const campaigns = document.getElementById('campaigns');
+    for (const mission of CAMPAIGNS) {
+      const button = document.createElement('button');
+      button.className = 'fac';
+      button.textContent = mission.campaign;
+      button.onclick = () => this.toBriefing(mission);
+      campaigns.appendChild(button);
+    }
     document.getElementById('btn-start').onclick = () => this.toBriefing();
     document.getElementById('btn-range').onclick = () => this.toBriefing(TRAINING_RANGE);
     document.getElementById('btn-go').onclick = () => startGame();
+    document.getElementById('btn-back').onclick = () => {
+      document.getElementById('briefing').classList.add('hidden');
+      document.getElementById('menu').classList.remove('hidden');
+    };
   },
   render() {
     const mk = (side) => Object.values(FACTIONS).map(f => {
@@ -33,8 +45,8 @@ const MENU = {
   },
   toBriefing(mission = MISSION) {
     G.mission = mission;
-    G.sides.player.faction = this.player;
-    G.sides.enemy.faction = this.enemy;
+    G.sides.player.faction = mission.playerFaction || this.player;
+    G.sides.enemy.faction = mission.enemyFaction || this.enemy;
     document.getElementById('menu').classList.add('hidden');
     document.getElementById('briefing').classList.remove('hidden');
     document.getElementById('brief-title').textContent = mission.title;
@@ -45,7 +57,10 @@ const MENU = {
 function startGame() {
   AUDIO.init();
   const br = document.getElementById('briefing');
-  br.querySelector('#btn-go').textContent = 'Загрузка карты…';
+  const go = br.querySelector('#btn-go');
+  go.textContent = 'Загрузка карты…';
+  go.disabled = true;
+  br.querySelector('#btn-back').disabled = true;
   setTimeout(async () => {
     await ASSETS.load();
     const mission = G.mission;
