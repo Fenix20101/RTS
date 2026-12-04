@@ -360,10 +360,13 @@ class Unit {
   }
   orderService(target) {
     if (!target.alive || target.side !== this.side || target === this) return false;
-    if (this.tpl.truck ? target.tpl.truck : this.cls !== 'inf' || !target.tpl.truck) return false;
+    let provider;
+    if ((this.tpl.truck && !target.tpl.truck) || (this.tpl.medic && target.cls === 'inf' && target.hp < target.maxHp)) provider = this;
+    else if (this.cls === 'inf' && (target.tpl.truck || target.tpl.medic)) provider = target;
+    if (!provider) return false;
     this.stop();
     this.repathN = 0;
-    this.order = { type: 'service', target, repathT: 0, serviceT: 0 };
+    this.order = { type: 'service', target, provider, repathT: 0, serviceT: 0 };
     return true;
   }
   orderAttack(target) {
@@ -962,9 +965,9 @@ class Unit {
   serviceStep(dt) {
     const o = this.order;
     const target = o.target;
-    const truck = this.tpl.truck ? this : target;
-    const unit = this.tpl.truck ? target : this;
-    if (!target.alive || target.side !== this.side || !truck.canService(unit)) {
+    const provider = o.provider;
+    const unit = provider === this ? target : this;
+    if (!target.alive || target.side !== this.side || !provider.canService(unit)) {
       this.stop();
       return;
     }
@@ -984,17 +987,24 @@ class Unit {
     o.serviceT -= dt;
     if (o.serviceT > 0) return;
     o.serviceT = 1;
-    truck.serviceUnit(unit);
-    if (!truck.canService(unit)) this.stop();
+    provider.serviceUnit(unit);
+    if (!provider.canService(unit)) this.stop();
   }
 
   canService(unit) {
+    if (this.tpl.medic) return unit.cls === 'inf' && unit.hp < unit.maxHp && this.supply > 0;
     return (unit.cls !== 'inf' && unit.hp < unit.maxHp && this.supply >= 2) ||
       unit.weapons.some(w => w.ammo !== null && w.ammo < w.def.ammo &&
         this.supply >= (w.def.main || w.def.type === 'bullet' ? 1 : 3));
   }
 
   serviceUnit(unit) {
+    if (this.tpl.medic) {
+      const heal = Math.min(10, unit.maxHp - unit.hp, this.supply);
+      unit.hp += heal;
+      this.supply -= heal;
+      return;
+    }
     for (const w of unit.weapons) {
       if (w.def.main) w.ammo = this.transferAmmo(w.ammo, w.def.ammo, 1, 1, 4);
       else if (w.def.type === 'bullet') w.ammo = this.transferAmmo(w.ammo, w.def.ammo, 20, 1, 1);

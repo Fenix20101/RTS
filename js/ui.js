@@ -446,7 +446,7 @@ const UI = {
       const ang = Math.PI * 0.62;   // нос влево-вниз, виден борт
       const parts = [];
       if (u.cls === 'inf') {
-        const sp = A[u.faction + '_inf_' + u.type];
+        const sp = A[u.faction + '_inf_' + (u.tpl.medic ? 'rifle' : u.type)];
         if (sp && sp.stand) parts.push([sp.img, sp.stand[R.dirIdx(ang, sp.stand.length)], 0, 0]);
       } else {
         const sp = A[u.faction + '_' + u.type];
@@ -477,7 +477,11 @@ const UI = {
     const clsName = { inf: 'Пехота', veh: u.tpl.truck ? 'Грузовик' : 'Танк', gun: u.type === 'howitzer' ? 'Гаубица' : 'Противотанковая пушка' }[u.cls];
     const hpk = u.hp / u.maxHp;
     let status = 'Ожидание';
-    if (u.order) status = { move: 'Движение', amove: 'Атака с ходу', attack: 'Атака цели', fireground: 'Огонь по площади', assault: 'Подбирается к технике', cover: 'Перебегает в укрытие', face: 'Разворот', service: u.tpl.truck ? 'Обслуживание' : 'Пополнение боезапаса' }[u.order.type];
+    if (u.order?.type === 'service') {
+      status = u.order.provider.tpl.medic ? 'Лечение' : u.tpl.truck ? 'Обслуживание' : 'Пополнение боезапаса';
+    } else if (u.order) {
+      status = { move: 'Движение', amove: 'Атака с ходу', attack: 'Атака цели', fireground: 'Огонь по площади', assault: 'Подбирается к технике', cover: 'Перебегает в укрытие', face: 'Разворот' }[u.order.type];
+    }
     if (u.weapons.some(w => w.target)) status = 'Ведёт бой';
     if (u.suppression > 50) status += ', <span class="warn">подавлен</span>';
     if (u.holdFire) status += ', <span class="warn">не стреляет</span>';
@@ -486,6 +490,7 @@ const UI = {
     let html = `<div class="card"><canvas class="pt" width="224" height="192" data-uid="${u.id}"></canvas><div class="cbody"><div class="cn ${u.side}">${u.name}</div><div class="cc">${clsName} · ${FACTIONS[u.faction].name}${u.side === 'enemy' ? ' · противник' : ''}</div>`;
     html += `<div class="bar"><span style="width:${Math.round(hpk * 100)}%;background:${hpk > 0.6 ? '#62d14a' : hpk > 0.3 ? '#e5c43a' : '#e0442e'}"></span><em>${Math.ceil(u.hp)} / ${u.maxHp}</em></div>`;
     if (u.cls !== 'inf' && !u.tpl.truck) html += `<div class="row">Броня: лоб <b>${u.armor.f}</b> · борт <b>${u.armor.s}</b> · корма <b>${u.armor.r}</b> мм</div>`;
+    if (u.tpl.medic) html += `<div class="row">Медприпасы <b>${Math.ceil(u.supply)} / ${u.maxSupply}</b> · ПКМ по раненому бойцу</div>`;
     if (u.tpl.truck) html += `<div class="row">Запас снабжения: <b>${Math.round(u.supply)}</b> / ${u.maxSupply} · ПКМ по союзнику — пополнить боезапас или отремонтировать</div>`;
     for (const w of u.weapons) {
       const d = w.def;

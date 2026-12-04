@@ -52,6 +52,7 @@ const BASE = {
   atgun:  { cls: 'gun', hp: 100, speed: 0.35, vision: 9, turn: 0.9, size: [20, 14], ammo: 60, short: 'ПТО', stealth: 7 },
   howitzer:{cls: 'gun', hp: 120, speed: 0.25, vision: 7, turn: 0.6, size: [24, 16], ammo: 30, short: 'Габ' },
   truck:  { cls: 'veh', hp: 120, speed: 3.6, vision: 7,  turn: 2.2, size: [26, 12], short: 'Снб', supply: 600, truck: true },
+  medic:  { cls: 'inf', name: 'Военный санитар', hp: 40, speed: 1.0, vision: 9, radius: 4, weapons: ['rifle'], short: 'Сан', supply: 80, medic: true },
 };
 
 // пушки техники: генерируются в makeGun
@@ -143,7 +144,8 @@ function unitTemplate(type, faction) {
   const wkeys = f.weapons || b.weapons || [];
   for (const k of wkeys) {
     const w = weaponCopy(k, faction);
-    if (f.wmod && f.wmod[k]) Object.assign(w, f.wmod[k]);
+    const mod = type === 'medic' ? FACTION_UNITS[faction].rifle.wmod : f.wmod;
+    if (mod && mod[k]) Object.assign(w, mod[k]);
     ws.push(w);
   }
   if ((type === 'light' || type === 'medium' || type === 'heavy')) {

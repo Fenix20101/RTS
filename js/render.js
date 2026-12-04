@@ -1571,8 +1571,17 @@ const R = {
   drawInf(ctx, u, f) {
     const prone = u.isProne();
     const aiming = u.weapons.some(w => w.target) && !u.moving;
-    this.figure(ctx, u.x, u.y, u.angle, f, u.type, u.moving, u.anim, prone, aiming, u);
-    this.drawBars(ctx, u, prone ? 5 : 13);
+    this.figure(ctx, u.x, u.y, u.angle, f, u.tpl.medic ? 'rifle' : u.type, u.moving, u.anim, prone, aiming, u);
+    const h = prone ? 5 : 13;
+    this.drawBars(ctx, u, h);
+    if (u.tpl.medic) {
+      const [x, y] = ISO(u.x, u.y, h + 12);
+      ctx.fillStyle = '#30362a';
+      ctx.fillRect(x - 4, y - 4, 8, 8);
+      ctx.fillStyle = '#e4f0d7';
+      ctx.fillRect(x - 3, y - 1, 6, 2);
+      ctx.fillRect(x - 1, y - 3, 2, 6);
+    }
   },
 
   // ---- спрайты техники из Blender ----
