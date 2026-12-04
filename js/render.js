@@ -1234,16 +1234,6 @@ const R = {
         const [x, y] = this.groundPoint(u.order.x, u.order.y);
         ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 8); ctx.stroke();
       }
-      if (u.tpl.truck) { ctx.fillStyle = 'rgba(140,255,120,0.07)'; ctx.beginPath(); this.groundArc(ctx, u.x, u.y, 3.5 * TILE); ctx.fill(); }
-    }
-    if (G.selection.size === 1) {
-      const u = [...G.selection][0];
-      const w = u.weapons.find(w => w.def.main) || u.weapons[0];
-      if (w) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1;
-        ctx.beginPath(); this.groundArc(ctx, u.x, u.y, w.def.range * TILE); ctx.stroke();
-        if (w.def.minRange) { ctx.strokeStyle = 'rgba(255,90,60,0.25)'; ctx.beginPath(); this.groundArc(ctx, u.x, u.y, w.def.minRange * TILE); ctx.stroke(); }
-      }
     }
     const h = UI.hover;
     if (h && h.alive && h.side === 'enemy' && h.visibleTo.player) {
