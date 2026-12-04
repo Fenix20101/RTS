@@ -349,7 +349,7 @@ class Builder:
         for i in range(48):
             j = (i + 1) % 48
             face = [rings[0][i], rings[1][i], rings[1][j], rings[0][j]]
-            bm.faces.new(face if side < 0 else face[::-1])
+            bm.faces.new(face if side > 0 else face[::-1])
         return self._obj(name, bm, mat)
 
     def star(self, name, x, y, z, r, mat, plane='side', side=None):
@@ -365,8 +365,14 @@ class Builder:
             elif plane == 'front': p = (x, y + u, z + v)
             else:                  p = (x + v, y + u, z)
             vs.append(bm.verts.new(self.G(*p)))
-        f = bm.faces.new(vs[::-1] if plane == 'side' and side == 1 else vs)
-        bmesh.ops.solidify(bm, geom=[f], thickness=0.06 * (0.25 if self.k > 1 else 1))
+        if plane == 'side' and side is not None:
+            center = bm.verts.new(self.G(x, y, z))
+            for i, v in enumerate(vs):
+                face = [center, v, vs[(i + 1) % len(vs)]]
+                bm.faces.new(face if side > 0 else face[::-1])
+        else:
+            f = bm.faces.new(vs)
+            bmesh.ops.solidify(bm, geom=[f], thickness=0.06 * (0.25 if self.k > 1 else 1))
         return self._obj(name, bm, mat)
 
     # ---- гусеница из отдельных траков: обвод вокруг кругов (x, z, r) в профиль
