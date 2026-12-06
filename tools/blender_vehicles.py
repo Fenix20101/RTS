@@ -5,6 +5,8 @@
 # Pz.IV Ausf.H — https://www.deutsches-wehrkundearchiv.de/app/download/5805034140/A0010.pdf#page=6
 # Luchs — https://tankmuseum.org/tank-nuts/tank-collection/panzer-ii-ausf-l/
 # Tiger I (силуэт и поверхности) — https://tankmuseum.org/tank-nuts/tank-collection/tiger-i/
+# M5A1 — https://commons.wikimedia.org/wiki/File:Stuart_m5a1_cfb_borden_1.JPG
+# Ранний M4A3 — https://usautoindustryworldwartwo.com/Ford/fordm4a3shermantanks.htm
 # M26 (1945) — https://www.ww2online.org/image/american-m-26-pershing-tank-germany-1945
 # Т-34-85 — https://tankmuseum.org/tank-nuts/tank-collection/t-34-85
 # ИС-2 (1945) — https://archive74.ru/sites/default/files/sites/default/files/ПУТЬ%20К%20ПОБЕДЕ.%20СПб.%2C%202020.pdf#page=8
@@ -387,8 +389,9 @@ def sherman(hr, tr, fac):
     # ----- литая башня с нишей
     zb = 2.0
     turret_seat(T, P, M, zb, zb + 0.08, 0.84)
-    rings = [(zb + 0.075, 0.89), (zb + 0.16, 1.0), (zb + 0.49, 0.98),
-             (zb + 0.64, 0.94), (zb + 0.73, 0.80)]
+    roof = zb + 0.86
+    rings = [(zb + 0.075, 0.89), (zb + 0.18, 1.0), (zb + 0.48, 0.99),
+             (zb + 0.67, 0.93), (zb + 0.79, 0.81), (roof, 0.61)]
     pts = []
     for z, k in rings:
         for i in range(24):
@@ -404,11 +407,11 @@ def sherman(hr, tr, fac):
                     for x, z in ((0.70, 2.09), (0.92, 2.12), (1.025, 2.22),
                                  (1.025, 2.36), (0.94, 2.49), (0.70, 2.52))], cast, 0.025, smooth_angle=40)
     T.tube('mantlet_collar', (0.97, 0, 2.29), (1.09, 0, 2.29), 0.155, 0.115, P, 24)
-    hatch(T, P, -0.35, 0.42, zb + 0.72, 0.3, name='ch')
-    T.box('lh', -0.5, -0.1, -0.62, -0.25, zb + 0.66, zb + 0.73, P, 0.03)
+    hatch(T, P, -0.35, 0.35, roof - 0.02, 0.3, name='ch')
+    T.box('lh', -0.5, -0.1, -0.54, -0.20, roof - 0.08, roof + 0.01, P, 0.03)
     T.tube('vent', (-0.9, 0, zb + 0.58), (-0.9, 0, zb + 0.66), 0.12, 0.1, P, 14)
     # .50 на кормовой турели
-    T.tube('m2p', (-0.75, 0.35, zb + 0.72), (-0.75, 0.35, zb + 1.05), 0.025, 0.025, M['steel'], 8)
+    T.tube('m2p', (-0.75, 0.35, roof - 0.11), (-0.75, 0.35, zb + 1.05), 0.025, 0.025, M['steel'], 8)
     T.box('m2r', -0.95, -0.6, 0.31, 0.39, zb + 1.02, zb + 1.12, M['steel'], 0.01)
     T.tube('m2b', (-0.6, 0.35, zb + 1.08), (0.55, 0.35, zb + 1.08), 0.025, 0.02, M['steel'], 8)
     T.box('sight', 0.8, 0.95, -0.42, -0.32, 2.48, 2.56, M['dark'], 0)
@@ -440,24 +443,17 @@ def stuart(hr, tr, fac):
     B.hull('nose', [(x, y, z) for y in (-0.85, 0.85) for (x, z) in
                     ((1.70, 0.40), (2.02, 0.43), (2.23, 0.53), (2.35, 0.71),
                      (2.35, 0.90), (1.70, 0.92))], cast, 0.025, smooth_angle=36)
-    B.hull('upper', [(x, y, z) for (x, y, z) in
-                     [(1.46, s * 0.96, 1.05) for s in (-1, 1)] +
-                     [(1.34, s * 0.95, 1.60) for s in (-1, 1)] +
-                     [(-2.24, s * 0.99, 1.6) for s in (-1, 1)] + [(-2.35, s * 1.03, 0.97) for s in (-1, 1)] +
-                     [(1.46, s * 0.96, 0.91) for s in (-1, 1)]], P, 0.018)
-    B.hull('front_deck', [(x, s * w, z) for s in (-1, 1) for x, w, z in
-                         ((1.24, 0.95, 0.88), (1.24, 0.95, 1.055), (1.46, 0.96, 1.055),
-                          (2.35, 0.85, 0.90), (2.31, 0.85, 0.83))], P, 0.012)
+    B.hull('upper', [(x, s * w, z) for s in (-1, 1) for x, w, z in
+                     ((2.34, 0.88, 0.89), (2.29, 0.91, 1.02), (1.15, 0.98, 1.60),
+                      (-2.19, 1.00, 1.60), (-2.35, 1.03, 0.97))], P, 0.018)
     for s in (-1, 1):
-        B.hull('hood%d' % s, [(x, y, z) for y in (s * 0.19, s * 0.66) for x, z in
-               ((1.39, 1.25), (1.50, 1.27), (1.46, 1.50), (1.36, 1.52))], P, 0.017)
-        B.box('viewport', 1.458, 1.486, s * 0.27, s * 0.58, 1.434, 1.465, M['dark'], 0.004)
-        headlight(B, M, 2.2, s * 0.75, 1.0, 0.07)
+        B.box('driver_hatch', 0.62, 1.14, s * 0.23, s * 0.75, 1.585, 1.645, P, 0.045)
+        headlight(B, M, 2.2, s * 0.75, 1.06, 0.07)
         B.box('fender', -2.30, 1.80, s * 0.88, s * 1.16, 0.91, 0.96, P, 0.007)
         B.hull('front_fender', [(x, s * y, z + dz) for y in (0.87, 1.17) for x, z in
                ((1.75, 0.96), (2.00, 0.96), (2.22, 0.91), (2.37, 0.82)) for dz in (-0.028, 0)], P, 0.01)
-        _star(B, M, -0.7, s * 1.03, 1.2, 0.26, s, open_ring=True)
-    mg_ball(B, P, M, 1.49, 0.45, 1.18, -0.2)
+        _star(B, M, -0.7, s * 1.00, 1.2, 0.26, s, open_ring=True)
+    mg_ball(B, P, M, 1.73, 0.45, 1.29, -0.2)
     B.box('grl', -2.1, -1.1, -0.7, 0.7, 1.6, 1.63, M['dark'], 0.01)
     zb = 1.6
     turret_seat(T, P, M, zb, zb + 0.072, 0.64)
@@ -491,18 +487,19 @@ def pershing(hr, tr, fac):
         B.box('fend%d' % s, -3.15, 3.2, s * 1.5, s * 1.78, 1.0, 1.04, P, 0.005)
         B.box('sbox%d' % s, -2.2, -0.6, s * 1.52, s * 1.76, 1.04, 1.35, P, 0.02)
         headlight(B, M, 3.05, s * 1.2, 1.12, 0.08)
-        _star(B, M, 0.2, s * 1.5, 1.42, 0.3, s)
+        _star(B, M, 0.2, s * 1.5, 1.42, 0.3, s, open_ring=True)
         hatch(B, P, 2.0, s * 0.6, 1.85, 0.25, name='h%d' % s)
     mg_ball(B, P, M, 2.75, 0.55, 1.3, -0.3)
     B.box('grl', -2.8, -1.2, -1.1, 1.1, 1.85, 1.88, M['dark'], 0.01)
     zb = 1.85
     turret_seat(T, P, M, zb, zb + 0.09, 0.9)
     pts = []
-    for z, k in ((zb + 0.08, 0.81), (zb + 0.27, 1.0), (zb + 0.45, 0.95), (zb + 0.78, 0.78)):
+    for z, k in ((zb + 0.08, 0.79), (zb + 0.30, 0.97), (zb + 0.52, 1.0),
+                 (zb + 0.70, 0.94), (zb + 0.78, 0.80)):
         for i in range(24):
             a = i / 24 * math.pi * 2
-            rx = 1.0 if math.cos(a) > 0 else 1.62
-            ry = 1.18 if math.cos(a) > -0.4 else 0.92
+            rx = 1.04 if math.cos(a) > 0 else 1.73
+            ry = 1.21 if math.cos(a) > -0.4 else 1.04
             pts.append((math.cos(a) * rx * k, math.sin(a) * ry * k, z))
     T.hull('tur', pts, cast, 0.02, smooth_angle=35)
     T.hull('mant', [(x, y, z) for y in (-0.64, 0.64) for (x, z) in ((0.9, 1.95), (1.22, 2.02), (1.28, 2.22), (1.22, 2.45), (0.9, 2.52))], cast, 0.03, smooth_angle=30)
@@ -510,7 +507,6 @@ def pershing(hr, tr, fac):
     hatch(T, P, -0.4, -0.55, zb + 0.78, 0.26, name='lh')
     T.tube('m2b', (-0.6, 0.55, zb + 1.12), (0.5, 0.55, zb + 1.12), 0.025, 0.02, M['steel'], 8)
     T.tube('m2p', (-0.45, 0.55, zb + 0.98), (-0.45, 0.55, zb + 1.1), 0.03, 0.03, M['steel'], 8)
-    T.box('bin', -1.95, -1.55, -0.75, 0.75, 1.95, 2.45, P, 0.02)
     end = barrel(T, P, M, 1.28, 4.5, 2.22, 0.1, 0.075, 'single')
     return {'to': [0.4, 0], 'mr': end, 'mz': 2.22}
 
@@ -1316,7 +1312,7 @@ def det_sherman(B, T, P, M, fac):
     kit_hooks(B, M, [(1.7, 1.15), (1.7, -1.15)], 2.0)
     kit_hooks(B, M, [(-2.5, 1.15), (-2.5, -1.15)], 1.72)
     kit_hooks(T, M, [(0.3, 0.7), (0.3, -0.7), (-0.9, 0.6)], 2.72)
-    kit_periscope(T, P, M, 0.2, -0.45, 2.72)
+    kit_periscope(T, P, M, 0.2, -0.40, 2.84)
     kit_antenna(T, M, -1.05, -0.45, 2.55, 2.1)
 
 
@@ -1328,7 +1324,7 @@ def det_stuart(B, T, P, M, fac):
     kit_tools(B, M, -0.9, 0.78, 1.6, 1)
     for s in (-1, 1):
         kit_bolts(B, P, -2.2, 1.0, s * 1.1, 1.0, 12, s)
-        kit_periscope(B, P, M, 1.2, s * 0.4, 1.62)
+        kit_periscope(B, P, M, 0.96, s * 0.4, 1.645)
     kit_antenna(B, M, -1.9, 0.75, 1.6, 1.8)
     kit_hooks(T, M, [(0.2, 0.55), (0.2, -0.55)], 2.18)
 
