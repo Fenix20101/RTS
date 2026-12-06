@@ -486,7 +486,12 @@ def _fuel_tank(B, P, x, y, z, length=0.85, r=0.19):
 
 
 def t34(hr, tr, fac):
-    P, M = paint('ussr'), mats()
+    P, M = mat_paint('t34_rolled_4bo', '#505c3b', 0.66, 0.44, grime=0.20,
+                     armor=True, surface=(5.4, 0.13, 0.021)), mats()
+    M['rubber'] = mat_paint('t34_rubber', '#272927', 0.90, 0.20, grime=0.16,
+                            armor=True, surface=(8.0, 0.13, 0.026))
+    M['link'] = mat_paint('t34_track_steel', '#474139', 0.56, 0.20, metal=0.62, grime=0.28,
+                          armor=True, surface=(4.0, 0.19, 0.04))
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.5, 0.5
     wheels = [(-1.99 + i * 1.02, 0.44, 0) for i in range(5)]
@@ -566,6 +571,8 @@ def t34(hr, tr, fac):
                for dz in (-0.034, 0)], P, 0.009)
         B.tube('hook%d' % s, glacis(2.91, s * 0.82, 0.015), glacis(2.91, s * 0.82, 0.12), 0.068, 0.051, P, 12)
     # ----- литая башня Т-34-85: почти отвесные борта, широкие скулы, нависающая корма
+    P = mat_paint('t34_cast_4bo', '#505b3c', 0.61, 0.26, grime=0.19,
+                  armor=True, surface=(3.8, 0.34, 0.065))
     zb = 1.62
     front = [(1.13, 0), (1.13, 0.46), (1.10, 0.61), (1.02, 0.76),
              (0.88, 0.9), (0.67, 1.01), (0.25, 1.08)]

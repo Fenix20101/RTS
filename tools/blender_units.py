@@ -103,7 +103,8 @@ def check_projection():
 MATS = {}
 
 
-def mat_paint(key, hexc, rough=0.62, dust=0.55, metal=0.0, grime=0.3, camo=None, armor=False):
+def mat_paint(key, hexc, rough=0.62, dust=0.55, metal=0.0, grime=0.3, camo=None, armor=False,
+              surface=(2.2, 0.18, 0.05)):
     if key in MATS: return MATS[key]
     m = bpy.data.materials.new(key); m.use_nodes = True
     nt = m.node_tree; N = nt.nodes; L = nt.links
@@ -156,7 +157,7 @@ def mat_paint(key, hexc, rough=0.62, dust=0.55, metal=0.0, grime=0.3, camo=None,
     L.new(gm.outputs['Result'], mul.inputs['Fac'])
     L.new(mix.outputs['Color'], mul.inputs['Color1']); mul.inputs['Color2'].default_value = (0.35, 0.32, 0.28, 1)
     if armor:
-        col = armor_layers(N, L, tc, mul.outputs['Color'], bsdf, rough)
+        col = armor_layers(N, L, tc, mul.outputs['Color'], bsdf, rough, surface)
         L.new(col, bsdf.inputs['Base Color'])
     else:
         L.new(mul.outputs['Color'], bsdf.inputs['Base Color'])
@@ -164,7 +165,7 @@ def mat_paint(key, hexc, rough=0.62, dust=0.55, metal=0.0, grime=0.3, camo=None,
     return m
 
 
-def armor_layers(N, L, tc, col_in, bsdf, rough):
+def armor_layers(N, L, tc, col_in, bsdf, rough, surface):
     """Слои «настоящей» брони: выгоревшая краска, потёки, грязь в щелях (AO), потёртые кромки,
     налипшая грязь снизу, пыль на горизонталях, шероховатость литья/проката."""
     def noise(scale, detail=6, vec=None, loc=(0, 0, 0), stretch=None):
@@ -226,8 +227,11 @@ def armor_layers(N, L, tc, col_in, bsdf, rough):
     dz = mrange(noise(1.6, 5, loc=(4.0, 4.0, 4.0)), 0.35, 0.75, 0.1, 0.5)
     c = mixc(mul(top, dz), c, (0.2, 0.165, 0.11, 1))
     # 7. шероховатость: неровности литья и проката, матовая грязь
-    bump = N.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.18; bump.inputs['Distance'].default_value = 0.05
-    L.new(noise(2.2, 10, loc=(7.0, 1.0, 3.0)), bump.inputs['Height'])
+    grain_scale, grain_strength, grain_depth = surface
+    bump = N.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = grain_strength
+    bump.inputs['Distance'].default_value = grain_depth
+    L.new(noise(grain_scale, 10, loc=(7.0, 1.0, 3.0)), bump.inputs['Height'])
     L.new(bump.outputs['Normal'], bsdf.inputs['Normal']); L.new(bump.outputs['Normal'], bev.inputs['Normal'])
     rg = N.new('ShaderNodeMath'); rg.operation = 'MULTIPLY_ADD'; rg.use_clamp = True
     L.new(mud, rg.inputs[0]); rg.inputs[1].default_value = 0.3; rg.inputs[2].default_value = rough
