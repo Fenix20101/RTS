@@ -104,7 +104,7 @@ MATS = {}
 
 
 def mat_paint(key, hexc, rough=0.62, dust=0.55, metal=0.0, grime=0.3, camo=None, armor=False,
-              surface=(2.2, 0.18, 0.05)):
+              surface=(2.2, 0.18, 0.05), camo_feather=0.0):
     if key in MATS: return MATS[key]
     m = bpy.data.materials.new(key); m.use_nodes = True
     nt = m.node_tree; N = nt.nodes; L = nt.links
@@ -136,8 +136,14 @@ def mat_paint(key, hexc, rough=0.62, dust=0.55, metal=0.0, grime=0.3, camo=None,
             nz.inputs['Roughness'].default_value = 0.4
             mp = N.new('ShaderNodeMapping'); mp.inputs['Location'].default_value = (13.7 * (j + 1), 5.1 * j, 2.3 * j)
             L.new(tc.outputs['Object'], mp.inputs['Vector']); L.new(mp.outputs['Vector'], nz.inputs['Vector'])
-            ramp = N.new('ShaderNodeValToRGB'); ramp.color_ramp.interpolation = 'CONSTANT'
-            ramp.color_ramp.elements[1].position = thr
+            ramp = N.new('ShaderNodeValToRGB')
+            if camo_feather:
+                ramp.color_ramp.interpolation = 'EASE'
+                ramp.color_ramp.elements[0].position = thr - camo_feather
+                ramp.color_ramp.elements[1].position = thr + camo_feather
+            else:
+                ramp.color_ramp.interpolation = 'CONSTANT'
+                ramp.color_ramp.elements[1].position = thr
             L.new(nz.outputs['Fac'], ramp.inputs['Fac'])
             cm = N.new('ShaderNodeMixRGB'); cm.blend_type = 'MIX'
             L.new(ramp.outputs['Color'], cm.inputs['Fac'])

@@ -3,6 +3,8 @@
 # Оси: x — вперёд от центра корпуса, y — вправо, z — вверх от земли. 1 м = K игровых единиц.
 # Фотографии для сверки внешних деталей:
 # Pz.IV Ausf.H — https://www.deutsches-wehrkundearchiv.de/app/download/5805034140/A0010.pdf#page=6
+# Luchs — https://tankmuseum.org/tank-nuts/tank-collection/panzer-ii-ausf-l/
+# Tiger I (силуэт и поверхности) — https://tankmuseum.org/tank-nuts/tank-collection/tiger-i/
 # M26 (1945) — https://www.ww2online.org/image/american-m-26-pershing-tank-germany-1945
 # Т-34-85 — https://tankmuseum.org/tank-nuts/tank-collection/t-34-85
 # ИС-2 (1945) — https://archive74.ru/sites/default/files/sites/default/files/ПУТЬ%20К%20ПОБЕДЕ.%20СПб.%2C%202020.pdf#page=8
@@ -152,8 +154,24 @@ def side_rails(B, M, x0, x1, y, z):
 
 
 # ===================================================================== ГЕРМАНИЯ
+def german_tank_materials(name, base, camo):
+    armor = mat_paint(name + '_rolled_armor', base, rough=0.64, dust=0.29, grime=0.19,
+                      camo=camo, armor=True, surface=(5.4, 0.13, 0.021), camo_feather=0.045)
+    gear = mats()
+    gear['rubber'] = mat_paint('ger_tank_rubber', '#35332e', rough=0.92, dust=0.17, grime=0.17)
+    gear['link'] = mat_paint('ger_tank_tracks', '#57534b', rough=0.56, dust=0.19, metal=0.52,
+                             grime=0.24, armor=True, surface=(3.9, 0.17, 0.038))
+    gear['exhaust'] = mat_paint('ger_tank_exhaust', '#604735', rough=0.81, dust=0.10, metal=0.26,
+                                grime=0.48, armor=True, surface=(4.8, 0.21, 0.037))
+    return armor, gear
+
+
 def tiger(hr, tr, fac):
-    P, M = paint('ger'), mats()
+    base = '#99845d'
+    camo = [('#5b6043', 0.14, 0.52), ('#6e4b38', 0.13, 0.56)]
+    P, M = german_tank_materials('tiger', base, camo)
+    cast = mat_paint('tiger_cast_armor', base, rough=0.68, dust=0.29, grime=0.21,
+                     camo=camo, armor=True, surface=(3.8, 0.29, 0.057), camo_feather=0.045)
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.78, 0.725
     wheels = []
@@ -178,23 +196,20 @@ def tiger(hr, tr, fac):
     for s in (-1, 1):
         B.tube('fan%d' % s, (-2.45, s * 0.85, 1.85), (-2.45, s * 0.85, 1.93), 0.3, 0.3, M['dark'], 20)
         B.box('grl%d' % s, -1.95, -1.2, s * 0.2, s * 0.8, 1.86, 1.9, M['dark'], 0.01)
-        B.tube('exh%d' % s, (-3.15, s * 0.55, 1.2), (-3.15, s * 0.55, 2.05), 0.075, 0.075, M['dark'], 12)
+        B.tube('exh%d' % s, (-3.15, s * 0.55, 1.2), (-3.15, s * 0.55, 2.05), 0.075, 0.075, M['exhaust'], 16)
         B.box('exhg%d' % s, -3.24, -3.18, s * 0.42, s * 0.68, 1.3, 1.95, P, 0.01)
         # трос и шанцевый инструмент на бортах
         B.tube('cable%d' % s, (-2.6, s * 1.62, 1.7), (2.2, s * 1.62, 1.7), 0.025, 0.025, M['steel'], 6)
-        B.cross('crs%d' % s, -0.7, s * 1.605, 1.5, 0.28 * K, s) if False else None
-    for s in (-1, 1):
-        B.cross('bk%d' % s, -0.75 * K, s * 1.605 * K, 1.5 * K, 0.27 * K, s) if False else None
     _ger_cross(B, M, -0.75, 1.6, 1.5, 0.27)
     # ----- башня (подковообразная, вертикальные борта)
     zb, zt = 1.86, 2.68
     turret_seat(T, P, M, zb, zb + 0.063, 0.92)
     out = [(0.95, -1.0), (0.95, 1.0)]
-    for i in range(13):
-        a = math.pi / 2 + i / 12 * math.pi
+    for i in range(25):
+        a = math.pi / 2 + i / 24 * math.pi
         out.append((-0.15 + math.cos(a) * 1.12, math.sin(a) * 1.08))
-    T.hull('tur', [(x, y, zb + 0.055) for x, y in out] + [(x * 0.99, y * 0.99, zt) for x, y in out], P, 0.03)
-    T.hull('mant', [(x, y, z) for y in (-0.82, 0.82) for (x, z) in ((0.95, 1.95), (1.22, 2.02), (1.3, 2.3), (1.22, 2.58), (0.95, 2.64))], P, 0.03)
+    T.hull('tur', [(x, y, zb + 0.055) for x, y in out] + [(x * 0.99, y * 0.99, zt) for x, y in out], P, 0.03, smooth_angle=28)
+    T.hull('mant', [(x, y, z) for y in (-0.82, 0.82) for (x, z) in ((0.95, 1.95), (1.22, 2.02), (1.3, 2.3), (1.22, 2.58), (0.95, 2.64))], cast, 0.03)
     for s in (-1, 1):
         for j in range(3):
             T.tube('smk%d%d' % (s, j), (0.75 - j * 0.12, s * 1.0, 2.35), (0.85 - j * 0.12, s * 1.14, 2.48), 0.045, 0.045, P, 10)
@@ -206,6 +221,7 @@ def tiger(hr, tr, fac):
     T.tube('coax', (1.2, 0.35, 2.3), (1.35, 0.35, 2.3), 0.03, 0.03, M['steel'], 8)
     T.box('sight', 1.22, 1.3, -0.33, -0.25, 2.35, 2.42, M['dark'], 0)
     end = barrel(T, P, M, 1.3, 4.93, 2.3, 0.12, 0.088, 'double')
+    det_tiger(B, T, P, M, fac)
     return {'to': [0.2, 0], 'mr': end, 'mz': 2.3}
 
 
@@ -221,7 +237,8 @@ def _ger_cross(B, M, x, y, z, r):
 
 
 def pz4(hr, tr, fac):
-    P, M = paint('ger'), mats()
+    P, M = german_tank_materials('pz4', '#a28b62',
+                                [('#606344', 0.21, 0.52), ('#76523b', 0.20, 0.57)])
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.44, 0.4
     wheels = []
@@ -246,7 +263,7 @@ def pz4(hr, tr, fac):
         B.box('splk%d' % i, 2.62 + i * 0.0, 2.7, -0.95 + i * 0.32, -0.67 + i * 0.32, 0.72, 0.86, M['link'], 0.005)
     hatch(B, P, 1.85, -0.6, 1.72, 0.22, name='h1'); hatch(B, P, 1.85, 0.6, 1.72, 0.22, name='h2')
     B.box('grl', -2.6, -1.4, -0.8, 0.8, 1.72, 1.75, M['dark'], 0.01)
-    B.tube('muff', (-3.05, -0.9, 0.9), (-3.05, 0.4, 0.9), 0.15, 0.15, M['dark'], 14)
+    B.tube('muff', (-3.05, -0.9, 0.9), (-3.05, 0.4, 0.9), 0.15, 0.15, M['exhaust'], 20, bevel=0.011)
     B.beam('jack', (-1.2, 1.2, 1.07), (0.2, 1.2, 1.07), 0.18, 0.12, M['steel'], 0.01)
     # экраны (Schürzen) на бортах, на кронштейнах
     for s in (-1, 1):
@@ -270,11 +287,13 @@ def pz4(hr, tr, fac):
             T.tube('smk%d%d' % (s, j), (0.55, s * (0.8 + j * 0.08), 2.3), (0.66, s * (0.86 + j * 0.08), 2.4), 0.04, 0.04, P, 8)
     T.tube('coax', (1.02, 0.25, 2.12), (1.12, 0.25, 2.12), 0.03, 0.03, M['steel'], 8)
     end = barrel(T, P, M, 1.02, 3.6, 2.05, 0.08, 0.062, 'double')
+    det_pz4(B, T, P, M, fac)
     return {'to': [0.1, 0], 'mr': end, 'mz': 2.05}
 
 
 def luchs(hr, tr, fac):
-    P, M = paint('ger'), mats()
+    P, M = german_tank_materials('luchs', '#a3916c',
+                                [('#666b4e', 0.26, 0.55), ('#7b5942', 0.22, 0.62)])
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.24, 0.36
     wheels = [(-1.55 + i * 0.73, 0.37, 0.0 if i % 2 == 0 else 0.16) for i in range(5)]
@@ -299,6 +318,7 @@ def luchs(hr, tr, fac):
         for j in range(3):
             T.tube('smk%d%d' % (s, j), (0.5, s * (0.72 + j * 0.06), 1.95), (0.58, s * (0.76 + j * 0.06), 2.04), 0.035, 0.035, P, 8)
     end = barrel(T, P, M, 0.88, 1.12, 1.83, 0.032, 0.026, 'flash', M['steel'])
+    det_luchs(B, T, P, M, fac)
     return {'to': [0.0, 0], 'mr': end, 'mz': 1.83}
 
 
@@ -1266,6 +1286,8 @@ def det_luchs(B, T, P, M, fac):
     kit_jerrycan(B, M['can_ger'], M, -1.6, 0.95, 1.52); kit_jerrycan(B, M['can_ger'], M, -1.6, -0.95, 1.52)
     kit_tools(B, M, -0.9, -1.02, 1.53, -1)
     kit_periscope(B, P, M, 1.5, -0.5, 1.55)
+    for y in (-0.36, 0.36):
+        kit_periscope(T, P, M, 0.25, y, 2.12)
     kit_antenna(B, M, -1.9, 1.0, 1.52, 1.6)
     kit_bolts(B, P, -2.2, 1.6, 1.22, 1.45, 14, 1); kit_bolts(B, P, -2.2, 1.6, -1.22, 1.45, 14, -1)
 
@@ -1394,7 +1416,7 @@ def with_details(fn):
 
 
 VEHICLES = {
-    'ger_light': ('tank', with_details(luchs)), 'ger_medium': ('tank', with_details(pz4)), 'ger_heavy': ('tank', with_details(tiger)),
+    'ger_light': ('tank', luchs), 'ger_medium': ('tank', pz4), 'ger_heavy': ('tank', tiger),
     'usa_light': ('tank', with_details(stuart)), 'usa_medium': ('tank', with_details(sherman)), 'usa_heavy': ('tank', with_details(pershing)),
     'ussr_light': ('tank', with_details(t70)), 'ussr_medium': ('tank', with_details(t34)), 'ussr_heavy': ('tank', is2),
     'ger_truck': ('obj', opel_blitz), 'usa_truck': ('obj', gmc), 'ussr_truck': ('obj', zis5),
