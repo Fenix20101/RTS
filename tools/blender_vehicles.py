@@ -8,6 +8,7 @@
 # M5A1 — https://commons.wikimedia.org/wiki/File:Stuart_m5a1_cfb_borden_1.JPG
 # Ранний M4A3 — https://usautoindustryworldwartwo.com/Ford/fordm4a3shermantanks.htm
 # M26 (1945) — https://www.ww2online.org/image/american-m-26-pershing-tank-germany-1945
+# M26, ракурсы сверху и с кормы — https://afvdatabase.com/usa/pics/m26pershing/m26pershing.html
 # Т-34-85 — https://tankmuseum.org/tank-nuts/tank-collection/t-34-85
 # ИС-2 (1945) — https://archive74.ru/sites/default/files/sites/default/files/ПУТЬ%20К%20ПОБЕДЕ.%20СПб.%2C%202020.pdf#page=8
 
@@ -478,36 +479,80 @@ def pershing(hr, tr, fac):
     P, cast = M['paint'], M['cast']
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.755, 0.61
-    wheels = [(-2.18 + i * 0.875, 0.33, 0) for i in range(6)]
-    rollers = [(-1.75 + i * 0.875, 0.98, 0.1) for i in range(5)]
-    running_gear(B, P, M, yo, tw, wheels, (-2.88, 0.62, 0.33), (2.85, 0.62, 0.3), rollers, ww=0.48)
-    B.hull('low', [(x, y, z) for x in (-3.1, 2.7) for y in (-1.12, 1.12) for z in (0.45, 1.02)], P, 0.02)
-    B.hull('upper', [(x, y, z) for y in (-1.5, 1.5) for (x, z) in ((2.7, 0.48), (3.18, 0.95), (2.3, 1.85), (-3.05, 1.85), (-3.17, 1.6), (-3.17, 1.0), (2.7, 1.0))], P, 0.03)
+    wheels = [(-2.18 + i * 0.875, 0.35, 0) for i in range(6)]
+    rollers = [(-1.76 + i * 0.875, 0.88, 0.15) for i in range(5)]
+    sprocket = (-2.90, 0.61, 0.32)
+    idler = (2.86, 0.69, 0.35)
+    running_gear(B, P, M, yo, tw, wheels, sprocket, idler, rollers, ww=0.47)
+    B.hull('lower_hull', [(x, y, z) for y in (-1.12, 1.12) for x, z in
+                         ((-2.95, 0.40), (2.60, 0.40), (2.96, 0.62),
+                          (2.72, 1.15), (-3.08, 1.15))], P, 0.035)
+    B.hull('hull_deck', [(x, y, z) for y in (-1.43, 1.43) for x, z in
+                       ((-3.12, 1.11), (-3.22, 1.56), (-2.82, 1.78),
+                        (2.05, 1.83), (2.36, 1.29), (2.40, 1.11))], P, 0.04)
+    bow = ((1.38, 1.40, 1.83), (1.36, 2.02, 1.83), (1.35, 2.36, 1.63),
+           (1.30, 2.89, 1.23), (1.18, 3.14, 0.94), (1.03, 3.10, 0.71),
+           (0.94, 2.78, 0.48), (1.10, 1.48, 0.70))
+    B.hull('cast_bow', [(x, s * width, z) for s in (-1, 1) for width, x, z in bow],
+           cast, 0.055, smooth_angle=45)
+
+    fender_profile = ((-3.42, 0.91), (-3.29, 1.10), (-2.95, 1.22),
+                      (2.47, 1.22), (2.86, 1.17), (3.16, 1.03), (3.34, 0.85))
     for s in (-1, 1):
-        B.box('fend%d' % s, -3.15, 3.2, s * 1.5, s * 1.78, 1.0, 1.04, P, 0.005)
-        B.box('sbox%d' % s, -2.2, -0.6, s * 1.52, s * 1.76, 1.04, 1.35, P, 0.02)
-        headlight(B, M, 3.05, s * 1.2, 1.12, 0.08)
-        _star(B, M, 0.2, s * 1.5, 1.42, 0.3, s, open_ring=True)
-        hatch(B, P, 2.0, s * 0.6, 1.85, 0.25, name='h%d' % s)
+        # Отдельные изогнутые сегменты крыльев и низкие крышки ящиков на полках.
+        for start, finish in zip(fender_profile, fender_profile[1:]):
+            B.hull('fender', [(x, s * y, z + dz) for x, z in (start, finish)
+                             for y in (1.37, 1.82) for dz in (-0.035, 0)],
+                   P, 0.013, smooth_angle=35)
+        for left, right in ((-2.85, -1.50), (-1.43, 0.30), (0.37, 1.55)):
+            B.box('fender_box', left, right, s * 1.43, s * 1.75, 1.21, 1.44, P, 0.026)
+            B.box('fender_lid', left, right, s * 1.43, s * 1.76, 1.43, 1.49, P, 0.016)
+            B.box('lid_latch', right - 0.15, right - 0.08, s * 1.75, s * 1.78,
+                  1.37, 1.47, M['steel'], 0.007)
+        headlight(B, M, 2.67, s * 1.21, 1.43, 0.085)
+        guard = [(2.68, s * (1.21 + y), z) for y, z in
+                 ((-0.14, 1.37), (-0.14, 1.56), (-0.08, 1.63), (0.08, 1.63), (0.14, 1.55), (0.14, 1.33))]
+        for start, finish in zip(guard, guard[1:]):
+            B.tube('light_guard', start, finish, 0.018, 0.018, P, 8)
+        hatch(B, P, 1.76, s * 0.68, 1.83, 0.29, name='driver_hatch')
+        _star(B, M, 0.04, s * 1.43, 1.64, 0.13, s, open_ring=True)
+        # Наружный зубчатый венец заметен на тёмном фоне гусеницы.
+        x, z, radius = sprocket
+        B.tube('sprocket_face', (x, s * 1.67, z), (x, s * 1.70, z), radius * 0.84, radius * 0.84, P, 24)
+        for i in range(12):
+            angle = i * math.tau / 12
+            start = (x + 0.23 * math.cos(angle), s * 1.68, z + 0.23 * math.sin(angle))
+            finish = (x + 0.34 * math.cos(angle), s * 1.68, z + 0.34 * math.sin(angle))
+            B.beam('sprocket_tooth', start, finish, 0.066, 0.052, M['link'], 0.009)
+        for x, z, radius in rollers:
+            B.tube('return_roller_hub', (x, s * 1.62, z), (x, s * 1.65, z),
+                   radius * 0.68, radius * 0.62, P, 16)
+        x, z, radius = idler
+        B.tube('idler_hub', (x, s * 1.73, z), (x, s * 1.75, z), radius * 0.42, radius * 0.39, P, 18)
     mg_ball(B, P, M, 2.75, 0.55, 1.3, -0.3)
-    B.box('grl', -2.8, -1.2, -1.1, 1.1, 1.85, 1.88, M['dark'], 0.01)
-    zb = 1.85
+    B.tube('bow_vent', (1.70, 0, 1.80), (1.70, 0, 1.95), 0.19, 0.13, cast, 24)
+    # Широкая лицевая часть, суженная кормовая ниша и округлые скулы литья.
+    zb = 1.83
     turret_seat(T, P, M, zb, zb + 0.09, 0.9)
-    pts = []
-    for z, k in ((zb + 0.08, 0.79), (zb + 0.30, 0.97), (zb + 0.52, 1.0),
-                 (zb + 0.70, 0.94), (zb + 0.78, 0.80)):
-        for i in range(24):
-            a = i / 24 * math.pi * 2
-            rx = 1.04 if math.cos(a) > 0 else 1.73
-            ry = 1.21 if math.cos(a) > -0.4 else 1.04
-            pts.append((math.cos(a) * rx * k, math.sin(a) * ry * k, z))
-    T.hull('tur', pts, cast, 0.02, smooth_angle=35)
-    T.hull('mant', [(x, y, z) for y in (-0.64, 0.64) for (x, z) in ((0.9, 1.95), (1.22, 2.02), (1.28, 2.22), (1.22, 2.45), (0.9, 2.52))], cast, 0.03, smooth_angle=30)
-    cupola(T, P, M, -0.45, 0.55, zb + 0.78, 0.3, 0.2, 6)
-    hatch(T, P, -0.4, -0.55, zb + 0.78, 0.26, name='lh')
-    T.tube('m2b', (-0.6, 0.55, zb + 1.12), (0.5, 0.55, zb + 1.12), 0.025, 0.02, M['steel'], 8)
-    T.tube('m2p', (-0.45, 0.55, zb + 0.98), (-0.45, 0.55, zb + 1.1), 0.03, 0.03, M['steel'], 8)
-    end = barrel(T, P, M, 1.28, 4.5, 2.22, 0.1, 0.075, 'single')
+    outline = ((1.06, 0.60), (0.91, 0.91), (0.61, 1.13), (0.18, 1.21),
+               (-0.28, 1.15), (-0.91, 0.98), (-1.47, 0.79), (-1.66, 0.57), (-1.72, 0.29))
+    roof = zb + 0.80
+    rings = ((zb + 0.07, 0.76), (zb + 0.20, 0.92), (zb + 0.43, 1.0),
+             (zb + 0.64, 0.98), (zb + 0.75, 0.90), (roof, 0.76))
+    T.hull('cast_turret', [(x * k, s * y * k, z) for z, k in rings
+                          for s in (-1, 1) for x, y in outline], cast, 0.033, smooth_angle=45)
+    shield = ((0.75, 1.95), (1.02, 1.96), (1.23, 2.06), (1.33, 2.22),
+              (1.24, 2.41), (1.03, 2.51), (0.76, 2.54))
+    T.hull('rounded_shield', [(x - inset, s * y, 2.22 + (z - 2.22) * height)
+                             for s in (-1, 1) for y, inset, height in
+                             ((0.16, 0.0, 0.95), (0.47, 0.025, 1.0), (0.70, 0.12, 0.89),
+                              (0.82, 0.25, 0.65)) for x, z in shield],
+           cast, 0.035, smooth_angle=45)
+    cupola(T, cast, M, 0.0, 0.54, roof - 0.02, 0.34, 0.17, 6)
+    hatch(T, P, -0.38, -0.51, roof - 0.01, 0.26, name='loader_hatch')
+    T.tube('m2b', (-0.90, 0.08, roof + 0.28), (0.19, 0.08, roof + 0.28), 0.025, 0.02, M['steel'], 8)
+    T.tube('m2p', (-0.70, 0.08, roof - 0.01), (-0.70, 0.08, roof + 0.27), 0.028, 0.026, M['steel'], 8)
+    end = barrel(T, P, M, 1.28, 4.38, 2.22, 0.1, 0.075, 'double')
     return {'to': [0.4, 0], 'mr': end, 'mz': 2.22}
 
 
@@ -1330,18 +1375,30 @@ def det_stuart(B, T, P, M, fac):
 
 
 def det_pershing(B, T, P, M, fac):
-    cv = M['canvas_' + fac]
-    for y0, y1 in ((-1.05, -0.07), (0.07, 1.05)):
-        deck_louvres(B, P, -2.77, -1.23, y0, y1, 1.88, 12)
-    for s in (-1, 1):
-        kit_tools(B, M, 0.0, s * 1.6, 1.04, s)
-        kit_jerrycan(B, M['can_usa'], M, -2.75, s * 1.62, 1.04)
-        kit_periscope(B, P, M, 2.25, s * 0.6, 1.85)
-    kit_links_flat(B, M, 2.75, -1.3, -0.8, 1.06, 4)
-    kit_tarp(B, M, cv, -2.95, -1.2, 1.2, 1.85, 0.16)
-    kit_bolt_frame(B, P, -2.8, -1.2, -1.1, 1.1, 1.85)
-    kit_hooks(T, M, [(0.5, 0.85), (0.5, -0.85), (-1.2, 0.0)], 2.63)
-    kit_antenna(T, M, -1.3, -0.5, 2.5, 2.1)
+    for x0, x1 in ((-2.89, -2.23), (-2.15, -1.35)):
+        for y0, y1 in ((-1.24, -0.09), (0.09, 1.24)):
+            B.box('deck_grille', x0, x1, y0, y1, 1.77, 1.81, M['dark'], 0.010)
+            deck_louvres(B, P, x0, x1, y0 + 0.04, y1 - 0.04, 1.81, 10)
+            kit_bolt_frame(B, P, x0, x1, y0, y1, 1.81)
+    for side in (-1, 1):
+        kit_periscope(B, P, M, 1.88, side * 0.68, 1.89)
+        B.box('rear_light_base', -3.25, -3.15, side * 1.13, side * 1.30, 1.41, 1.57, P, 0.021)
+        B.box('rear_light', -3.26, -3.24, side * 1.17, side * 1.26, 1.46, 1.51, M['red'], 0.010)
+
+    oval = [(math.cos(i * math.tau / 24), math.sin(i * math.tau / 24)) for i in range(24)]
+    B.hull('exhaust_cowl', [(x, y * width, 1.46 + z * height)
+                            for x, width, height in ((-3.15, 0.29, 0.14), (-3.38, 0.24, 0.10))
+                            for y, z in oval], P, 0.018, smooth_angle=45)
+    B.hull('exhaust_recess', [(x, y * 0.205, 1.46 + z * 0.075)
+                              for x in (-3.391, -3.38) for y, z in oval], M['dark'], 0.006)
+    cable = [(-3.23, -1.03, 1.51), (-3.28, -0.87, 1.13), (-3.30, -0.46, 1.04),
+             (-3.30, 0.44, 1.04), (-3.28, 0.85, 1.14), (-3.23, 1.03, 1.51)]
+    for start, finish in zip(cable, cable[1:]):
+        B.tube('rear_tow_cable', start, finish, 0.022, 0.022, M['steel'], 10)
+
+    kit_links_side(T, M, -0.44, -1.07, 2.15, 3, -1, h=0.28, pitch=0.16)
+    kit_hooks(T, M, [(0.55, 0.76), (0.55, -0.76), (-1.12, 0.0)], 2.60)
+    kit_antenna(T, M, -1.26, -0.36, 2.55, 2.1)
 
 
 def det_t34(B, T, P, M, fac):
