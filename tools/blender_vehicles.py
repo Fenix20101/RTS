@@ -502,6 +502,19 @@ def _fuel_tank(B, P, x, y, z, length=0.85, r=0.19):
         B.tube('ftb%d%d%d' % (int(x * 10), int(y * 10), int(e * 10)), (e, y, z), (e + 0.04, y, z), r * 1.04, r * 1.04, P, 16)
 
 
+def soviet_armor_materials():
+    rolled = mat_paint('soviet_rolled_4bo', '#505c3b', 0.66, 0.44, grime=0.20,
+                       armor=True, surface=(5.4, 0.13, 0.021))
+    cast = mat_paint('soviet_cast_4bo', '#505b3c', 0.61, 0.26, grime=0.19,
+                     armor=True, surface=(3.8, 0.34, 0.065))
+    return rolled, cast
+
+
+def soviet_track_steel():
+    return mat_paint('soviet_track_steel', '#474139', 0.56, 0.20, metal=0.62, grime=0.28,
+                     armor=True, surface=(4.0, 0.19, 0.04))
+
+
 def t34(hr, tr, fac):
     P, cast = soviet_armor_materials()
     M = mats()
@@ -538,19 +551,6 @@ def t34(hr, tr, fac):
         B.hull('dperi%d' % i, [glacis(x, yy, lift) for yy in (y - 0.09, y + 0.09)
                                for x, lift in ((2.12, 0.045), (2.15, 0.13), (2.29, 0.075), (2.29, 0.05))], P, 0.012)
     B.tube('mg_collar', glacis(2.40, 0.57, -0.025), glacis(2.46, 0.57, 0.13), 0.205, 0.165, P, 20)
-def soviet_armor_materials():
-    rolled = mat_paint('soviet_rolled_4bo', '#505c3b', 0.66, 0.44, grime=0.20,
-                       armor=True, surface=(5.4, 0.13, 0.021))
-    cast = mat_paint('soviet_cast_4bo', '#505b3c', 0.61, 0.26, grime=0.19,
-                     armor=True, surface=(3.8, 0.34, 0.065))
-    return rolled, cast
-
-
-def soviet_track_steel():
-    return mat_paint('soviet_track_steel', '#474139', 0.56, 0.20, metal=0.62, grime=0.28,
-                     armor=True, surface=(4.0, 0.19, 0.04))
-
-
     mg_ball(B, P, M, 2.52, 0.57, 1.35, -0.28)
     B.box('headlight_mount', 2.17, 2.34, -1.32, -1.18, 1.20, 1.42, P, 0.012)
     headlight(B, M, 2.31, -1.25, 1.49, 0.10)
@@ -767,6 +767,7 @@ def is2(hr, tr, fac):
         T.tube('lower_grab%d' % s, (-1.93, s * 0.15, 1.88), (-1.82, s * 0.57, 1.88), 0.022, 0.022, P, 8)
     # Д-25Т: за нос корпуса выступает около 3 м (длина с пушкой 9,83 м)
     end = barrel(T, P, M, 1.90, 3.84, 2.18, 0.115, 0.095, 'd25')
+    det_is2(B, T, P, cast, M, fac)
     return {'to': [1.12, 0], 'mr': end, 'mz': 2.18}
 
 
@@ -804,7 +805,6 @@ def t70(hr, tr, fac):
     headlight(B, M, 1.31, -0.78, 1.37, 0.078)
     B.box('louv', -1.9, -1.0, -0.6, 0.6, 1.3, 1.33, M['dark'], 0.01)
     for s in (-1, 1):
-    det_is2(B, T, P, cast, M, fac)
         B.tube('exh%d' % s, (-2.15, s * 0.5, 0.95), (-2.3, s * 0.5, 0.95), 0.05, 0.05, M['dark'], 10)
     # башня смещена влево; ось вращения — её центр (передаётся в игру как смещение)
     zb = 1.32
