@@ -40,6 +40,20 @@ def mats():
     }
 
 
+def usa_tank_mats():
+    M = mats()
+    # Одинаковая краска на прокате и литье, но разный рельеф под ней.
+    M['paint'] = mat_paint('usa_tank_rolled', '#51533a', 0.69, 0.40, grime=0.20,
+                           armor=True, surface=(5.2, 0.14, 0.025))
+    M['cast'] = mat_paint('usa_tank_cast', '#51533a', 0.65, 0.40, grime=0.20,
+                          armor=True, surface=(2.7, 0.31, 0.065))
+    M['rubber'] = mat_paint('usa_tank_rubber', '#2c2d29', 0.91, 0.23, grime=0.17)
+    M['link'] = mat_paint('usa_tank_track', '#514a40', 0.58, 0.24, metal=0.48, grime=0.23,
+                          armor=True, surface=(4.5, 0.23, 0.038))
+    M['white'] = mat_paint('usa_tank_stencil', '#d2cec0', 0.82, 0.12, grime=0.24)
+    return M
+
+
 def running_gear(B, P, M, y_out, tw, wheels, spr, idl, rollers, ww=None, thk=0.07, pitch=0.16, disc=None):
     """wheels: [(x, r, dy)] dy — смещение внутрь (шахматные катки); spr/idl: (x, z, r); rollers: [(x, z, r)]"""
     disc = disc or P
@@ -301,7 +315,8 @@ def _star(B, M, x, y, z, r, side, circle=True, open_ring=False):
 
 
 def sherman(hr, tr, fac):
-    P, M = paint('usa'), mats(); M['paint'] = P
+    M = usa_tank_mats()
+    P, cast = M['paint'], M['cast']
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.31, 0.42
     bogies = (-1.55, -0.08, 1.38)
@@ -320,7 +335,7 @@ def sherman(hr, tr, fac):
     # литой картер трансмиссии (круглый нос)
     prof = [(2.15, 0.42), (2.48, 0.43), (2.68, 0.49), (2.81, 0.61), (2.88, 0.77),
             (2.89, 0.98), (2.84, 1.12), (2.80, 1.16), (2.60, 1.18)]
-    B.hull('diff', [(x, y, z) for y in (-1.02, 1.02) for (x, z) in prof] + [(x - 0.1, y * 1.12, z) for y in (-1.0, 1.0) for (x, z) in prof[2:6]], P, 0.03, smooth_angle=35)
+    B.hull('diff', [(x, y, z) for y in (-1.02, 1.02) for (x, z) in prof] + [(x - 0.1, y * 1.12, z) for y in (-1.0, 1.0) for (x, z) in prof[2:6]], cast, 0.03, smooth_angle=35)
     B.hull('upper', [(x, y, z) for y in (-1.31, 1.31) for x, z in
                      ((2.80, 1.16), (1.88, 2.0), (-0.75, 2.0), (-2.70, 1.69),
                       (-2.85, 1.20), (-2.85, 0.95), (2.75, 0.95))], P, 0.03)
@@ -363,11 +378,11 @@ def sherman(hr, tr, fac):
             ry = 0.88 if c > -0.38 else 0.81
             pts.append((math.copysign(abs(c) ** 0.78, c) * rx * k,
                         math.copysign(abs(s) ** 0.83, s) * ry * k, z))
-    T.hull('tur', pts, P, 0.02, smooth_angle=35)
+    T.hull('tur', pts, cast, 0.02, smooth_angle=35)
     T.hull('mant', [(x - inset, y, z) for y, inset in
                     ((-0.58, 0.12), (-0.49, 0.024), (-0.38, 0), (0.38, 0), (0.49, 0.024), (0.58, 0.12))
                     for x, z in ((0.70, 2.09), (0.92, 2.12), (1.025, 2.22),
-                                 (1.025, 2.36), (0.94, 2.49), (0.70, 2.52))], P, 0.025, smooth_angle=40)
+                                 (1.025, 2.36), (0.94, 2.49), (0.70, 2.52))], cast, 0.025, smooth_angle=40)
     T.tube('mantlet_collar', (0.97, 0, 2.29), (1.09, 0, 2.29), 0.155, 0.115, P, 24)
     hatch(T, P, -0.35, 0.42, zb + 0.72, 0.3, name='ch')
     T.box('lh', -0.5, -0.1, -0.62, -0.25, zb + 0.66, zb + 0.73, P, 0.03)
@@ -386,7 +401,8 @@ def _star_top(B, M, x, y, z):
 
 
 def stuart(hr, tr, fac):
-    P, M = paint('usa'), mats(); M['paint'] = P
+    M = usa_tank_mats()
+    P, cast = M['paint'], M['cast']
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.12, 0.295
     bogies = (-0.55, 0.85)
@@ -403,7 +419,7 @@ def stuart(hr, tr, fac):
     B.hull('low', [(x, y, z) for x in (-2.25, 1.7) for y in (-0.82, 0.82) for z in (0.4, 0.92)], P, 0.02)
     B.hull('nose', [(x, y, z) for y in (-0.85, 0.85) for (x, z) in
                     ((1.70, 0.40), (2.02, 0.43), (2.23, 0.53), (2.35, 0.71),
-                     (2.35, 0.90), (1.70, 0.92))], P, 0.025, smooth_angle=36)
+                     (2.35, 0.90), (1.70, 0.92))], cast, 0.025, smooth_angle=36)
     B.hull('upper', [(x, y, z) for (x, y, z) in
                      [(1.46, s * 0.96, 1.05) for s in (-1, 1)] +
                      [(1.34, s * 0.95, 1.60) for s in (-1, 1)] +
@@ -428,8 +444,8 @@ def stuart(hr, tr, fac):
     out = [(0.62, -0.55), (0.62, 0.55), (0.3, 0.72), (-0.55, 0.72), (-1.12, 0.6), (-1.12, -0.6), (-0.55, -0.72), (0.3, -0.72)]
     T.hull('tur', [(x * 0.9, y * 0.9, zb + 0.062) for x, y in out] + [(x, y, zb + 0.15) for x, y in out] +
            [(x * 0.95, y * 0.88, zb + 0.58) for x, y in out], P, 0.03)
-    T.tube('mantlet_base', (0.51, 0, 1.88), (0.69, 0, 1.88), 0.31, 0.30, P, 28)
-    T.tube('mantlet_face', (0.67, 0, 1.88), (0.80, 0, 1.88), 0.29, 0.19, P, 28)
+    T.tube('mantlet_base', (0.51, 0, 1.88), (0.69, 0, 1.88), 0.31, 0.30, cast, 28)
+    T.tube('mantlet_face', (0.67, 0, 1.88), (0.80, 0, 1.88), 0.29, 0.19, cast, 28)
     for s in (-1, 1):
         T.box('side_port', -0.38, -0.06, s * 0.674, s * 0.725, 1.83, 2.03, P, 0.018)
     hatch(T, P, -0.3, -0.3, zb + 0.58, 0.24, name='h1'); hatch(T, P, -0.3, 0.3, zb + 0.58, 0.24, name='h2')
@@ -442,7 +458,8 @@ def stuart(hr, tr, fac):
 
 
 def pershing(hr, tr, fac):
-    P, M = paint('usa'), mats(); M['paint'] = P
+    M = usa_tank_mats()
+    P, cast = M['paint'], M['cast']
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.755, 0.61
     wheels = [(-2.18 + i * 0.875, 0.33, 0) for i in range(6)]
@@ -467,8 +484,8 @@ def pershing(hr, tr, fac):
             rx = 1.0 if math.cos(a) > 0 else 1.62
             ry = 1.18 if math.cos(a) > -0.4 else 0.92
             pts.append((math.cos(a) * rx * k, math.sin(a) * ry * k, z))
-    T.hull('tur', pts, P, 0.02, smooth_angle=35)
-    T.hull('mant', [(x, y, z) for y in (-0.64, 0.64) for (x, z) in ((0.9, 1.95), (1.22, 2.02), (1.28, 2.22), (1.22, 2.45), (0.9, 2.52))], P, 0.03, smooth_angle=30)
+    T.hull('tur', pts, cast, 0.02, smooth_angle=35)
+    T.hull('mant', [(x, y, z) for y in (-0.64, 0.64) for (x, z) in ((0.9, 1.95), (1.22, 2.02), (1.28, 2.22), (1.22, 2.45), (0.9, 2.52))], cast, 0.03, smooth_angle=30)
     cupola(T, P, M, -0.45, 0.55, zb + 0.78, 0.3, 0.2, 6)
     hatch(T, P, -0.4, -0.55, zb + 0.78, 0.26, name='lh')
     T.tube('m2b', (-0.6, 0.55, zb + 1.12), (0.5, 0.55, zb + 1.12), 0.025, 0.02, M['steel'], 8)
@@ -1355,7 +1372,12 @@ def with_details(fn):
     det = DETAILS[fn.__name__]
     def f(hr, tr, fac):
         m = fn(hr, tr, fac)
-        det(Builder(hr, K), Builder(tr, K), paint(fac), mats(), fac)
+        if fac == 'usa':
+            M = usa_tank_mats()
+            P = M['paint']
+        else:
+            P, M = paint(fac), mats()
+        det(Builder(hr, K), Builder(tr, K), P, M, fac)
         if fn is t34:
             # Вытягиваем верх силуэта, сохраняя основание и ось ствола.
             shoulder = 2.08 * K
