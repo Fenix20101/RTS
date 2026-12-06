@@ -535,11 +535,15 @@ def soviet_track_steel():
                      armor=True, surface=(4.0, 0.19, 0.04))
 
 
+def soviet_wheel_rubber():
+    return mat_paint('soviet_wheel_rubber', '#272927', 0.90, 0.20, grime=0.16,
+                     armor=True, surface=(8.0, 0.13, 0.026))
+
+
 def t34(hr, tr, fac):
     P, cast = soviet_armor_materials()
     M = mats()
-    M['rubber'] = mat_paint('t34_rubber', '#272927', 0.90, 0.20, grime=0.16,
-                            armor=True, surface=(8.0, 0.13, 0.026))
+    M['rubber'] = soviet_wheel_rubber()
     M['link'] = soviet_track_steel()
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.5, 0.5
@@ -792,7 +796,10 @@ def is2(hr, tr, fac):
 
 
 def t70(hr, tr, fac):
-    P, M = paint('ussr'), mats()
+    P, cast = soviet_armor_materials()
+    M = mats()
+    M['rubber'] = soviet_wheel_rubber()
+    M['link'] = soviet_track_steel()
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.16, 0.26
     wheels = [(-1.55 + i * 0.74, 0.275, 0) for i in range(5)]
@@ -837,10 +844,11 @@ def t70(hr, tr, fac):
            (0.75, 1.76), (0.65, 1.84), (0.46, 1.87)]
     T.hull('mant', [(x - inset, y, z) for y, inset in
                     ((-0.42, 0.08), (-0.32, 0), (0.32, 0), (0.42, 0.08))
-                    for x, z in arc], P, 0.024, smooth_angle=38)
+                    for x, z in arc], cast, 0.024, smooth_angle=38)
     hatch(T, P, -0.22, 0, zb + 0.55, 0.29, 0.038, name='h')
     T.box('peri', 0.05, 0.18, -0.26, -0.12, zb + 0.55, zb + 0.64, P, 0.012)
     end = barrel(T, P, M, 0.76, 2.06, 1.6, 0.05, 0.04, None)
+    det_t70(B, T, P, M, fac)
     return {'to': [0.37, -0.32], 'mr': end, 'mz': 1.6}
 
 
@@ -1387,7 +1395,7 @@ def det_t70(B, T, P, M, fac):
 
 
 DETAILS = {'sherman': det_sherman, 'stuart': det_stuart, 'pershing': det_pershing,
-           't34': det_t34, 't70': det_t70}
+           't34': det_t34}
 
 
 def with_details(fn):
@@ -1418,7 +1426,7 @@ def with_details(fn):
 VEHICLES = {
     'ger_light': ('tank', luchs), 'ger_medium': ('tank', pz4), 'ger_heavy': ('tank', tiger),
     'usa_light': ('tank', with_details(stuart)), 'usa_medium': ('tank', with_details(sherman)), 'usa_heavy': ('tank', with_details(pershing)),
-    'ussr_light': ('tank', with_details(t70)), 'ussr_medium': ('tank', with_details(t34)), 'ussr_heavy': ('tank', is2),
+    'ussr_light': ('tank', t70), 'ussr_medium': ('tank', with_details(t34)), 'ussr_heavy': ('tank', is2),
     'ger_truck': ('obj', opel_blitz), 'usa_truck': ('obj', gmc), 'ussr_truck': ('obj', zis5),
     'ger_atgun': ('obj', pak40), 'usa_atgun': ('obj', m1_57), 'ussr_atgun': ('obj', zis3),
     'ger_howitzer': ('obj', lefh18), 'usa_howitzer': ('obj', m2a1), 'ussr_howitzer': ('obj', m30),
