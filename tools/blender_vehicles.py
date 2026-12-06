@@ -1038,33 +1038,135 @@ def opel_blitz(root, fac):
                0.022, 0.022, canvas, 8)
 
 
+def gmc_cargo_canvas(B, M, canvas):
+    # Между поперечными дугами полотно немного провисает.
+    arch = [(1.09 * math.cos(angle), 2.37 + 0.41 * math.sin(angle))
+            for angle in (math.pi * i / 12 for i in range(13))]
+    profile = [(1.11, 1.52), (1.11, 1.87), (1.10, 2.13), *arch,
+               (-1.10, 2.13), (-1.11, 1.87), (-1.11, 1.52)]
+    bm = bmesh.new()
+    rows = []
+    for i in range(33):
+        x = -3.37 + 4.12 * i / 32
+        sag = 0.045 * math.sin(math.pi * i / 8) ** 2
+        rows.append([bm.verts.new(B.G(x, y * (1 - sag * 0.48),
+                                      z - sag * (z - 1.51) + 0.014 * math.sin(i * 0.63 + j * 0.84)))
+                     for j, (y, z) in enumerate(profile)])
+    for rear, front in zip(rows, rows[1:]):
+        for j in range(len(profile) - 1):
+            bm.faces.new((rear[j], front[j], front[j + 1], rear[j + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    cover = B._obj('cargo_canvas', bm, canvas, smooth_angle=48)
+    cover.modifiers.new('hem_thickness', 'SOLIDIFY').thickness = B.k * 0.009
+    front_profile = [(0.75, y, z) for y, z in profile]
+    B.hull('front_curtain', front_profile + [(0.71, y, z) for _, y, z in front_profile],
+           canvas, 0.014, smooth_angle=45)
+    for x in (-3.35, -2.34, -1.31, -0.28, 0.73):
+        for side in (-1, 1):
+            B.beam('canvas_tie', (x, side * 1.126, 1.49),
+                   (x + 0.075, side * 1.13, 1.34), 0.021, 0.022, M['strap'], 0.003)
+    B.tube('rolled_rear_curtain', (-3.42, -0.72, 2.68), (-3.42, 0.72, 2.68),
+           0.069, 0.067, canvas, 16)
+
+
 def gmc(root, fac):
-    P, M = paint('usa'), mats(); M['paint'] = P
+    # Поздний длиннобазный CCKW-353. Фото 1944 года: https://commons.wikimedia.org/wiki/File:CCKW-353_Cargo_lf.jpg
+    M = mats()
+    P = mat_paint('gmc_body', '#53543c', 0.67, 0.31, grime=0.19,
+                  armor=True, surface=(5.4, 0.12, 0.020))
+    canvas = mat_paint('gmc_canvas', '#686347', 0.91, 0.18, grime=0.16,
+                       armor=True, surface=(7.1, 0.18, 0.018))
+    bed = mat_paint('gmc_bed', '#55503a', 0.79, 0.25, grime=0.18)
+    glass = mat_flat('gmc_windscreen', lin('#354045'), 0.23, 0.18)
     B = Builder(root, K)
     r = 0.47
-    _wheel_pair(B, M, 2.45, 0.8, r, 0.2, P)
-    _wheel_pair(B, M, -0.95, 0.73, r, 0.18, P, dual=True)
-    _wheel_pair(B, M, -2.07, 0.73, r, 0.18, P, dual=True)
-    B.box('frame', -3.35, 3.2, -0.45, 0.45, 0.62, 0.82, M['dark'], 0.01)
-    B.hull('hood', [(x, y, z) for x in (1.95, 3.15) for y in (-0.48, 0.48) for z in (0.95, 1.55)], P, 0.03)
-    B.box('grille', 3.15, 3.22, -0.45, 0.45, 0.85, 1.52, M['dark'], 0.01)
-    for i in range(6):   # защитная решётка
-        B.box('gb%d' % i, 3.22, 3.26, -0.43 + i * 0.17, -0.41 + i * 0.17, 0.85, 1.5, M['steel'], 0)
-    B.box('bump', 3.2, 3.4, -1.05, 1.05, 0.6, 0.78, M['dark'], 0.01)
-    for s in (-1, 1):   # плоские крылья
-        B.hull('fend%d' % s, [(x, y, z) for y in (s * 0.5, s * 1.1) for (x, z) in ((1.6, 1.1), (2.85, 1.1), (3.15, 0.95), (3.15, 0.9), (2.85, 1.06), (1.6, 1.06))], P, 0.01)
-        headlight(B, M, 2.95, s * 0.7, 1.2, 0.09)
-        B.box('step%d' % s, 0.85, 1.6, s * 0.85, s * 1.1, 0.72, 0.76, P, 0.01)
-        _star(B, M, 1.35, s * 0.99, 1.3, 0.18, s, False)
-    _star(B, M, 2.55, -0.0001, 1.56, 0.0001, 1, False) if False else None
-    # открытая кабина с брезентовым верхом
-    B.hull('cab', [(x, y, z) for x in (0.85, 1.95) for y in (-0.98, 0.98) for z in (0.95, 1.6)], P, 0.03)
-    B.box('wsf', 1.88, 1.95, -0.95, 0.95, 1.6, 2.15, P, 0.01)
-    B.box('ws', 1.9, 1.93, -0.88, 0.88, 1.65, 2.1, M['glass'], 0)
-    B.hull('ctop', [(x, y, z) for x in (0.85, 1.92) for y in (-0.98, 0.98) for z in (2.15, 2.25)], M['canvas_usa'], 0.03)
-    B.tube('spare', (0.7, -0.35, 1.45), (0.7, 0.35, 1.45), r, r, M['rubber'], 20) if False else None
-    _cargo(B, M, -3.4, 0.75, 1.12, 1.12, 0.55, P)
-    _tarp(B, -3.35, 0.72, 1.11, 1.67, 2.77, M['canvas_usa'], 0.3)
+    for axle, center, width, dual in ((2.34, 0.83, 0.21, False),
+                                      (-0.95, 0.74, 0.18, True),
+                                      (-2.05, 0.74, 0.18, True)):
+        _wheel_pair(B, M, axle, center, r, width, P, dual)
+        outside = center + width * (1.02 if dual else 0.50)
+        for side in (-1, 1):
+            B.tube('wheel_hub', (axle, side * outside, r), (axle, side * (outside + 0.073), r),
+                   0.15, 0.12, P, 20, bevel=0.012)
+            for i in range(18):
+                angle = i * math.tau / 18
+                x, z = axle + r * math.cos(angle), r * (1 + math.sin(angle))
+                B.beam('outer_tread', (x - 0.019, side * (outside - width * 0.86), z - 0.019),
+                       (x + 0.019, side * (outside - 0.014), z - 0.019),
+                       0.056, 0.045, M['rubber'], 0.009)
+    for side in (-1, 1):
+        B.box('frame_rail', -3.43, 3.35, side * 0.32, side * 0.45, 0.61, 0.82, P, 0.021)
+
+    hood = ((1.86, 0.47, 1.62), (2.22, 0.46, 1.61), (2.91, 0.42, 1.52), (3.03, 0.37, 1.47))
+    B.hull('crowned_hood', [(x, s * w * inset, z - drop) for x, w, z in hood for s in (-1, 1)
+                           for inset, drop in ((1, 0.10), (0.82, 0.03), (0.45, 0), (1, 0.58))],
+           P, 0.032, smooth_angle=45)
+    B.box('radiator', 3.02, 3.09, -0.41, 0.41, 0.83, 1.47, M['dark'], 0.041)
+    for i in range(11):
+        y = -0.38 + i * 0.076
+        B.tube('grille_bar', (3.11, y, 0.84), (3.11, y, 1.43), 0.015, 0.015, P, 8)
+    for z in (0.89, 1.18, 1.42):
+        B.tube('grille_crossbar', (3.12, -0.42, z), (3.12, 0.42, z), 0.022, 0.022, P, 10)
+    B.box('front_bumper', 3.32, 3.48, -1.04, 1.04, 0.64, 0.82, P, 0.024)
+    B.tube('winch_drum', (3.27, -0.29, 0.82), (3.27, 0.29, 0.82), 0.105, 0.105, M['steel'], 18)
+
+    fender = ((1.57, 0.80), (1.78, 1.02), (2.08, 1.12), (2.42, 1.13),
+              (2.72, 1.07), (2.97, 0.93), (3.12, 0.80))
+    B.box('cab_floor', 0.76, 1.95, -0.83, 0.83, 0.94, 1.12, P, 0.046)
+    B.box('cowl', 1.66, 1.97, -0.79, 0.79, 1.02, 1.60, P, 0.062)
+    B.box('cab_back', 0.77, 0.88, -0.80, 0.80, 1.06, 1.81, P, 0.045)
+    B.box('seat_cushion', 0.96, 1.42, -0.72, 0.72, 1.18, 1.31, M['strap'], 0.045)
+    B.box('seat_back', 0.83, 1.02, -0.72, 0.72, 1.23, 1.65, M['strap'], 0.048)
+    for side in (-1, 1):
+        for start, finish in zip(fender, fender[1:]):
+            B.hull('arched_fender', [(x, side * y, z + dz - offset) for x, z in (start, finish)
+                                    for y, offset in ((0.45, 0), (0.98, 0), (1.08, 0.045))
+                                    for dz in (-0.042, 0)], P, 0.013, smooth_angle=40)
+        headlight(B, M, 2.9, side * 0.66, 1.16, 0.10)
+        B.hull('headlight_guard', [(x, side * y, z) for x, z in ((3.00, 1.02), (3.02, 1.30),
+                                                               (3.046, 1.30), (3.026, 1.02))
+                                  for y in (0.78, 0.815)], P, 0.008)
+        for i in range(9):
+            x = 2.04 + i * 0.075
+            y = side * (0.477 - (x - 1.9) * 0.053)
+            B.beam('hood_louvre', (x, y, 1.20), (x + 0.024, y, 1.42),
+                   0.017, 0.024, M['dark'], 0.005)
+        for section in (((0.78, 1.66), (0.93, 1.51), (1.08, 1.36), (1.13, 1.07), (0.78, 1.07)),
+                        ((1.08, 1.36), (1.30, 1.30), (1.50, 1.39), (1.69, 1.55),
+                         (1.76, 1.08), (1.13, 1.07))):
+            B.hull('cab_side', [(x, side * y, z) for x, z in section for y in (0.80, 0.85)],
+                   P, 0.018)
+        B.box('running_board', 0.79, 1.70, side * 0.76, side * 1.10, 0.72, 0.78, P, 0.022)
+        B.tube('rear_cab_bow', (0.83, side * 0.79, 1.65), (0.83, side * 0.79, 2.23),
+               0.025, 0.025, P, 10)
+        B.tube('mirror_arm', (1.81, side * 0.77, 1.54), (1.79, side * 1.02, 1.86),
+               0.017, 0.017, P, 8)
+        B.tube('mirror', (1.79, side * 1.02, 1.86), (1.765, side * 1.02, 1.86),
+               0.062, 0.062, M['steel'], 14)
+        _star(B, M, 1.29, side * 0.85, 1.17, 0.10, side, open_ring=True)
+        B.hull('windshield_pane', [(x, side * y, z) for x, z in
+                                  ((1.85, 1.64), (1.77, 2.17), (1.79, 2.17), (1.87, 1.64))
+                                  for y in (0.027, 0.73)], glass, 0.006)
+        B.tube('windshield_post', (1.87, side * 0.75, 1.61), (1.79, side * 0.75, 2.21),
+               0.025, 0.025, P, 10)
+    B.tube('windshield_divider', (1.87, 0, 1.61), (1.79, 0, 2.21), 0.032, 0.032, P, 10)
+    B.tube('windshield_sill', (1.87, -0.75, 1.62), (1.87, 0.75, 1.62), 0.035, 0.035, P, 10)
+    B.tube('windscreen_header', (1.79, -0.77, 2.20), (1.79, 0.77, 2.20), 0.031, 0.031, P, 10)
+    B.hull('soft_cab_roof', [(x, side * y, z + dz) for side in (-1, 1) for x in (0.78, 1.83)
+                            for y, z in ((0, 2.29), (0.57, 2.27), (0.82, 2.21))
+                            for dz in (0, -0.027)], canvas, 0.016, smooth_angle=35)
+
+    _cargo(B, M, -3.4, 0.70, 1.12, 1.13, 0.44, bed)
+    for side in (-1, 1):
+        B.box('bed_side_rail', -3.39, 0.73, side * 1.06, side * 1.15, 1.10, 1.17, P, 0.018)
+        for x in (-3.36, -2.35, -1.32, -0.28, 0.70):
+            B.box('stake_socket', x - 0.055, x + 0.055, side * 1.08, side * 1.16, 1.13, 1.52, P, 0.010)
+        B.box('rear_bumperette', -3.50, -3.35, side * 0.57, side * 1.07, 0.62, 0.80, P, 0.027)
+        B.box('rear_lamp', -3.49, -3.44, side * 0.84, side * 0.95, 0.85, 0.91, M['red'], 0.015)
+    B.tube('underbed_spare', (-0.16, -0.35, 0.87), (-0.16, -0.35, 1.06), r, r, M['rubber'], 28)
+    B.tube('fuel_tank', (-0.65, 0.73, 0.82), (0.63, 0.73, 0.82), 0.235, 0.235, P, 20, bevel=0.021)
+    B.box('cargo_crate', -2.51, -1.84, -0.74, -0.14, 1.14, 1.57, M['wood'], 0.018)
+    gmc_cargo_canvas(B, M, canvas)
 
 
 def zis5(root, fac):
