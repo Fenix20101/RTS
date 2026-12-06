@@ -1072,8 +1072,17 @@ def m1_57(root, fac):
     return {'mr': end, 'mz': 0.82}
 
 
+def soviet_gun_materials():
+    shield, cast = soviet_armor_materials()
+    carriage = mat_paint('soviet_gun_carriage', '#464e36', 0.68, 0.33, grime=0.25,
+                          armor=True, surface=(4.8, 0.16, 0.028))
+    M = mats()
+    M['rubber'] = soviet_wheel_rubber()
+    return carriage, shield, cast, M
+
+
 def zis3(root, fac):
-    P, M = paint('ussr'), mats()
+    P, shield, cast, M = soviet_gun_materials()
     B = Builder(root, K)
     _gun_wheels(B, M, P, 0.72, 0.42, 0.17)
     for s in (-1, 1):   # трубчатые станины
@@ -1084,19 +1093,19 @@ def zis3(root, fac):
         B.tube('trail_grip%d' % s, (-2.97, s * 0.78, 0.15), (-2.97, s * 0.78, 0.30), 0.025, 0.025, P, 10)
         B.tube('trail_grip_top%d' % s, (-2.97, s * 0.78, 0.30), (-2.79, s * 0.78, 0.30), 0.025, 0.025, P, 10)
         face = s * (0.72 + 0.093)
-        B.tube('hub_cap%d' % s, (0, face, 0.42), (0, face + s * 0.035, 0.42), 0.088, 0.082, P, 16)
+        B.tube('hub_cap%d' % s, (0, face, 0.42), (0, face + s * 0.035, 0.42), 0.088, 0.082, cast, 16)
     B.box('cradle', -0.65, 0.7, -0.12, 0.12, 0.66, 0.84, P, 0.02)
     B.box('breech', -0.85, -0.45, -0.15, 0.15, 0.72, 0.98, P, 0.02)
     end = barrel(B, P, M, -0.45, 3.0, 0.88, 0.07, 0.055, 'slotted')
     for s in (-1, 1):
         B.hull('shield%d' % s, [(0.48 - 0.23 * (z - 0.52) + dx, s * y, z)
-               for y, z in ((0.14, 0.53), (0.70, 0.53), (0.81, 0.68),
-                            (0.81, 1.31), (0.76, 1.37), (0.14, 1.37))
-               for dx in (0, 0.031)], P, 0.006)
+               for y, z in ((0.14, 0.53), (0.67, 0.53), (0.81, 0.66),
+                            (0.81, 1.20), (0.70, 1.31), (0.35, 1.40), (0.14, 1.40))
+               for dx in (0, 0.031)], shield, 0.006)
         B.beam('shield_brace%d' % s, (-0.38, s * 0.29, 0.49), (0.29, s * 0.62, 1.16),
                0.053, 0.055, P, 0.008)
     B.hull('apron', [(x, y, z) for y in (-0.62, 0.62) for (x, z) in
-                    ((0.49, 0.49), (0.52, 0.24), (0.55, 0.24), (0.52, 0.49))], P, 0.006)
+                    ((0.49, 0.49), (0.52, 0.24), (0.55, 0.24), (0.52, 0.49))], shield, 0.006)
     return {'mr': end, 'mz': 0.88}
 
 
@@ -1131,12 +1140,12 @@ def m2a1(root, fac):
 
 
 def m30(root, fac):
-    P, M = paint('ussr'), mats()
+    P, shield, cast, M = soviet_gun_materials()
     B = Builder(root, K)
     _gun_wheels(B, M, P, 0.91, 0.56, 0.22)
     for s in (-1, 1):
         B.tube('pressed_disc', (0, s * 1.01, 0.56), (0, s * 1.029, 0.56), 0.377, 0.352, P, 32)
-        B.tube('hub_cap', (0, s * 1.027, 0.56), (0, s * 1.085, 0.56), 0.111, 0.083, P, 20)
+        B.tube('hub_cap', (0, s * 1.027, 0.56), (0, s * 1.085, 0.56), 0.111, 0.083, cast, 20)
         for i in range(12):
             a = math.tau * i / 12
             x, z = 0.26 * math.cos(a), 0.56 + 0.26 * math.sin(a)
@@ -1155,11 +1164,11 @@ def m30(root, fac):
     for s in (-1, 1):
         # Верхний щит откинут назад, нижние секции закрывают центр лафета.
         B.hull('shield_wing', [(0.48 - (z - 0.73) * 0.63 + dx, s * y, z)
-               for y, z in ((0.23, 0.72), (0.54, 0.72), (0.83, 1.05), (1.01, 1.59),
-                            (0.93, 1.75), (0.27, 1.77))
-               for dx in (0, 0.030)], P, 0.009)
+               for y, z in ((0.23, 0.72), (0.61, 0.72), (0.86, 0.96), (1.01, 1.54),
+                            (0.95, 1.68), (0.79, 1.76), (0.27, 1.77))
+               for dx in (0, 0.030)], shield, 0.009)
         B.hull('shield_apron', [(x, s * y, z) for y in (0.23, 0.59) for x, z in
-                               ((0.45, 0.80), (0.55, 0.42), (0.58, 0.42), (0.48, 0.80))], P, 0.007)
+                               ((0.45, 0.80), (0.55, 0.42), (0.58, 0.42), (0.48, 0.80))], shield, 0.007)
         B.tube('shield_rib', (0.29, s * 0.56, 1.04), (-0.14, s * 0.56, 1.73), 0.029, 0.022, P, 8)
     return {'mr': ex, 'mz': ez}
 
