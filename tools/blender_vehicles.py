@@ -1039,19 +1039,51 @@ def _pitched(B, P, x0, x1, z0, pitch, r0, r1, mat, name='barrel', segs=18):
     return (x1 * c, z0 + x1 * s)
 
 
+def artillery_shield_panel(B, name, x, outline, paint, rake=0.0):
+    B.hull(name, [(x + skin - rake * z, y, z)
+                  for skin in (-0.009, 0.009) for y, z in outline], paint, 0.003)
+
+
 def pak40(root, fac):
-    P, M = paint('ger'), mats()
+    # Внешний вид: фото экспоната в Вене и описание Australian War Memorial C239057.
+    P = mat_paint('pak40_field_grey', '#686a5e', rough=0.66, dust=0.30, grime=0.20,
+                  armor=True, surface=(5.4, 0.13, 0.021))
+    M = mats()
+    rubber = mat_paint('pak40_solid_tire', '#30302c', rough=0.89, dust=0.23, grime=0.19)
     B = Builder(root, K)
-    _gun_wheels(B, M, P, 0.92, 0.38, 0.16)
-    _trails(B, M, P, 0.38, -3.1, 0.85)
+    B.tube('axle', (0, -0.92, 0.38), (0, 0.92, 0.38), 0.062, 0.062, M['dark'], 16)
+    B.hull('carriage', [(x, y, z) for y in (-0.24, 0.24)
+                       for x, z in ((-0.44, 0.33), (0.26, 0.36), (0.12, 0.63), (-0.27, 0.63))],
+           P, 0.025)
+    for side in (-1, 1):
+        B.roadwheel('pak_wheel', 0, side * 0.92, 0.38, 0.38, 0.19, rubber, P, side)
+        B.side_ring('pressed_rim', 0, side * 1.034, 0.38, 0.26, 0.31, M['steel'], side)
+        for i in range(6):
+            a = i * math.tau / 6
+            x, z = 0.17 * math.cos(a), 0.38 + 0.17 * math.sin(a)
+            B.tube('hub_bolt', (x, side * 1.026, z), (x, side * 1.046, z), 0.022, 0.018, P, 6)
+        B.tube('rounded_trail', (-0.12, side * 0.18, 0.34), (-2.96, side * 0.85, 0.13),
+               0.11, 0.079, P, 16, bevel=0.009)
+        B.hull('trail_foot', [(x, side * 0.85 + y, z) for y in (-0.18, 0.18)
+                             for x, z in ((-3.1, 0.02), (-3.04, 0.23), (-2.86, 0.12), (-2.86, 0.02))],
+               P, 0.012)
     B.box('cradle', -0.7, 0.75, -0.13, 0.13, 0.6, 0.78, P, 0.02)
     B.tube('recup', (-0.6, 0, 0.62), (1.0, 0, 0.62), 0.085, 0.085, P, 14)
     B.box('breech', -0.85, -0.45, -0.16, 0.16, 0.66, 0.92, P, 0.02)
     end = barrel(B, P, M, -0.45, 3.45, 0.8, 0.075, 0.055, 'double')
-    # двойной разнесённый щит со скошенным верхом
-    for k, x in enumerate((0.25, 0.42)):
-        prof = [(-1.0, 0.3), (1.0, 0.3), (1.0, 0.95 - k * 0.05), (0.25, 1.2 - k * 0.1), (-0.25, 1.2 - k * 0.1), (-1.0, 0.95 - k * 0.05)]
-        B.hull('sh%d' % k, [(x + (z - 0.3) * -0.25, y, z) for (y, z) in prof] + [(x + 0.012 + (z - 0.3) * -0.25, y, z) for (y, z) in prof], P, 0.005)
+    # Разнесённые листы, уступы у ствола и нижний откидной фартук.
+    for side in (-1, 1):
+        outline = [(side * y, z) for y, z in
+                   ((0.15, 0.43), (1.04, 0.43), (1.04, 0.98), (0.69, 1.17), (0.15, 1.17))]
+        for x in (0.26, 0.35):
+            artillery_shield_panel(B, 'spaced_shield', x, outline, P, rake=0.24)
+        for y, z in ((0.34, 1.07), (0.76, 1.01), (0.92, 0.52)):
+            x = 0.36 - 0.24 * z
+            B.tube('shield_rivet', (x, side * y, z), (x + 0.028, side * y, z), 0.027, 0.023, P, 8)
+    artillery_shield_panel(B, 'lower_apron', 0.37,
+                           [(-0.68, 0.15), (0.68, 0.15), (0.75, 0.405), (-0.75, 0.405)], P, rake=0.24)
+    artillery_shield_panel(B, 'shield_bridge', 0.35,
+                           [(-0.17, 0.43), (0.17, 0.43), (0.17, 0.65), (-0.17, 0.65)], P, rake=0.24)
     B.box('sight', -0.1, 0.1, -0.3, -0.22, 0.95, 1.05, M['dark'], 0)
     B.tube('hw', (-0.3, -0.3, 0.75), (-0.3, -0.36, 0.75), 0.11, 0.11, M['steel'], 12)
     return {'mr': end, 'mz': 0.8}
@@ -1110,9 +1142,38 @@ def zis3(root, fac):
 
 
 def lefh18(root, fac):
-    P, M = paint('ger'), mats()
+    # Спицованные колёса и профиль щита по экспонату Музея Войска Польского.
+    P = mat_paint('lefh18_camo', '#978765', rough=0.65, dust=0.28, grime=0.20,
+                  camo=[('#596048', 0.23, 0.54), ('#75523f', 0.20, 0.58)],
+                  armor=True, surface=(5.4, 0.13, 0.021), camo_feather=0.035)
+    M = mats()
+    hoop = mat_paint('lefh18_wheel_hoop', '#494840', rough=0.69, dust=0.26, metal=0.36, grime=0.22)
     B = Builder(root, K)
-    _gun_wheels(B, M, P, 0.92, 0.65, 0.15)
+    axle_z = 0.65
+    B.tube('axle', (0, -0.94, axle_z), (0, 0.94, axle_z), 0.078, 0.078, M['dark'], 16)
+    B.hull('carriage', [(x, y, z) for y in (-0.27, 0.27)
+                       for x, z in ((-0.55, 0.55), (0.29, 0.57), (0.19, 1.01), (-0.35, 0.99))],
+           P, 0.037)
+    for side in (-1, 1):
+        y = side * 0.92
+        # Обод с открытыми просветами, которые остаются видны в игровом ракурсе.
+        for name, inner, outer, half_width, material in (
+            ('wheel_tire', 0.615, 0.65, 0.079, hoop),
+            ('wheel_rim', 0.523, 0.625, 0.064, P),
+        ):
+            band = B.side_ring(name, 0, y + side * half_width, axle_z, inner, outer, material, side)
+            solid = band.modifiers.new('rim_width', 'SOLIDIFY')
+            solid.thickness = 2 * half_width * K
+        for i in range(10):
+            a = (i + 0.5) * math.tau / 10
+            points = [(r * math.cos(a + delta), y + dy, axle_z + r * math.sin(a + delta))
+                      for r, width in ((0.14, 0.28), (0.55, 0.054))
+                      for delta in (-width, width) for dy in (-0.045, 0.045)]
+            B.hull('wheel_spoke', points, P, 0.006)
+        B.tube('wheel_hub', (0, y - side * 0.09, axle_z), (0, y + side * 0.11, axle_z),
+               0.19, 0.155, P, 24, bevel=0.01)
+        B.tube('hub_cap', (0, y + side * 0.10, axle_z), (0, y + side * 0.15, axle_z),
+               0.09, 0.074, hoop, 16, bevel=0.007)
     _trails(B, M, P, 0.65, -3.65, 0.95, 0.18, 0.22)
     pitch = math.radians(8)
     z0 = 1.2
@@ -1120,7 +1181,20 @@ def lefh18(root, fac):
     _pitched(B, P, -0.75, -0.35, z0, pitch, 0.2, 0.2, P, 'breech', 12)
     _pitched(B, P, -0.4, 1.4, z0 + 0.25, pitch, 0.08, 0.08, P, 'recup', 12)
     ex, ez = _pitched(B, P, -0.35, 2.6, z0, pitch, 0.1, 0.085, P)
-    B.hull('shield', [(x, y, z) for (y, z) in ((-0.95, 0.75), (0.95, 0.75), (0.95, 1.6), (0.3, 1.88), (-0.3, 1.88), (-0.95, 1.6)) for x in (0.45, 0.47)], P, 0.005)
+    for side in (-1, 1):
+        outline = [(side * y, z) for y, z in
+                   ((0.17, 0.76), (0.85, 0.76), (0.97, 0.88), (0.97, 1.47),
+                    (0.74, 1.66), (0.36, 1.84), (0.17, 1.84))]
+        artillery_shield_panel(B, 'shield_wing', 0.52, outline, P, rake=0.08)
+        for z in (0.92, 1.5):
+            x = 0.52 - 0.08 * z
+            B.tube('shield_hinge', (x, side * 0.65, z), (x, side * 0.65, z + 0.082),
+                   0.043, 0.043, P, 12)
+        for y, z in ((0.38, 1.68), (0.78, 1.43), (0.78, 0.9)):
+            x = 0.53 - 0.08 * z
+            B.tube('shield_rivet', (x, side * y, z), (x + 0.026, side * y, z), 0.025, 0.02, P, 8)
+    artillery_shield_panel(B, 'shield_bridge', 0.52,
+                           [(-0.19, 0.76), (0.19, 0.76), (0.19, 1.07), (-0.19, 1.07)], P, rake=0.08)
     return {'mr': ex, 'mz': ez}
 
 
