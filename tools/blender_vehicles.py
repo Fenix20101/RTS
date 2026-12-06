@@ -1089,18 +1089,72 @@ def pak40(root, fac):
     return {'mr': end, 'mz': 0.8}
 
 
+def usa_artillery_wheels(B, M, P, y, radius, width):
+    _gun_wheels(B, M, P, y, radius, width)
+    for side in (-1, 1):
+        face = y + width / 2
+        B.tube('pressed_rim', (0, side * (face - 0.008), radius), (0, side * (face + 0.014), radius),
+               radius * 0.73, radius * 0.69, P, 32)
+        B.tube('wheel_hub', (0, side * face, radius), (0, side * (face + 0.069), radius),
+               radius * 0.27, radius * 0.21, M['cast'], 20, bevel=0.009)
+        for i in range(6):
+            angle = i * math.tau / 6
+            x = radius * 0.35 * math.cos(angle)
+            z = radius * (1 + 0.35 * math.sin(angle))
+            B.tube('wheel_lug', (x, side * face, z), (x, side * (face + 0.036), z),
+                   0.027, 0.023, M['steel'], 6)
+        for i in range(24):
+            angle = i * math.tau / 24
+            x, z = radius * math.cos(angle), radius * (1 + math.sin(angle))
+            B.beam('tire_tread', (x - 0.014, side * (y - width * 0.42), z),
+                   (x + 0.014, side * (y + width * 0.42), z),
+                   0.044, 0.043, M['rubber'], 0.009)
+
+
+def usa_artillery_trails(B, P, end, spread, width, height):
+    for side in (-1, 1):
+        stations = ((-0.18, 0.24, height), (-0.72, 0.37, height - 0.015),
+                    (end + 0.62, spread - 0.16, height * 0.47), (end, spread, 0.16))
+        for start, finish in zip(stations, stations[1:]):
+            B.beam('trail', (start[0], side * start[1], start[2]),
+                   (finish[0], side * finish[1], finish[2]), width, 0.17, P, 0.018)
+        B.hull('trail_foot', [(x, side * spread + y, z) for y in (-width, width) for x, z in
+                              ((end - 0.16, 0.02), (end + 0.23, 0.02),
+                               (end + 0.10, 0.22), (end - 0.09, 0.23))], P, 0.013)
+        B.tube('trail_grip', (end + 0.04, side * spread, 0.22),
+               (end + 0.32, side * (spread - 0.07), 0.27), 0.023, 0.023, P, 10)
+
+
 def m1_57(root, fac):
-    P, M = paint('usa'), mats()
+    # Щит и колёса по фото музейного M1: https://www.toadmanstankpictures.com/57.htm
+    M = usa_tank_mats()
+    P = M['paint']
     B = Builder(root, K)
-    _gun_wheels(B, M, P, 0.82, 0.38, 0.2)
-    _trails(B, M, P, 0.38, -2.7, 0.75, 0.1, 0.12)
-    B.box('cradle', -0.6, 0.6, -0.11, 0.11, 0.62, 0.78, P, 0.02)
-    B.box('breech', -0.75, -0.4, -0.13, 0.13, 0.68, 0.92, P, 0.02)
+    usa_artillery_wheels(B, M, P, 0.82, 0.38, 0.20)
+    usa_artillery_trails(B, P, -2.7, 0.75, 0.14, 0.34)
+    B.box('cradle', -0.66, 0.80, -0.13, 0.13, 0.61, 0.78, M['cast'], 0.030)
+    B.box('rear_housing', -0.77, -0.42, -0.15, 0.15, 0.69, 0.93, M['cast'], 0.026)
     end = barrel(B, P, M, -0.4, 2.82, 0.82, 0.06, 0.042, None)
-    B.hull('shield', [(x, y, z) for (y, z) in ((-0.85, 0.32), (0.85, 0.32), (0.85, 1.25), (-0.85, 1.25)) for x in (0.32, 0.34)], P, 0.005)
-    for s in (-1, 1):
-        B.hull('wing%d' % s, [(x, y, z) for (x, y) in ((0.33, s * 0.85), (0.15, s * 1.0)) for z in (0.32, 1.1)] + [(0.15, s * 1.0, 1.1), (0.15, s * 1.0, 0.32)], P, 0.005)
-    B.hull('flap', [(x, y, z) for y in (-0.85, 0.85) for (x, z) in ((0.34, 0.32), (0.5, 0.05), (0.52, 0.05), (0.36, 0.32))], P, 0.005)
+    # Небольшие секции образуют вырез у ствола и волнистую верхнюю кромку.
+    shield_panels = (
+        ((0.16, 0.44), (0.52, 0.44), (0.52, 1.19), (0.39, 1.20), (0.25, 1.26), (0.16, 1.25)),
+        ((0.52, 0.44), (0.72, 0.48), (0.72, 1.27), (0.60, 1.27), (0.52, 1.19)),
+        ((0.72, 0.57), (0.85, 0.65), (0.98, 0.65), (0.98, 1.20), (0.86, 1.23), (0.72, 1.27)),
+    )
+    for side in (-1, 1):
+        for panel in shield_panels:
+            B.hull('shield_panel', [(0.36 - 0.16 * (z - 0.70) - max(0, y - 0.72) * 0.59 + dx,
+                                     side * y, z)
+                                    for y, z in panel for dx in (0, 0.025)], P, 0.006)
+        B.beam('shield_stay', (-0.35, side * 0.32, 0.51), (0.25, side * 0.54, 1.08),
+               0.042, 0.045, P, 0.007)
+        for y, z in ((0.35, 1.12), (0.50, 0.95), (0.61, 0.72), (0.74, 0.97)):
+            x = 0.38 - 0.16 * (z - 0.70) - max(0, y - 0.72) * 0.59
+            B.tube('shield_rivet', (x, side * y, z), (x + 0.025, side * y, z),
+                   0.020, 0.017, P, 8)
+    B.box('shield_bridge', 0.27, 0.30, -0.17, 0.17, 1.01, 1.24, P, 0.006)
+    B.hull('lower_apron', [(x, y, z) for y in (-0.59, 0.59) for x, z in
+                          ((0.38, 0.46), (0.47, 0.16), (0.50, 0.16), (0.41, 0.46))], P, 0.007)
     return {'mr': end, 'mz': 0.82}
 
 
@@ -1199,17 +1253,43 @@ def lefh18(root, fac):
 
 
 def m2a1(root, fac):
-    P, M = paint('usa'), mats()
+    # Внешний вид M2A1 на лафете с раздельными панелями щита:
+    # https://447bg.org/artillery/m2-105mm/
+    M = usa_tank_mats()
+    P = M['paint']
     B = Builder(root, K)
-    _gun_wheels(B, M, P, 0.95, 0.45, 0.24)
-    _trails(B, M, P, 0.45, -3.5, 1.0, 0.14, 0.18)
+    usa_artillery_wheels(B, M, P, 0.95, 0.45, 0.24)
+    usa_artillery_trails(B, P, -3.5, 1.0, 0.23, 0.45)
     pitch = math.radians(8)
     z0 = 1.1
-    B.box('cradle', -0.6, 0.6, -0.15, 0.15, 0.82, 1.0, P, 0.02)
-    _pitched(B, P, -0.8, -0.4, z0, pitch, 0.19, 0.19, P, 'breech', 12)
-    _pitched(B, P, -0.4, 1.0, z0 - 0.22, pitch, 0.09, 0.09, P, 'recup', 12)
+    B.hull('carriage_casting', [(x, y, z) for y in (-0.26, 0.26) for x, z in
+                              ((-0.64, 0.40), (0.50, 0.44), (0.52, 0.85),
+                               (0.18, 0.94), (-0.43, 0.87))], M['cast'], 0.041)
+    B.box('cradle', -0.58, 0.78, -0.18, 0.18, 0.83, 1.03, P, 0.028)
+    _pitched(B, P, -0.8, -0.4, z0, pitch, 0.19, 0.17, M['cast'], 'rear_housing', 16)
+    _pitched(B, P, -0.36, 1.14, z0 + 0.23, pitch, 0.102, 0.086, P, 'upper_contour', 18)
     ex, ez = _pitched(B, P, -0.4, 1.95, z0, pitch, 0.09, 0.08, P)
-    B.hull('shield', [(x, y, z) for (y, z) in ((-0.78, 0.55), (0.78, 0.55), (0.78, 1.4), (-0.78, 1.4)) for x in (0.42, 0.44)], P, 0.005)
+    for side in (-1, 1):
+        B.hull('side_shield', [(0.23 - 0.05 * (z - 0.5) + dx, side * y, z)
+                              for y, z in ((0.43, 0.48), (0.78, 0.48), (0.92, 0.71),
+                                           (0.92, 1.31), (0.40, 1.31), (0.40, 0.84))
+                              for dx in (0, 0.032)], P, 0.007)
+        B.hull('folded_top_shield', [(x + dx, side * y, z) for x, y, z in
+                                    ((0.20, 0.40, 1.30), (0.20, 0.92, 1.30),
+                                     (0.04, 0.87, 1.53), (0.04, 0.41, 1.53))
+                                    for dx in (0, 0.032)], P, 0.008)
+        B.hull('inner_shield', [(0.45 + dx, side * y, z) for y, z in
+                                ((0.17, 0.58), (0.33, 0.60), (0.37, 1.28), (0.22, 1.31))
+                                for dx in (0, 0.028)], P, 0.007)
+        B.hull('lower_shield', [(x + dx, side * y, z) for x, y, z in
+                                ((0.30, 0.09, 0.48), (0.31, 0.74, 0.48),
+                                 (0.46, 0.72, 0.17), (0.46, 0.09, 0.17))
+                                for dx in (0, 0.026)], P, 0.007)
+        B.beam('shield_stay', (-0.47, side * 0.28, 0.51), (0.20, side * 0.76, 1.25),
+               0.059, 0.049, P, 0.011)
+        for y in (0.47, 0.78):
+            B.tube('shield_hinge', (0.22, side * (y - 0.043), 1.31),
+                   (0.22, side * (y + 0.043), 1.31), 0.026, 0.026, M['cast'], 12)
     return {'mr': ex, 'mz': ez}
 
 
