@@ -928,35 +928,114 @@ def _wheel_pair(B, M, x, y_c, r, w, P, dual=False):
     B.tube('axle%d' % int(x * 10), (x, -y_c, r), (x, y_c, r), 0.06, 0.06, M['dark'], 10)
 
 
+def blitz_canvas(B, x0, x1, material):
+    """Тент с плавным провисанием полотна между дугами."""
+    profile = [(-1.095, 1.49), (-1.12, 1.91), (-1.10, 2.26), (-1.03, 2.43),
+               (-0.84, 2.56), (-0.53, 2.65), (0.0, 2.68), (0.53, 2.65),
+               (0.84, 2.56), (1.03, 2.43), (1.10, 2.26), (1.12, 1.91), (1.095, 1.49)]
+    bm = bmesh.new()
+    sections = []
+    for i in range(25):
+        t = i / 24
+        x = x0 + (x1 - x0) * t
+        sag = 0.062 * math.sin(t * math.pi * 4) ** 2
+        sections.append([bm.verts.new(B.G(x, y * (1 - 0.55 * sag), z - sag * (z - 1.49) / 1.19))
+                         for y, z in profile])
+    for first, second in zip(sections, sections[1:]):
+        for i in range(len(profile)):
+            j = (i + 1) % len(profile)
+            bm.faces.new((first[i], first[j], second[j], second[i]))
+    bm.faces.new(sections[0][::-1])
+    bm.faces.new(sections[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    B._obj('folded_canvas', bm, material, smooth_angle=29)
+
+
 def opel_blitz(root, fac):
-    P, M = paint('ger'), mats()
+    # Opel Blitz 3,6-36 S с цельнометаллической кабиной и тентованной платформой.
+    P = mat_paint('blitz_cab', '#686b63', rough=0.56, dust=0.24, grime=0.18,
+                  armor=True, surface=(6.1, 0.10, 0.014))
+    canvas = mat_paint('blitz_canvas', '#867963', rough=0.93, dust=0.18, grime=0.22)
+    boards = mat_paint('blitz_boards', '#605e51', rough=0.79, dust=0.22, grime=0.27)
+    glass = mat_flat('blitz_glass', (0.029, 0.041, 0.053, 1), rough=0.25, metal=0.18)
+    rubber = mat_paint('blitz_rubber', '#33332e', rough=0.91, dust=0.24, grime=0.18)
+    M = mats()
+    M['rubber'] = rubber
     B = Builder(root, K)
     r = 0.47
     _wheel_pair(B, M, 1.95, 0.83, r, 0.2, P)
     _wheel_pair(B, M, -1.65, 0.75, r, 0.2, P, dual=True)
     B.box('frame', -2.95, 2.7, -0.45, 0.45, 0.62, 0.82, M['dark'], 0.01)
-    # капот с вертикальной решёткой
-    B.hull('hood', [(x, y, z) for (x, y, z) in
-                    [(1.62, s * 0.52, 0.9) for s in (-1, 1)] + [(2.85, s * 0.44, 0.9) for s in (-1, 1)] +
-                    [(1.62, s * 0.46, 1.55) for s in (-1, 1)] + [(2.82, s * 0.36, 1.45) for s in (-1, 1)]], P, 0.05, smooth_angle=25)
-    B.box('grille', 2.84, 2.9, -0.36, 0.36, 0.85, 1.45, M['dark'], 0.03)
-    for s in (-1, 1):   # округлые крылья
-        prof = [(1.3, 0.75), (1.55, 1.05), (1.95, 1.15), (2.4, 1.08), (2.75, 0.85), (2.9, 0.75)]
-        B.hull('fend%d' % s, [(x, y, z) for y in (s * 0.55, s * 1.08) for (x, z) in prof] + [(x, y, z - 0.04) for y in (s * 0.55, s * 1.08) for (x, z) in prof], P, 0.03, smooth_angle=30)
-        B.box('step%d' % s, 0.45, 1.35, s * 0.85, s * 1.08, 0.72, 0.76, P, 0.01)
-        headlight(B, M, 2.6, s * 0.75, 1.25, 0.09)
-    # кабина
-    B.hull('cab', [(x, y, z) for (x, y, z) in
-                   [(0.55, s * 0.98, 0.9) for s in (-1, 1)] + [(1.62, s * 0.98, 0.9) for s in (-1, 1)] +
-                   [(1.66, s * 0.95, 1.55) for s in (-1, 1)] + [(1.5, s * 0.92, 2.1) for s in (-1, 1)] +
-                   [(0.55, s * 0.92, 2.18) for s in (-1, 1)]], P, 0.08, smooth_angle=25)
-    B.hull('wind', [(x, y, z) for y in (-0.82, 0.82) for (x, z) in ((1.65, 1.6), (1.53, 2.03), (1.55, 2.03), (1.67, 1.6))], M['glass'], 0)
-    for s in (-1, 1):
-        B.box('sw%d' % s, 0.75, 1.4, s * 0.975, s * 0.985, 1.6, 2.0, M['glass'], 0)
-        B.box('door%d' % s, 0.62, 1.48, s * 0.982, s * 0.988, 1.0, 1.55, M['dark'], 0) if False else None
-    _cargo(B, M, -3.0, 0.45, 1.13, 1.1, 0.45, M['wood'])
-    _tarp(B, -2.95, 0.42, 1.12, 1.55, 2.7, M['canvas_ger'], 0.25)
-    B.box('notek', 2.5, 2.6, -0.95, -0.85, 1.1, 1.18, M['dark'], 0)
+    # Скруглённый капот, сужающийся к отдельной рамке радиатора.
+    B.hull('bonnet', [(x, s * y * width, z + lift)
+                     for x, width, lift in ((1.63, 1.0, 0.05), (2.4, 0.84, 0.025), (2.80, 0.72, 0))
+                     for s in (-1, 1) for y, z in ((0.51, 0.87), (0.50, 1.44), (0.38, 1.57), (0.16, 1.62))],
+           P, 0.028, smooth_angle=30)
+    radiator = [(-0.31, 0.88), (0.31, 0.88), (0.36, 1.47), (0.28, 1.58),
+                (-0.28, 1.58), (-0.36, 1.47)]
+    B.hull('radiator_shell', [(x, y, z) for x in (2.77, 2.89) for y, z in radiator], P, 0.027)
+    B.hull('radiator_mesh', [(x, y * 0.89, 1.22 + 0.90 * (z - 1.22))
+                             for x in (2.879, 2.90) for y, z in radiator], M['dark'], 0.008)
+    for i in range(-5, 6):
+        y = 0.049 * i
+        B.box('radiator_slats', 2.90, 2.913, y - 0.011, y + 0.011, 0.93, 1.50, P, 0.002)
+    B.box('radiator_badge', 2.898, 2.919, -0.095, 0.095, 1.509, 1.541, M['steel'], 0.004)
+    B.box('front_bumper', 2.87, 2.97, -0.91, 0.91, 0.62, 0.72, P, 0.019)
+    B.box('rear_bumper', -3.10, -2.99, -0.89, 0.89, 0.71, 0.81, P, 0.016)
+    # Две половины лобового стекла и отдельные боковые окна.
+    B.hull('cab', [(x, s * y, z) for s in (-1, 1) for x, y, z in
+                   ((0.52, 0.93, 0.90), (1.62, 0.90, 0.90), (1.67, 0.90, 1.66),
+                    (1.48, 0.82, 2.20), (1.29, 0.75, 2.32), (0.63, 0.76, 2.35),
+                    (0.48, 0.83, 2.18))], P, 0.067, smooth_angle=32)
+    for side in (-1, 1):
+        B.hull('windscreen', [(x + skin, side * y, z)
+                            for skin in (0, 0.016) for x, y, z in
+                            ((1.664, 0.043, 1.73), (1.664, 0.79, 1.73),
+                             (1.528, 0.72, 2.13), (1.528, 0.043, 2.13))], glass, 0.007)
+        B.hull('side_window', [(x, side * (y + skin), z)
+                              for skin in (0, 0.018) for x, y, z in
+                              ((0.65, 0.913, 1.66), (1.49, 0.928, 1.66),
+                               (1.34, 0.869, 2.11), (0.66, 0.868, 2.13))], glass, 0.008)
+        B.box('door_step', 0.52, 1.43, side * 0.86, side * 1.08, 0.68, 0.735, M['dark'], 0.013)
+        B.box('door_handle', 0.74, 0.88, side * 0.922, side * 0.953, 1.52, 1.556, M['steel'], 0.006)
+        B.tube('mirror_arm', (1.45, side * 0.88, 1.78), (1.43, side * 1.13, 1.97),
+               0.017, 0.015, P, 10)
+        B.tube('mirror', (1.427, side * 1.13, 1.97), (1.405, side * 1.13, 1.97),
+               0.069, 0.069, M['steel'], 18)
+        # Крыло проходит дугой над шиной. Боковой край опущен к колесу.
+        bm = bmesh.new()
+        sections = []
+        for i in range(15):
+            a = math.radians(18 + i * 144 / 14)
+            x, z = 1.95 + 0.73 * math.cos(a), 0.48 + 0.62 * math.sin(a)
+            sections.append([bm.verts.new(B.G(x, side * y, z - drop))
+                             for y, drop in ((0.51, 0.05), (0.72, 0), (0.93, 0.013), (1.055, 0.075))])
+        for first, second in zip(sections, sections[1:]):
+            for i in range(3):
+                bm.faces.new((first[i], first[i + 1], second[i + 1], second[i]))
+        fender = B._obj('swept_fender', bm, P, smooth_angle=42)
+        shell = fender.modifiers.new('steel_thickness', 'SOLIDIFY')
+        shell.thickness = 0.035 * K
+        shell.offset = 0.0
+        headlight(B, M, 2.53, side * 0.69, 1.18, 0.115)
+        for i in range(5):
+            x = 1.83 + i * 0.094
+            y = 0.51 - (x - 1.63) * 0.105
+            B.box('bonnet_louvre', x, x + 0.039, side * (y - 0.016), side * (y + 0.006),
+                  1.18, 1.38, M['dark'], 0.005)
+        B.box('rear_mud_flap', -2.21, -2.16, side * 0.58, side * 1.04, 0.29, 0.79, rubber, 0.005)
+        B.box('rear_lamp', -3.11, -3.04, side * 0.76, side * 0.87, 0.82, 0.9, M['red'], 0.012)
+    _cargo(B, M, -3.0, 0.42, 1.12, 1.099, 0.43, boards)
+    blitz_canvas(B, -2.98, 0.40, canvas)
+    for side in (-1, 1):
+        for x in (-2.80, -2.29, -1.78, -1.26, -0.75, -0.24, 0.23):
+            B.box('bed_stake', x - 0.041, x + 0.041, side * 1.118, side * 1.152, 1.08, 1.53, P, 0.006)
+            B.tube('canvas_tie', (x - 0.072, side * 1.125, 1.535), (x, side * 1.158, 1.41),
+                   0.017, 0.016, M['strap'], 8)
+    B.box('rear_flap_edge', -3.008, -2.98, -0.88, 0.88, 1.51, 1.59, canvas, 0.011)
+    for y in (-0.89, 0.89):
+        B.tube('rear_flap_seam', (-2.987, y, 1.55), (-2.987, y, 2.43),
+               0.022, 0.022, canvas, 8)
 
 
 def gmc(root, fac):
