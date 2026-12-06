@@ -486,12 +486,11 @@ def _fuel_tank(B, P, x, y, z, length=0.85, r=0.19):
 
 
 def t34(hr, tr, fac):
-    P, M = mat_paint('t34_rolled_4bo', '#505c3b', 0.66, 0.44, grime=0.20,
-                     armor=True, surface=(5.4, 0.13, 0.021)), mats()
+    P, cast = soviet_armor_materials()
+    M = mats()
     M['rubber'] = mat_paint('t34_rubber', '#272927', 0.90, 0.20, grime=0.16,
                             armor=True, surface=(8.0, 0.13, 0.026))
-    M['link'] = mat_paint('t34_track_steel', '#474139', 0.56, 0.20, metal=0.62, grime=0.28,
-                          armor=True, surface=(4.0, 0.19, 0.04))
+    M['link'] = soviet_track_steel()
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.5, 0.5
     wheels = [(-1.99 + i * 1.02, 0.44, 0) for i in range(5)]
@@ -522,6 +521,19 @@ def t34(hr, tr, fac):
         B.hull('dperi%d' % i, [glacis(x, yy, lift) for yy in (y - 0.09, y + 0.09)
                                for x, lift in ((2.12, 0.045), (2.15, 0.13), (2.29, 0.075), (2.29, 0.05))], P, 0.012)
     B.tube('mg_collar', glacis(2.40, 0.57, -0.025), glacis(2.46, 0.57, 0.13), 0.205, 0.165, P, 20)
+def soviet_armor_materials():
+    rolled = mat_paint('soviet_rolled_4bo', '#505c3b', 0.66, 0.44, grime=0.20,
+                       armor=True, surface=(5.4, 0.13, 0.021))
+    cast = mat_paint('soviet_cast_4bo', '#505b3c', 0.61, 0.26, grime=0.19,
+                     armor=True, surface=(3.8, 0.34, 0.065))
+    return rolled, cast
+
+
+def soviet_track_steel():
+    return mat_paint('soviet_track_steel', '#474139', 0.56, 0.20, metal=0.62, grime=0.28,
+                     armor=True, surface=(4.0, 0.19, 0.04))
+
+
     mg_ball(B, P, M, 2.52, 0.57, 1.35, -0.28)
     B.box('headlight_mount', 2.17, 2.34, -1.32, -1.18, 1.20, 1.42, P, 0.012)
     headlight(B, M, 2.31, -1.25, 1.49, 0.10)
@@ -571,8 +583,7 @@ def t34(hr, tr, fac):
                for dz in (-0.034, 0)], P, 0.009)
         B.tube('hook%d' % s, glacis(2.91, s * 0.82, 0.015), glacis(2.91, s * 0.82, 0.12), 0.068, 0.051, P, 12)
     # ----- литая башня Т-34-85: почти отвесные борта, широкие скулы, нависающая корма
-    P = mat_paint('t34_cast_4bo', '#505b3c', 0.61, 0.26, grime=0.19,
-                  armor=True, surface=(3.8, 0.34, 0.065))
+    P = cast
     zb = 1.62
     front = [(1.13, 0), (1.13, 0.46), (1.10, 0.61), (1.02, 0.76),
              (0.88, 0.9), (0.67, 1.01), (0.25, 1.08)]
@@ -613,7 +624,11 @@ def t34(hr, tr, fac):
 
 
 def is2(hr, tr, fac):
-    P, M = paint('ussr'), mats()
+    P, cast = soviet_armor_materials()
+    M = mats()
+    M['link'] = soviet_track_steel()
+    M['rubber'] = mat_paint('is2_wheel_steel', '#444541', 0.55, 0.18, metal=0.55, grime=0.23,
+                            armor=True, surface=(7.0, 0.12, 0.025))
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.535, 0.65
     wheels = [(-2.5 + i * 0.99, 0.275, 0) for i in range(6)]
@@ -710,20 +725,20 @@ def is2(hr, tr, fac):
     turret_seat(T, P, M, zb, zb + 0.11, 0.99)
     T.hull('tur', outline(0.84, 0.82, 0.10) + outline(0.97, 0.96, 0.19) +
            outline(1.0, 1.0, 0.31) + outline(0.98, 0.96, 0.53) +
-           outline(0.86, 0.84, 0.83, -0.07), P, 0.035, smooth_angle=42)
+           outline(0.86, 0.84, 0.83, -0.07), cast, 0.035, smooth_angle=42)
     # Выпуклая маска Д-25Т и короткая коническая манжета.
     arc = [(0.95, 1.81), (1.28, 1.84), (1.48, 1.95), (1.55, 2.11),
            (1.55, 2.24), (1.49, 2.35), (1.39, 2.43), (1.12, 2.44), (0.93, 2.40)]
     T.hull('mant', [(x - inset, y, z) for y, inset in
                     ((-0.66, 0.18), (-0.55, 0.04), (-0.42, 0), (0.42, 0), (0.55, 0.04), (0.66, 0.18))
-                    for x, z in arc], P, 0.03, smooth_angle=42)
+                    for x, z in arc], cast, 0.03, smooth_angle=42)
     T.hull('mantlet_brow', [(x, y, z) for y in (-0.48, 0.48) for x, z in
                            ((1.02, 2.38), (1.11, 2.47), (1.42, 2.46), (1.44, 2.42))],
-           P, 0.018)
+           cast, 0.018)
     T.tube('sleeve_ring', (1.51, 0, 2.18), (1.62, 0, 2.18), 0.22, 0.20, P, 24)
     T.tube('sleeve', (1.59, 0, 2.18), (1.93, 0, 2.18), 0.173, 0.125, P, 18)
     T.tube('mantlet_sight', (1.50, -0.43, 2.26), (1.553, -0.43, 2.26), 0.042, 0.037, M['dark'], 12)
-    cupola(T, P, M, -0.94, -0.47, zb + 0.82, 0.43, 0.17, 6)
+    cupola(T, cast, M, -0.94, -0.47, zb + 0.82, 0.43, 0.17, 6)
     hatch(T, P, -0.57, 0.48, zb + 0.81, 0.31, 0.028, name='lh')
     T.tube('roof_vent', (0.21, 0.37, 2.40), (0.21, 0.37, 2.52), 0.19, 0.13, P, 24)
     T.tube('rear_ball_ring', (-1.73, -0.43, 2.04), (-1.94, -0.43, 2.02), 0.245, 0.205, P, 24)
@@ -772,6 +787,7 @@ def t70(hr, tr, fac):
     headlight(B, M, 1.31, -0.78, 1.37, 0.078)
     B.box('louv', -1.9, -1.0, -0.6, 0.6, 1.3, 1.33, M['dark'], 0.01)
     for s in (-1, 1):
+    det_is2(B, T, P, cast, M, fac)
         B.tube('exh%d' % s, (-2.15, s * 0.5, 0.95), (-2.3, s * 0.5, 0.95), 0.05, 0.05, M['dark'], 10)
     # башня смещена влево; ось вращения — её центр (передаётся в игру как смещение)
     zb = 1.32
@@ -1301,7 +1317,7 @@ def det_t34(B, T, P, M, fac):
     kit_periscope(T, P, M, 0.45, -0.55, 2.42)
 
 
-def det_is2(B, T, P, M, fac):
+def det_is2(B, T, P, cast, M, fac):
     cv = M['canvas_' + fac]
     deck_louvres(B, P, -2.57, -1.38, -0.8, 0.8, 1.65, 10)
     for s in (-1, 1):
@@ -1315,7 +1331,7 @@ def det_is2(B, T, P, M, fac):
     kit_periscope(B, P, M, 2.1, -0.35, 1.62)
     kit_hooks(T, M, [(0.6, 0.78), (0.6, -0.78), (-1.32, 0.6), (-1.32, -0.6)], 2.41)
     kit_antenna(T, M, 0.45, 1.05, 2.45, 2.0)
-    kit_periscope(T, P, M, 0.49, -0.34, 2.37)
+    kit_periscope(T, cast, M, 0.49, -0.34, 2.37)
 
 
 def det_t70(B, T, P, M, fac):
@@ -1331,8 +1347,8 @@ def det_t70(B, T, P, M, fac):
     kit_hooks(T, M, [(0.18, 0.34), (0.18, -0.34)], 1.85)
 
 
-DETAILS = {'tiger': det_tiger, 'pz4': det_pz4, 'luchs': det_luchs, 'sherman': det_sherman, 'stuart': det_stuart,
-           'pershing': det_pershing, 't34': det_t34, 'is2': det_is2, 't70': det_t70}
+DETAILS = {'sherman': det_sherman, 'stuart': det_stuart, 'pershing': det_pershing,
+           't34': det_t34, 't70': det_t70}
 
 
 def with_details(fn):
@@ -1358,7 +1374,7 @@ def with_details(fn):
 VEHICLES = {
     'ger_light': ('tank', with_details(luchs)), 'ger_medium': ('tank', with_details(pz4)), 'ger_heavy': ('tank', with_details(tiger)),
     'usa_light': ('tank', with_details(stuart)), 'usa_medium': ('tank', with_details(sherman)), 'usa_heavy': ('tank', with_details(pershing)),
-    'ussr_light': ('tank', with_details(t70)), 'ussr_medium': ('tank', with_details(t34)), 'ussr_heavy': ('tank', with_details(is2)),
+    'ussr_light': ('tank', with_details(t70)), 'ussr_medium': ('tank', with_details(t34)), 'ussr_heavy': ('tank', is2),
     'ger_truck': ('obj', opel_blitz), 'usa_truck': ('obj', gmc), 'ussr_truck': ('obj', zis5),
     'ger_atgun': ('obj', pak40), 'usa_atgun': ('obj', m1_57), 'ussr_atgun': ('obj', zis3),
     'ger_howitzer': ('obj', lefh18), 'usa_howitzer': ('obj', m2a1), 'ussr_howitzer': ('obj', m30),
