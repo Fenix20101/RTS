@@ -212,10 +212,10 @@ class GameMap {
   }
 
   // ---------- мелкие объекты (декор). Не мешают проходу; техника давит заборы, стога, телеги, проволоку ----------
-  addProp(k, x, y, crush) {
+  addProp(k, x, y, crush, facing = 0) {
     const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
     if (!this.inb(tx, ty)) return null;
-    const p = { k, x, y, tx, ty, crush: !!crush, broken: false, alive: true };
+    const p = { k, x, y, tx, ty, facing, crush: !!crush, broken: false, alive: true };
     this.props.push(p);
     (this.propGrid[ty * this.W + tx] = this.propGrid[ty * this.W + tx] || []).push(p);
     return p;
@@ -274,10 +274,33 @@ class GameMap {
         this.addProp(Math.abs(Math.cos(a)) < 0.7 ? 'wire_x' : 'wire_y', (x + 0.5) * TILE, (y + 0.5) * TILE, true);
       }
     }
+    // Два ряда укреплений у переправы и вдоль окраины деревни.
+    for (const [kind, cx, cy] of [['pillbox', rS + 6, 70], ['log_bunker', 78, 50]]) {
+      for (let facing = 0; facing < 8; facing++) {
+        const angle = facing * Math.PI / 4;
+        const tx = Math.round(cx + Math.cos(angle) * 12);
+        const ty = Math.round(cy + Math.sin(angle) * 12);
+        const sites = [];
+        for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) {
+          sites.push([tx + dx, ty + dy, dx * dx + dy * dy]);
+        }
+        sites.sort((a, b) => a[2] - b[2]);
+        for (const [x, y] of sites) {
+          if (!this.freeTile(x, y) || this.yardTiles[this.idx(x, y)] || this.propGrid[this.idx(x, y)]) continue;
+          this.addProp(kind, (x + 0.5) * TILE, (y + 0.5) * TILE, false, facing);
+          break;
+        }
+      }
+    }
     // пни и камни на открытых местах и опушках
     for (let i = 0; i < 140; i++) {
       const x = Math.floor(rng() * this.W), y = Math.floor(rng() * this.H);
-      if (this.freeTile(x, y, [T.GRASS, T.FOREST])) this.addProp(rng() < 0.6 ? 'stump' : 'rock', (x + rng()) * TILE, (y + rng()) * TILE, false);
+      if (this.freeTile(x, y, [T.GRASS, T.FOREST])) {
+        const kind = rng() < 0.6 ? 'stump' : 'rock', px = (x + rng()) * TILE, py = (y + rng()) * TILE;
+        if (!this.propGrid[this.idx(x, y)]?.some(p => p.k === 'pillbox' || p.k === 'log_bunker')) {
+          this.addProp(kind, px, py, false);
+        }
+      }
     }
   }
 

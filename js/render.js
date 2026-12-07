@@ -1267,10 +1267,14 @@ const R = {
       });
     }
     const A = ASSETS.units;
-    if (A && m.props) {
+    if (m.props) {
       for (const p of m.props) {
         if (!p.alive || !this.inView(p.x, p.y, 40) || !G.explored[p.ty * m.W + p.tx]) continue;
-        const sp = A['prop_' + p.k];
+        if (p.k === 'pillbox' || p.k === 'log_bunker') {
+          add(p.x, p.y, p.x + p.y, () => this.drawFortification(ctx, p));
+          continue;
+        }
+        const sp = A?.['prop_' + p.k];
         if (!sp) continue;
         // поваленные заборы лежат на земле — рисуем раньше всего остального в этой точке
         add(p.x, p.y, p.x + p.y - (p.broken ? 30 : 0), () => this.blit(ctx, sp.img, sp.h[0], p.x, p.y));
@@ -1549,6 +1553,35 @@ const R = {
     this.prism(ctx, [[cx - 0.4, cy - 0.4], [cx + 4.4, cy - 0.4], [cx + 4.4, cy + 4.4], [cx - 0.4, cy + 4.4]],
                top + 3.5, top + 4.5, [73, 64, 57], [101, 90, 77]);
     ctx.globalAlpha = 1;
+  },
+
+  drawFortification(ctx, p) {
+    const wood = p.k === 'log_bunker';
+    const angle = p.facing * Math.PI / 4, c = Math.cos(angle), s = Math.sin(angle);
+    const point = (f, l) => [p.x + f * c - l * s, p.y + f * s + l * c];
+    const shape = (front, back, width, bevel) =>
+      [[front,-width+bevel], [front,width-bevel], [front-bevel,width],
+       [back,width], [back,-width], [front-bevel,-width]].map(([f,l]) => point(f,l));
+    const top = wood ? [111, 106, 73] : [157, 151, 134];
+    const side = wood ? [113, 82, 55] : [132, 127, 114];
+    const h = wood ? 7 : 9;
+    this.prism(ctx, shape(11,-12,12,3), 0, 2, [95, 88, 63], [76, 67, 49]);
+    this.prism(ctx, shape(9,-10,10,2.4), 2, h, top, side);
+    if (wood) {
+      for (const z of [3.1, 4.7, 6.3]) {
+        this.prism(ctx, shape(9.18,-10.18,10.18,2.4), z, z + 0.32,
+                   [112, 90, 60], [83, 61, 43], 1, false);
+      }
+    }
+    this.prism(ctx, shape(9.6,-10.6,10.6,2.6), h, h + 1.7, top, side);
+    if (c + s > 0.001) {
+      const slot = (z0, z1, width) => [[-width,z0],[width,z0],[width,z1],[-width,z1]]
+        .map(([l,z]) => ISO(...point(9.24,l), z));
+      this.poly(ctx, slot(4.0, h - 0.5, 5.0));
+      ctx.fillStyle = wood ? '#473527' : '#59564c'; ctx.fill();
+      this.poly(ctx, slot(4.8, h - 1.3, 4.15));
+      ctx.fillStyle = '#211e19'; ctx.fill();
+    }
   },
 
   houseDamageStage(b) {
