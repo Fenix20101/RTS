@@ -518,40 +518,68 @@ const R = {
   // дороги рисуются по плавной оси (сглаженная ломаная), а не по клеткам
   buildRoadField() {
     const m = G.map, W = m.W, H = m.H;
-    this.roadSegs = []; this.roadSegGrid = new Array(W * H);
-    if (!m.roads) return;
-    for (const r of m.roads) {
-      let pts = r.map(p => [p[0], p[1]]);
-      for (let it = 0; it < 4; it++) {   // сглаживание Чайкина, концы на месте
-        const out = [pts[0]];
-        for (let i = 0; i < pts.length - 1; i++) {
-          const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
-          out.push([ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25], [ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75]);
+    this.roadSegGrid = new Array(W * H);
+    this.rutSegGrid = new Array(W * H);
+    const addLine = (grid, points, padding) => {
+      for (let i = 1; i < points.length; i++) {
+        const [ax, ay] = points[i - 1], [bx, by] = points[i];
+        const dx = bx - ax, dy = by - ay, lengthSq = dx * dx + dy * dy;
+        if (lengthSq < 1e-8) continue;
+        const segment = { ax, ay, dx, dy, inverseLengthSq: 1 / lengthSq };
+        const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - padding));
+        const x1 = Math.min(W - 1, Math.floor(Math.max(ax, bx) + padding));
+        const y0 = Math.max(0, Math.floor(Math.min(ay, by) - padding));
+        const y1 = Math.min(H - 1, Math.floor(Math.max(ay, by) + padding));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          (grid[y * W + x] ||= []).push(segment);
         }
-        out.push(pts[pts.length - 1]);
-        pts = out;
       }
-      for (let i = 0; i < pts.length - 1; i++) {
-        const sI = this.roadSegs.length;
-        const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
-        this.roadSegs.push([ax, ay, bx, by]);
-        const x0 = Math.floor(Math.min(ax, bx) - 2.6), x1 = Math.floor(Math.max(ax, bx) + 2.6);
-        const y0 = Math.floor(Math.min(ay, by) - 2.6), y1 = Math.floor(Math.max(ay, by) + 2.6);
-        for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++)
-          (this.roadSegGrid[y * W + x] = this.roadSegGrid[y * W + x] || []).push(sI);
+    };
+    for (const road of m.roads || []) {
+      const points = this.roundRoad(road);
+      addLine(this.roadSegGrid, points, 1.8);
+      for (const offset of [-0.46, 0.46]) {
+        const ruts = points.map(([x, y], i) => {
+          const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
+          const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy) || 1;
+          return [x - dy / length * offset, y + dx / length * offset];
+        });
+        addLine(this.rutSegGrid, ruts, 0.4);
       }
     }
   },
-  roadDist(fx, fy, list) {
-    let best = 99;
-    for (const i of list) {
-      const [ax, ay, bx, by] = this.roadSegs[i];
-      const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1e-9;
-      const t = Math.max(0, Math.min(1, ((fx - ax) * dx + (fy - ay) * dy) / L));
-      const d = Math.hypot(fx - ax - dx * t, fy - ay - dy * t);
-      if (d < best) best = d;
+
+  roundRoad(road) {
+    const points = [road[0]];
+    const towards = ([x, y], [tx, ty]) => {
+      const distance = Math.hypot(tx - x, ty - y) || 1;
+      const t = Math.min(0.35, 2 / distance);
+      return [x + (tx - x) * t, y + (ty - y) * t];
+    };
+    for (let i = 1; i < road.length - 1; i++) {
+      const corner = road[i];
+      const a = towards(corner, road[i - 1]), b = towards(corner, road[i + 1]);
+      for (let step = 0; step <= 8; step++) {
+        const t = step / 8, u = 1 - t;
+        points.push([
+          u * u * a[0] + 2 * u * t * corner[0] + t * t * b[0],
+          u * u * a[1] + 2 * u * t * corner[1] + t * t * b[1],
+        ]);
+      }
     }
-    return best;
+    points.push(road[road.length - 1]);
+    return points;
+  },
+
+  roadDist(fx, fy, list) {
+    let best = Infinity;
+    for (const { ax, ay, dx, dy, inverseLengthSq } of list) {
+      const x = fx - ax, y = fy - ay;
+      const t = clamp((x * dx + y * dy) * inverseLengthSq, 0, 1);
+      const ox = x - dx * t, oy = y - dy * t;
+      best = Math.min(best, ox * ox + oy * oy);
+    }
+    return Math.sqrt(best);
   },
   sampleMask(a, wx, wy, type) {
     const m = G.map;
@@ -615,7 +643,7 @@ const R = {
         const roadDistance = road ? this.roadDist(wx / TILE, wy / TILE, road) : Infinity;
         const roadAlpha = road
           ? coverage(roadDistance + jx[k] * 0.012 - jy[k] * 0.009, 1.02, 0.32) : 0;
-        if (t === T.ROAD && road) t = m.inb(sx, sy) ? (m.terrPre?.[m.idx(sx, sy)] ?? T.GRASS) : T.GRASS;
+        if (t === T.ROAD && m.roads) t = m.inb(sx, sy) ? (m.terrPre?.[m.idx(sx, sy)] ?? T.GRASS) : T.GRASS;
         if (t === T.FOREST || t === T.RUBBLE ||
             (m.hasRiver && (t === T.WATER || t === T.SAND || t === T.BRIDGE))) t = T.GRASS;
         if (!L[t]) t = T.GRASS;
@@ -679,8 +707,10 @@ const R = {
         blend(i, L[T.RUBBLE], wx, wy, smooth(clamp((lerp4(rubble) - 0.16) / 0.64, 0, 1)), light);
         if (roadAlpha > 0) {
           // Колеи уплотняют грунт, сухая пыль ложится между ними и на обочине.
-          const rutOffset = 0.47 + (l - 0.5) * 0.12;
-          const rut = coverage(Math.abs(roadDistance - rutOffset), 0.15, 0.12);
+          const tracks = this.rutSegGrid[tile];
+          const rutDistance = tracks ? this.roadDist(wx / TILE, wy / TILE, tracks) : Infinity;
+          const rut = coverage(rutDistance + (l - 0.5) * 0.12, 0.13, 0.10)
+            * (0.72 + smooth(clamp((l - 0.24) / 0.5, 0, 1)) * 0.28);
           const dust = (1 - rut) * smooth(clamp((l - 0.28) / 0.43, 0, 1));
           // Размытые влажные пятна заметнее на подходе к берегу и в колеях.
           const bank = smooth(clamp((w - 0.07) / 0.35, 0, 1));
