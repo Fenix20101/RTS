@@ -1337,6 +1337,7 @@ function explode(x, y, radius, dmg, pen, attacker, big) {
 //  Снаряды
 // ------------------------------------------------------------
 const TRACE_FADE_TIME = 0.055;
+const ROCKET_TRAIL_TIME = 1.05;
 
 function projectileAltitude(p, k) {
   const start = (p.z0 ?? 8) + G.map.heightAt(p.sx, p.sy);
@@ -1348,12 +1349,12 @@ function updateProjectiles(dt) {
   const arr = G.projectiles;
   for (let i = arr.length - 1; i >= 0; i--) {
     const p = arr[i];
+    p.t += dt;
     if (p.traceLife !== undefined) {
       p.traceLife -= dt;
-      if (p.traceLife <= 0) arr.splice(i, 1);
+      if (p.traceLife <= 0 && (p.kind !== 'rocket' || p.t >= p.T + ROCKET_TRAIL_TIME)) arr.splice(i, 1);
       continue;
     }
-    p.t += dt;
     const k = Math.min(1, p.t / p.T);
     p.x = p.sx + (p.tx - p.sx) * k;
     p.y = p.sy + (p.ty - p.sy) * k;
@@ -1361,15 +1362,6 @@ function updateProjectiles(dt) {
       if (!p.whistle && p.T - p.t < 0.9) { p.whistle = true; AUDIO.play('whistle', p.tx, p.ty); }
     } else if (p.kind === 'grenade') {
       p.z = 4 * 18 * k * (1 - k);
-    } else if (p.kind === 'rocket') {
-      p.nextSmoke ??= 0.015;
-      while (p.nextSmoke < p.T && p.nextSmoke <= p.t) {
-        const f = p.nextSmoke / p.T;
-        const x = p.sx + (p.tx - p.sx) * f, y = p.sy + (p.ty - p.sy) * f;
-        const z = projectileAltitude(p, f) - G.map.heightAt(x, y);
-        spawnParticle('smoke', x, y, { size: rand(3.2, 4.7), life: rand(0.55, 1), color: 'exhaust', z, vx: rand(-5, 9), vy: rand(-5, 5), vz: rand(4, 10) });
-        p.nextSmoke += 0.024;
-      }
     }
     if (k >= 1) {
       if (p.kind === 'grenade') arr.splice(i, 1);
@@ -1437,9 +1429,16 @@ function metalImpactFX(p, scale, ricochet = false) {
   const { tx: x, ty: y } = p;
   const angle = Math.atan2(y - p.sy, x - p.sx) + (ricochet ? Math.PI : 0);
   spawnParticle('flash', x, y, { size: 5 * scale, life: 0.055, z: 5 });
-  for (let i = 0; i < 10 * scale; i++) {
-    const a = angle + rand(-1.25, 1.25), speed = rand(25, 105) * (0.65 + scale * 0.35);
-    spawnParticle('spark', x, y, { size: rand(0.65, 1.3), life: rand(0.12, 0.35), z: 5, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, vz: rand(18, 68) });
+  for (let i = 0; i < 15 * scale; i++) {
+    const hot = i < 7 * scale;
+    const a = angle + rand(-1.05, 1.05), speed = (hot ? rand(70, 145) : rand(22, 65)) * (0.65 + scale * 0.35);
+    spawnParticle(hot ? 'spark' : 'ember', x, y, { size: hot ? rand(0.45, 0.85) : rand(0.9, 1.6), life: hot ? rand(0.11, 0.27) : rand(0.3, 0.58), z: 5, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, vz: rand(15, 70) });
+  }
+  if (scale >= 1) {
+    for (let i = 0; i < 3; i++) {
+      const speed = rand(5, 15);
+      spawnParticle('smoke', x, y, { size: rand(2.4, 4.1), life: rand(0.45, 0.95), z: rand(5, 9), vx: Math.cos(angle) * speed + rand(-4, 4), vy: Math.sin(angle) * speed + rand(-4, 4), vz: rand(10, 23), color: 'grey' });
+    }
   }
 }
 
@@ -1471,7 +1470,11 @@ function explosionFX(x, y, scale, fire) {
   if (water) return;
   for (let i = 0; i < 9 * scale; i++) {
     const angle = rand(0, Math.PI * 2), speed = rand(45, 115) * scale;
-    spawnParticle('spark', x, y, { size: rand(0.7, 1.7), life: rand(0.22, 0.62), z: 4, vz: rand(28, 110), vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+    spawnParticle('spark', x, y, { size: rand(0.5, 1.15), life: rand(0.17, 0.43), z: 4, vz: rand(28, 110), vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+  }
+  for (let i = 0; i < 6 * scale; i++) {
+    const angle = rand(0, Math.PI * 2), speed = rand(25, 75) * scale;
+    spawnParticle('ember', x, y, { size: rand(0.9, 1.75), life: rand(0.35, 0.78), z: 4, vz: rand(48, 108) * scale, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
   }
   for (let i = 0; i < 10 * scale; i++) {
     const a = (i + Math.random()) / Math.ceil(10 * scale) * Math.PI * 2, v = rand(45, 105) * scale;
@@ -1480,8 +1483,13 @@ function explosionFX(x, y, scale, fire) {
   for (let i = 0; i < 6 * scale; i++) {
     spawnParticle('fire', x + rand(-4, 4) * scale, y + rand(-4, 4) * scale, { size: rand(5, 9) * scale, life: rand(0.23, fire ? 0.75 : 0.46), vx: rand(-29, 29) * scale, vy: rand(-29, 29) * scale, z: 3, vz: rand(18, 55) * scale, color: 'blast' });
   }
-  for (let i = 0; i < 10 * scale; i++) {
-    spawnParticle('smoke', x + rand(-6, 6) * scale, y + rand(-6, 6) * scale, { size: rand(5, 9) * scale, life: rand(1.1, fire ? 4.5 : 3.2), vx: rand(-13, 20), vy: rand(-16, 11), z: rand(3, 10) * scale, vz: rand(13, 43) * scale, color: fire ? 'black' : 'blast' });
+  for (let i = 0; i < 11 * scale; i++) {
+    const soot = fire || i % 3 === 0;
+    spawnParticle('smoke', x + rand(-7, 7) * scale, y + rand(-7, 7) * scale, {
+      size: (soot ? rand(5, 8) : rand(6, 10)) * scale, life: soot ? rand(1.8, fire ? 4.5 : 3.4) : rand(1.05, 2.45),
+      vx: soot ? rand(0, 19) : rand(-20, 23), vy: rand(-15, 11), z: rand(3, 9) * scale,
+      vz: (soot ? rand(28, 55) : rand(8, 24)) * scale, color: soot ? 'black' : 'blast',
+    });
   }
 }
 function updateParticles(dt) {
@@ -1494,7 +1502,7 @@ function updateParticles(dt) {
     const damp = p.type === 'dust' ? 0.98 : 0.96;
     p.vx *= Math.pow(damp, dt * 60); p.vy *= Math.pow(damp, dt * 60);
     p.z += p.vz * dt;
-    if (p.type === 'debris' || p.type === 'spark' || p.type === 'drop') {
+    if (p.type === 'debris' || p.type === 'spark' || p.type === 'ember' || p.type === 'drop') {
       p.vz -= 260 * dt;
       if (p.z < 0) {
         p.z = 0; p.vz = 0; p.vx *= 0.3; p.vy *= 0.3;

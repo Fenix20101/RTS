@@ -2073,10 +2073,73 @@ const R = {
   },
 
   // ---------------- снаряды и частицы ----------------
+  drawRocketTrail(ctx, p) {
+    const start = Math.max(0, p.t - ROCKET_TRAIL_TIME);
+    const end = Math.min(p.t, p.T);
+    if (end <= start) return;
+    const dx = p.tx - p.sx, dy = p.ty - p.sy;
+    const z0 = projectileAltitude(p, 0), dz = projectileAltitude(p, 1) - z0;
+    const ix = dx - dy, iy = (dx + dy) * 0.5 - dz;
+    const length = Math.hypot(ix, iy);
+    if (length * (end - start) / p.T < 0.7) return;
+    const nx = -iy / length, ny = ix / length;
+    const sx = p.sx - p.sy, sy = (p.sx + p.sy) * 0.5 - z0;
+    const a = start / p.T, b = end / p.T;
+    const { x0, x1, y0, y1 } = this.view;
+    if (Math.max(sx + ix * a, sx + ix * b) + 32 < x0 || Math.min(sx + ix * a, sx + ix * b) - 32 > x1 ||
+        Math.max(sy + iy * a, sy + iy * b) + 32 < y0 || Math.min(sy + iy * a, sy + iy * b) - 32 > y1) return;
+
+    const steps = clamp(Math.ceil(length * (b - a) / 4), 3, 64);
+    const points = [];
+    let visible = false;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps, time = start + (end - start) * u, f = time / p.T;
+      const age = p.t - time;
+      const swell = Math.min(1, age * 6);
+      const wave = time * 38 + p.sx * 0.08 + p.sy * 0.06;
+      const curl = (Math.sin(wave) + 0.45 * Math.sin(wave * 2.1 + age * 4)) * age * 3.2;
+      const x = sx + ix * f + age * 10 + nx * curl;
+      const y = sy + iy * f - age * 8 + ny * curl;
+      const radius = (0.65 + age * 4.5 + swell * (1.1 + Math.sin(wave * 1.65) * 0.68)) * Math.min(1, 0.16 + u * 10);
+      points.push([x, y, radius]);
+      if (!visible) visible = VIS.pxVisible('player', p.sx + dx * f, p.sy + dy * f);
+    }
+    if (!visible) return;
+
+    const [ax, ay] = points[0], [bx, by] = points[steps];
+    if (Math.hypot(bx - ax, by - ay) < 0.2) return;
+    const opacity = pos => Math.pow(clamp(1 - (p.t - (start + (end - start) * pos)) / ROCKET_TRAIL_TIME, 0, 1), 1.6);
+    ctx.globalAlpha = 1;
+    for (const [width, strength, rgb] of [[1.65, 0.11, '165,157,144'], [1.12, 0.20, '166,162,150'], [0.63, 0.38, '207,201,187']]) {
+      const glow = ctx.createLinearGradient(ax, ay, bx, by);
+      glow.addColorStop(0, `rgba(${rgb},0)`);
+      glow.addColorStop(0.20, `rgba(${rgb},${strength * opacity(0.20)})`);
+      glow.addColorStop(0.77, `rgba(${rgb},${strength * opacity(0.77)})`);
+      glow.addColorStop(1, `rgba(${rgb},${strength * opacity(1) * 0.82})`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      for (let i = 0; i < steps; i++) {
+        const [x, y, r] = points[i], [xx, yy, rr] = points[i + 1];
+        ctx.quadraticCurveTo(x + nx * r * width, y + ny * r * width, (x + xx + nx * (r + rr) * width) / 2, (y + yy + ny * (r + rr) * width) / 2);
+      }
+      ctx.lineTo(bx, by);
+      for (let i = steps; i > 0; i--) {
+        const [x, y, r] = points[i], [xx, yy, rr] = points[i - 1];
+        ctx.quadraticCurveTo(x - nx * r * width, y - ny * r * width, (x + xx - nx * (r + rr) * width) / 2, (y + yy - ny * (r + rr) * width) / 2);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+  },
   drawProjectiles(ctx) {
     ctx.save();
     ctx.lineCap = 'round';
     for (const p of G.projectiles) {
+      if (p.kind === 'rocket') this.drawRocketTrail(ctx, p);
+    }
+    for (const p of G.projectiles) {
+      if (p.traceLife <= 0) continue;
       const k = Math.min(1, p.t / p.T);
       if (p.kind === 'grenade') {
         if (!this.inView(p.x, p.y, 24) || !VIS.pxVisible('player', p.x, p.y)) continue;
@@ -2090,7 +2153,8 @@ const R = {
       const bullet = p.kind === 'bullet';
       const rocket = p.kind === 'rocket';
       const faint = bullet && p.tracer === false;
-      const tail = bullet ? (faint ? 13 : 26) : rocket ? 14 : p.kind === 'arty' ? 23 : 38;
+      const mg = bullet && p.w?.snd === 'mg';
+      const tail = bullet ? (faint ? 10 : mg ? 21 : 26) : rocket ? 8 : p.kind === 'arty' ? 23 : 38;
       const fade = p.traceLife === undefined ? 1 : Math.max(0, p.traceLife / TRACE_FADE_TIME);
       const tailK = Math.max(0, k - tail * fade / l);
       const wx = p.sx + dx * tailK, wy = p.sy + dy * tailK;
@@ -2104,17 +2168,17 @@ const R = {
       glow.addColorStop(0, 'rgba(255,132,48,0)');
       glow.addColorStop(0.6, bullet ? '#e79b49' : '#ff8e46');
       glow.addColorStop(1, bullet ? '#fff1be' : '#fff3d4');
-      ctx.globalAlpha = fade * (faint ? 0.32 : 0.25);
-      ctx.lineWidth = bullet ? 2.8 : 5.2;
+      ctx.globalAlpha = fade * (bullet ? 0.15 : rocket ? 0.18 : 0.25);
+      ctx.lineWidth = bullet ? (mg ? 1.1 : 1.5) : rocket ? 2.8 : 5.2;
       ctx.strokeStyle = glow;
       ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy);
       if (!faint) ctx.stroke();
-      ctx.globalAlpha = fade * (faint ? 0.42 : 0.96);
-      ctx.lineWidth = bullet ? 0.95 : 1.65;
+      ctx.globalAlpha = fade * (faint ? 0.36 : 0.96);
+      ctx.lineWidth = bullet ? (faint ? 0.33 : mg ? 0.46 : 0.65) : rocket ? 1.15 : 1.65;
       ctx.stroke();
       if (!bullet && p.traceLife === undefined) {
         ctx.fillStyle = '#fff6db';
-        ctx.beginPath(); ctx.arc(hx, hy, rocket ? 1.55 : 1.1, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(hx, hy, rocket ? 1.25 : 1.1, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.restore();
@@ -2131,16 +2195,18 @@ const R = {
         let a = Math.max(0, 1 - r * (1.15 - n * 0.35));
         a = a * a * (3 - 2 * a);
         const i = (y * S + x) * 4;
-        const cc = core ? core(1 - r, n) : rgb;
+        const cc = core ? core(1 - r, n, dy) : rgb;
         img.data[i] = cc[0]; img.data[i + 1] = cc[1]; img.data[i + 2] = cc[2]; img.data[i + 3] = a * 255 * (core ? 1 : (0.65 + n * 0.35));
       }
       g.putImageData(img, 0, 0); return c;
     };
     this.fx = {
-      black: [0, 1, 2].map(i => blob([34, 31, 28], 3 + i * 7)),
+      black: [0, 1, 2].map(i => blob(null, 3 + i * 7, (t, n, y) => {
+        const shade = 23 + n * 24 + Math.max(0, -y) * 18 + t * 9;
+        return [shade, shade - 3, shade - 6];
+      })),
       grey: [0, 1, 2].map(i => blob([118, 114, 106], 11 + i * 5)),
       blast: [0, 1, 2].map(i => blob(null, 43 + i * 7, (t, n) => [51 + 42 * n + 21 * t, 46 + 36 * n + 16 * t, 39 + 30 * n + 11 * t])),
-      exhaust: [0, 1].map(i => blob([162, 155, 143], 17 + i * 8)),
       dust: [0, 1].map(i => blob([128, 112, 82], 21 + i * 3)),
       masonry: [0, 1].map(i => blob([152, 140, 123], 47 + i * 9)),
       sand: [0, 1].map(i => blob([177, 152, 106], 62 + i * 9)),
@@ -2163,7 +2229,7 @@ const R = {
       const v = (p.rot * 10) | 0;
       if (p.type === 'smoke') {
         const set = p.color === '#1e1e1e' ? FX.black : FX[p.color] || FX.grey;
-        const fadeIn = Math.min(1, (1 - k) * (set === FX.exhaust ? 12 : 5));
+        const fadeIn = Math.min(1, (1 - k) * 5);
         const opacity = set === FX.black || set === FX.blast ? 0.83 : 0.53;
         ctx.globalAlpha = opacity * Math.pow(k, 0.8) * fadeIn;
         const sz = p.size * (1.75 + (1 - k) * 1.45);
@@ -2193,12 +2259,30 @@ const R = {
           ctx.fill();
         }
         ctx.globalCompositeOperation = 'source-over';
-      } else if (p.type === 'drop' || (p.type === 'spark' && !p.color)) {
+      } else if (p.type === 'spark' && !p.color) {
+        const dx = p.vx - p.vy, dy = (p.vx + p.vy) * 0.5 - p.vz;
+        const speed = Math.hypot(dx, dy) || 1;
+        const length = Math.min(9, speed * 0.066) * Math.min(1, (1 - k) * 9 + 0.2);
+        const nx = -dy / speed * p.size, ny = dx / speed * p.size;
+        ctx.globalAlpha = Math.min(1, k * 1.55);
+        ctx.fillStyle = k > 0.56 ? '#ffc06b' : '#db762d';
+        ctx.beginPath();
+        ctx.moveTo(x + nx, y + ny);
+        ctx.lineTo(x - dx / speed * length, y - dy / speed * length);
+        ctx.lineTo(x - nx, y - ny);
+        ctx.fill();
+        ctx.fillStyle = '#fff1be';
+        ctx.fillRect(x - p.size * 0.5, y - p.size * 0.5, p.size, p.size);
+      } else if (p.type === 'ember') {
+        ctx.globalAlpha = Math.min(1, k * 1.5);
+        ctx.fillStyle = k > 0.6 ? '#ec9a48' : '#a15a32';
+        ctx.fillRect(x - p.size / 2, y - p.size / 2, p.size, p.size);
+      } else if (p.type === 'drop') {
         const dx = (p.vx - p.vy) * 0.028;
         const dy = ((p.vx + p.vy) * 0.5 - p.vz) * 0.028;
         const stretch = Math.max(1, Math.hypot(dx, dy) / 6);
         ctx.globalAlpha = k;
-        ctx.strokeStyle = p.type === 'drop' ? '#deeeea' : k > 0.55 ? '#fff1bb' : '#f29842';
+        ctx.strokeStyle = '#deeeea';
         ctx.lineWidth = p.size;
         ctx.beginPath(); ctx.moveTo(x - dx / stretch, y - dy / stretch); ctx.lineTo(x, y); ctx.stroke();
       } else if (p.type === 'dust') {
