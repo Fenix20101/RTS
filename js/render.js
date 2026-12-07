@@ -333,9 +333,9 @@ const R = {
         const k = gy * gw + gx, wx = px0 + gx * 4, wy = py0 + gy * 4;
         fm[k] = this.sampleMask(this.maskF, wx, wy);
         wm[k] = this.sampleMask(this.maskW, wx, wy);
-        const x = wx + jx[k] * 1.7, y = wy + jy[k] * 1.7;
-        forest[k] = this.sampleMask(this.forestTiles, x, y);
-        rubble[k] = this.sampleMask(m.terr, x, y, T.RUBBLE);
+        const x = wx + jx[k] * 1.3, y = wy + jy[k] * 1.3;
+        forest[k] = this.sampleGroundEdge(this.forestTiles, x, y);
+        rubble[k] = this.sampleGroundEdge(m.terr, x, y, T.RUBBLE);
       }
       this.paintTextured(d, pw, ph, px0, py0, gw, jx, jy, lo, fm, wm, forest, rubble);
     } else {
@@ -565,18 +565,24 @@ const R = {
     }
     return (a[i] * (1 - ax) + a[i + 1] * ax) * (1 - ay) + (a[j] * (1 - ax) + a[j + 1] * ax) * ay;
   },
+  sampleGroundEdge(tiles, x, y, type) {
+    const r = TILE / 3;
+    return (this.sampleMask(tiles, x, y, type) * 2 +
+      this.sampleMask(tiles, x - r, y, type) + this.sampleMask(tiles, x + r, y, type) +
+      this.sampleMask(tiles, x, y - r, type) + this.sampleMask(tiles, x, y + r, type)) / 6;
+  },
 
   // земля из фото-текстур: цвет приводится к палитре клетки, плюс крупные пятна, затенение у леса, мокрый берег
   paintTextured(d, pw, ph, px0, py0, gw, jx, jy, lo, fm, wm, forest, rubble) {
     const m = G.map, A = ASSETS.tex;
     const TGT = {
-      [T.GRASS]: ['grass', [92, 112, 56]], [T.FIELD]: ['field', [156, 138, 80]], [T.FOREST]: ['forest', [58, 70, 38]],
+      [T.GRASS]: ['grass', [92, 112, 56]], [T.FIELD]: ['field', [156, 138, 80]], [T.FOREST]: ['forest', [68, 80, 46]],
       [T.WATER]: ['water', [52, 78, 80]], [T.ROAD]: ['road', [132, 112, 84]], [T.BRIDGE]: ['water', [52, 78, 80]],
       [T.RUBBLE]: ['rubble', [112, 102, 92]], [T.SAND]: ['sand', [164, 148, 110]],
     };
     // насколько сохранять контраст фото-текстуры
-    const CON = { [T.GRASS]: 0.42, [T.FIELD]: 0.75, [T.FOREST]: 0.6, [T.WATER]: 0.9, [T.ROAD]: 0.75, [T.BRIDGE]: 0.9, [T.RUBBLE]: 0.9, [T.SAND]: 0.7 };
-    const DETAIL = { [T.GRASS]: 2, [T.FOREST]: 2, [T.RUBBLE]: 2, [T.SAND]: 2, [T.ROAD]: 2 };
+    const CON = { [T.GRASS]: 0.42, [T.FIELD]: 0.75, [T.FOREST]: 0.32, [T.WATER]: 0.9, [T.ROAD]: 0.75, [T.BRIDGE]: 0.9, [T.RUBBLE]: 0.9, [T.SAND]: 0.7 };
+    const DETAIL = { [T.GRASS]: 2, [T.FOREST]: 7, [T.RUBBLE]: 2, [T.SAND]: 2, [T.ROAD]: 2 };
     const L = {};
     for (const t in TGT) {
       const [n, c] = TGT[t], tx = ASSETS.has(n) ? A[n] : A.road;
@@ -606,8 +612,8 @@ const R = {
         const tTrue = m.terr[tile];
         if (tTrue === T.HOUSE || t === T.HOUSE) t = T.GRASS;
         const road = this.roadSegGrid?.[tile];
-        const roadAlpha = road && tTrue !== T.HOUSE
-          ? coverage(this.roadDist(wx / TILE, wy / TILE, road) + jx[k] * 0.017 - jy[k] * 0.012, 1.02, 0.23) : 0;
+        const roadAlpha = road
+          ? coverage(this.roadDist(wx / TILE, wy / TILE, road) + jx[k] * 0.012 - jy[k] * 0.009, 1.02, 0.32) : 0;
         if (t === T.ROAD && road) t = m.inb(sx, sy) ? (m.terrPre?.[m.idx(sx, sy)] ?? T.GRASS) : T.GRASS;
         if (t === T.FOREST || t === T.RUBBLE ||
             (m.hasRiver && (t === T.WATER || t === T.SAND || t === T.BRIDGE))) t = T.GRASS;
@@ -668,8 +674,8 @@ const R = {
         const i = (y * pw + x) * 4;
         d[i] = r * br; d[i + 1] = g * br; d[i + 2] = b * br; d[i + 3] = 255;
         const light = 0.8 + l * 0.42;
-        blend(i, L[T.FOREST], wx, wy, smooth(clamp((lerp4(forest) - 0.25) / 0.54, 0, 1)), light * (0.92 - f * 0.12));
-        blend(i, L[T.RUBBLE], wx, wy, smooth(clamp((lerp4(rubble) - 0.22) / 0.52, 0, 1)), light);
+        blend(i, L[T.FOREST], wx, wy, smooth(clamp((lerp4(forest) - 0.13) / 0.74, 0, 1)), light * (0.96 - f * 0.1));
+        blend(i, L[T.RUBBLE], wx, wy, smooth(clamp((lerp4(rubble) - 0.16) / 0.64, 0, 1)), light);
         blend(i, L[T.ROAD], wx, wy, roadAlpha, light * (1 - f * 0.28));
         if (rd < 3.65) {
           const wet = clamp((w - 0.25) * 1.6, 0, 1);
