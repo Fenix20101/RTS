@@ -1252,8 +1252,15 @@ const R = {
       for (let y = b.y; y < b.y + b.h + 1 && !hide; y++) for (let x = b.x; x < b.x + b.w + 1; x++) if (occ[y * m.W + x]) { hide = true; break; }
       add(cx, cy, cx + cy, () => {
         this.drawHouse(ctx, b, hide);
-        if (b.passengers?.[0]?.side !== 'player') return;
+        const occupied = b.passengers?.[0]?.side === 'player';
+        const selected = UI.selectedBuilding === b && !G.selection.size;
+        if (!occupied && !selected && b.hp >= b.maxHp) return;
         const [x, y] = this.groundPoint(cx, cy);
+        ctx.fillStyle = '#261f19';
+        ctx.fillRect(x - 13, y - 38, 26, 4);
+        ctx.fillStyle = '#b7cc8e';
+        ctx.fillRect(x - 12, y - 37, 24 * Math.max(0, b.hp / b.maxHp), 2);
+        if (!occupied) return;
         ctx.fillStyle = '#d7e9bc';
         ctx.font = 'bold 10px sans-serif';
         ctx.fillText(String(b.passengers.length), x, y - 28);
@@ -1431,7 +1438,7 @@ const R = {
     const wallH = 19, roofH = 13, top = wallH + roofH;
     const P = ASSETS.pat;
     const hv = hash2(b.x, b.y, 5);
-    const logs = hv < 0.35 && !!P.logs;
+    const logs = !!P.logs;
     const wallPat = logs ? P.logs : P.wall;
     const dmg = b.hp / b.maxHp;
     const dk = dmg < 0.5 ? 0.7 : 1;
@@ -1458,8 +1465,30 @@ const R = {
       ctx.fillStyle = g; this.poly(ctx, [p0, p1, [p1[0], p1[1] - 7], [p0[0], p0[1] - 7]]); ctx.fill();
     };
     ao([X0, Y1], [X1, Y1]); ao([X1, Y1], [X1, Y0]);
+    // Угловой выпуск сруба, чередующиеся торцы венцов.
+    if (logs) {
+      for (let z = 2; z < wallH - 1; z += 2.45) {
+        const [x, y] = ISO(X1, Y1, z);
+        const lean = Math.round(z / 2.45) % 2 ? 1 : -1;
+        ctx.fillStyle = '#372c23';
+        ctx.beginPath(); ctx.ellipse(x + lean, y + 0.28, 2.15, 1.24, lean * 0.35, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = dmg < 0.5 ? '#564739' : '#82694e';
+        ctx.beginPath(); ctx.ellipse(x + lean * 1.3, y, 1.53, 0.86, lean * 0.35, 0, Math.PI * 2); ctx.fill();
+      }
+    }
     // окна и дверь
     const win = (pts, glass) => {
+      if (glass && logs) {
+        const [bl, br, tr, tl] = pts;
+        const frame = [[bl[0] - 1, bl[1] + 1], [br[0] + 1, br[1] + 1],
+                       [tr[0] + 1, tr[1] - 1], [tl[0] - 1, tl[1] - 1]];
+        this.poly(ctx, frame);
+        ctx.fillStyle = hv < 0.36 ? '#81908a' : hv < 0.75 ? '#beb29a' : '#8f8067';
+        ctx.fill();
+        ctx.strokeStyle = '#3c3128'; ctx.lineWidth = 0.5; ctx.stroke();
+        ctx.strokeStyle = '#dfd1b3'; ctx.lineWidth = 1.0; ctx.beginPath();
+        ctx.moveTo(tl[0] - 1.5, tl[1] - 1.1); ctx.lineTo(tr[0] + 1.5, tr[1] - 1.1); ctx.stroke();
+      }
       this.poly(ctx, pts);
       if (glass) {
         const g = ctx.createLinearGradient(pts[3][0], pts[3][1], pts[1][0], pts[1][1]);
@@ -1468,6 +1497,13 @@ const R = {
       } else ctx.fillStyle = '#4a3020';
       ctx.fill();
       ctx.strokeStyle = logs ? '#d8d0b8' : '#5a4632'; ctx.lineWidth = 0.9; ctx.stroke();
+      if (glass && logs) {
+        ctx.lineWidth = 0.45;
+        ctx.beginPath();
+        ctx.moveTo((pts[0][0] + pts[3][0]) / 2, (pts[0][1] + pts[3][1]) / 2);
+        ctx.lineTo((pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2);
+        ctx.stroke();
+      }
     };
     for (let x = X0 + 6; x + 6 < X1 - 2; x += 14) {
       win([ISO(x, Y1, 7), ISO(x + 6, Y1, 7), ISO(x + 6, Y1, 14), ISO(x, Y1, 14)], true);
@@ -1477,7 +1513,9 @@ const R = {
       win([ISO(X1, y, 7), ISO(X1, y + 6, 7), ISO(X1, y + 6, 14), ISO(X1, y, 14)], true);
       const a = ISO(X1, y + 3, 7), c = ISO(X1, y + 3, 14); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke();
     }
-    const dx = X0 + (X1 - X0) * 0.5 + 2;
+    const dx = X1 - 9;
+    this.prism(ctx, [[dx - 1, Y1], [dx + 7, Y1], [dx + 7, Y1 + 3], [dx - 1, Y1 + 3]],
+               0, 1.3, [67, 55, 43], [100, 84, 65]);
     win([ISO(dx, Y1, 0), ISO(dx + 6, Y1, 0), ISO(dx + 6, Y1, 11), ISO(dx, Y1, 11)], false);
     // крыша
     const o = 2;
@@ -1507,7 +1545,9 @@ const R = {
     }
     // труба
     const cx = X0 + (X1 - X0) * 0.7, cy = Y0 + (Y1 - Y0) * 0.35;
-    this.prism(ctx, [[cx, cy], [cx + 4, cy], [cx + 4, cy + 4], [cx, cy + 4]], wallH + 6, top + 4, [70, 60, 55], [120, 96, 82]);
+    this.prism(ctx, [[cx, cy], [cx + 4, cy], [cx + 4, cy + 4], [cx, cy + 4]], wallH + 6, top + 4, [87, 67, 55], [130, 105, 88]);
+    this.prism(ctx, [[cx - 0.4, cy - 0.4], [cx + 4.4, cy - 0.4], [cx + 4.4, cy + 4.4], [cx - 0.4, cy + 4.4]],
+               top + 3.5, top + 4.5, [73, 64, 57], [101, 90, 77]);
     ctx.globalAlpha = 1;
   },
 

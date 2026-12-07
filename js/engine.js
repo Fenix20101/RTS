@@ -212,7 +212,7 @@ const VIS = {
     const vis = G.vis[side];
     const isPlayer = side === 'player';
     for (const u of G.units) {
-      if (!u.deployed || u.side !== side) continue;
+      if ((!u.deployed && !u.garrisoned) || u.side !== side) continue;
       const ux = Math.floor(u.x / TILE), uy = Math.floor(u.y / TILE);
       const bonus = m.highGround[m.idx(ux, uy)] ? 3 : 0;
       const r = (u.vision + bonus) * (u.cls === 'inf' && u.suppression > 50 ? 0.7 : 1);
@@ -227,6 +227,7 @@ const VIS = {
         const ray = o.ray;
         for (let k = 0; k < ray.length; k += 2) {
           const qx = ux + ray[k], qy = uy + ray[k + 1];
+          if (u.garrisoned && m.bld[qy * W + qx] === u.inside.id) continue;
           op += OPACITY[m.terr[qy * W + qx]];
           if (op >= 3) { blocked = true; break; }
         }
@@ -237,7 +238,7 @@ const VIS = {
       }
     }
     // обнаружение юнитов противника
-    const obs = G.units.filter(u => u.deployed && u.side === side);
+    const obs = G.units.filter(u => (u.deployed || u.garrisoned) && u.side === side);
     for (const e of G.units) {
       if (!e.deployed || e.side === side) continue;
       const ti = Math.floor(e.y / TILE) * W + Math.floor(e.x / TILE);
@@ -312,6 +313,7 @@ class Unit {
     if (this.cls === 'gun') return this.type === 'howitzer' ? 8 : 6;
     return { light: 9, medium: 11, heavy: 13 }[this.type] || 8;
   }
+  get garrisoned() { return this.alive && this.inside != null && this.inside.cls == null; }
   get deployed() { return this.alive && !this.inside; }
   get needsCrew() { return this.cls === 'gun' && this.side === 'player' && !this.passengers.length; }
   get tileX() { return Math.floor(this.x / TILE); }
@@ -319,7 +321,7 @@ class Unit {
   get isTank() { return this.hasTurret; }
   mainWeapon() { return this.weapons[0]; }
   maxRange() { let r = 0; for (const w of this.weapons) if (this.canUse(w)) r = Math.max(r, w.def.range); return r * TILE; }
-  canUse(w) { return w.ammo === null || w.ammo > 0; }
+  canUse(w) { return (!this.garrisoned || w.def.type === 'bullet') && (w.ammo === null || w.ammo > 0); }
 
   terrainHere() { return G.map.get(this.tileX, this.tileY); }
   inCover() {
@@ -374,11 +376,15 @@ class Unit {
     const host = o.tow ? this : target, unit = o.tow ? target : this;
     if (!canBoard(unit, host)) { this.stop(); return; }
     const building = host.cls == null;
-    if (building ? besideBuilding(this.tileX, this.tileY, host) : dist(this, target) <= this.radius + target.radius + 9) {
+    if (building ? buildingEntrance(this.tileX, this.tileY, host) : dist(this, target) <= this.radius + target.radius + 9) {
       this.stop();
       unit.stop();
       (host.passengers ??= []).push(unit);
       unit.inside = host;
+      if (building) {
+        unit.x = (host.x + host.w / 2) * TILE;
+        unit.y = (host.y + host.h / 2) * TILE;
+      }
       unit.visibleTo.player = unit.visibleTo.enemy = false;
       G.selection.delete(unit);
       return;
@@ -388,8 +394,20 @@ class Unit {
     o.retry = 0.8;
     if (building) {
       if (!this.path) {
-        const p = G.map.nearestPassable(this.tileX, this.tileY, 'inf', Math.max(G.map.W, G.map.H), (x, y) => besideBuilding(x, y, host));
-        if (p) this.setPath((p[0] + 0.5) * TILE, (p[1] + 0.5) * TILE);
+        const entries = buildingEntrances(host);
+        entries.sort(([ax, ay], [bx, by]) => Math.hypot(ax - this.tileX, ay - this.tileY) - Math.hypot(bx - this.tileX, by - this.tileY));
+        for (const [x, y] of entries) {
+          const path = PF.find(this.tileX, this.tileY, x, y, 'inf');
+          const end = path?.[path.length - 1];
+          if (end && Math.floor(end.x / TILE) === x && Math.floor(end.y / TILE) === y) {
+            this.path = path;
+            this.pathI = 0;
+            this.stuckT = 0;
+            this.stuckRef = { x: this.x, y: this.y };
+            this.dodge = null;
+            break;
+          }
+        }
       }
     } else if (!this.path || Math.hypot(target.x - o.x, target.y - o.y) > TILE / 3) {
       o.x = target.x; o.y = target.y;
@@ -424,6 +442,11 @@ class Unit {
 
   // ---------- обновление ----------
   update(dt) {
+    if (this.garrisoned) {
+      this.suppression = Math.max(0, this.suppression - 18 * dt);
+      this.combat(dt);
+      return;
+    }
     if (!this.deployed || this.practiceTarget || this.needsCrew) return;
     this.suppression = Math.max(0, this.suppression - 18 * dt);
     if (this.cls === 'inf') {
@@ -933,7 +956,7 @@ class Unit {
 
   fire(w, tgt, px, py) {
     const d = w.def;
-    if (!this.deployed || this.needsCrew || !this.canUse(w)) return;
+    if ((!this.deployed && !this.garrisoned) || this.needsCrew || !this.canUse(w)) return;
     if (w.ammo !== null) w.ammo--;
     if (d.burst) {
       if (w.burst <= 0) w.burst = d.burst;
@@ -946,6 +969,14 @@ class Unit {
     const muzzleLen = this.cls === 'inf' ? 7 : (this.size[0] * (this.hasTurret ? 0.75 : 0.7));
     let mx = this.x + Math.cos(ang) * muzzleLen, my = this.y + Math.sin(ang) * muzzleLen;
     let mz = this.muzzleZ();
+    if (this.garrisoned) {
+      const dx = Math.cos(ang), dy = Math.sin(ang);
+      const b = this.inside;
+      const edge = Math.min(b.w * TILE / (2 * Math.abs(dx)), b.h * TILE / (2 * Math.abs(dy)));
+      mx = this.x + dx * (edge + 1);
+      my = this.y + dy * (edge + 1);
+      mz = 12;
+    }
     if (this.hasTurret && d.type === 'bullet') {
       const sp = typeof ASSETS !== 'undefined' && ASSETS.units && ASSETS.units[this.faction + '_' + this.type];
       const hullMounted = d.mount === 'hull';
@@ -1077,10 +1108,43 @@ class Unit {
 // ------------------------------------------------------------
 //  Урон
 // ------------------------------------------------------------
-function besideBuilding(x, y, b) {
-  const dx = Math.max(b.x - x, 0, x - b.x - b.w + 1);
-  const dy = Math.max(b.y - y, 0, y - b.y - b.h + 1);
-  return dx + dy === 1;
+function buildingEntrance(x, y, b) {
+  const map = G.map;
+  if (!map.passable(x, y, 'inf')) return false;
+  const insideX = clamp(x, b.x, b.x + b.w - 1);
+  const insideY = clamp(y, b.y, b.y + b.h - 1);
+  return Math.abs(x - insideX) + Math.abs(y - insideY) === 1 && !map.fenceBetween(x, y, insideX, insideY);
+}
+
+function buildingEntrances(b) {
+  const entries = [];
+  for (let y = b.y - 1; y <= b.y + b.h; y++) {
+    for (let x = b.x - 1; x <= b.x + b.w; x++) {
+      if (buildingEntrance(x, y, b)) entries.push([x, y]);
+    }
+  }
+  return entries;
+}
+
+function buildingExitTiles(b) {
+  const m = G.map;
+  const tiles = buildingEntrances(b);
+  const seen = new Set(tiles.map(([x, y]) => m.idx(x, y)));
+  let start = 0;
+  for (let distance = 0; distance < 3; distance++) {
+    const end = tiles.length;
+    for (; start < end; start++) {
+      const [x, y] = tiles[start];
+      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        if (!m.passable(nx, ny, 'inf') || m.fenceBetween(x, y, nx, ny)) continue;
+        const i = m.idx(nx, ny);
+        if (seen.has(i)) continue;
+        seen.add(i);
+        tiles.push([nx, ny]);
+      }
+    }
+  }
+  return tiles;
 }
 
 function canBoard(unit, host) {
@@ -1102,10 +1166,12 @@ function evacuate(host, forced = false) {
   const b = host.cls == null;
   const tx = b ? host.x + Math.floor(host.w / 2) : host.tileX;
   const ty = b ? host.y + Math.floor(host.h / 2) : host.tileY;
+  const exits = b && !forced ? buildingExitTiles(host) : null;
   for (const u of [...riders]) {
     const map = G.map;
-    const p = map.nearestPassable(tx, ty, u.cls, forced ? Math.max(map.W, map.H) : 5, (x, y) =>
-      (b || x !== tx || y !== ty) && !G.units.some(v => v.deployed && v.tileX === x && v.tileY === y));
+    const vacant = (x, y) => !G.units.some(v => v.deployed && v.tileX === x && v.tileY === y);
+    const p = exits ? exits.find(([x, y]) => vacant(x, y)) :
+      map.nearestPassable(tx, ty, u.cls, forced ? Math.max(map.W, map.H) : 5, (x, y) => (b || x !== tx || y !== ty) && vacant(x, y));
     if (!p && !forced) continue;
     riders.splice(riders.indexOf(u), 1);
     u.inside = null;

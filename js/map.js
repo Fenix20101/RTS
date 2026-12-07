@@ -512,7 +512,7 @@ class GameMap {
   damageBuilding(id, dmg) {
     const b = this.buildings[id];
     if (!b || b.destroyed) return false;
-    b.hp -= dmg;
+    b.hp = Math.max(0, b.hp - dmg);
     if (b.hp <= 0) {
       b.destroyed = true;
       for (let yy = b.y; yy < b.y + b.h; yy++) for (let xx = b.x; xx < b.x + b.w; xx++) {

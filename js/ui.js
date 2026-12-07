@@ -70,12 +70,15 @@ const UI = {
   // ---------------- мышь ----------------
   unitHeight(u) { return u.cls === 'inf' ? 6 : u.cls === 'gun' ? 5 : 7; },
   buildingAtScreen(sx, sy) {
+    let candidate = null;
     for (let height = 0; height <= 32; height += 8) {
       const p = R.toWorld(sx, sy + height * R.cam.z);
       const b = G.map.buildingAt(p.x, p.y);
-      if (b && G.explored[G.map.idx(Math.floor(p.x / TILE), Math.floor(p.y / TILE))]) return b;
+      if (!b) continue;
+      if (b.passengers?.[0]?.side === 'player') return b;
+      if (G.explored[G.map.idx(Math.floor(p.x / TILE), Math.floor(p.y / TILE))]) candidate ??= b;
     }
-    return null;
+    return candidate;
   },
   unitAt(sx, sy) {
     let best = null, bd = 1e9;
@@ -133,7 +136,8 @@ const UI = {
       const combat = inBox.filter(u => !u.tpl.truck);
       for (const u of (combat.length ? combat : inBox)) G.selection.add(u);
     } else {
-      const u = this.unitAt(d.x0, d.y0);
+      const b = this.buildingAtScreen(d.x0, d.y0);
+      const u = b?.passengers?.[0]?.side === 'player' ? null : this.unitAt(d.x0, d.y0);
       if (u && u.side === 'player') {
         const now = performance.now();
         if (now - this.lastClick.t < 320 && this.lastClick.type === u.type) {
@@ -256,7 +260,10 @@ const UI = {
     const selected = this.selected();
     for (const u of selected) evacuate(u);
     const b = this.selectedBuilding;
-    if (!selected.length && b?.passengers?.[0]?.side === 'player') evacuate(b);
+    if (!selected.length && b?.passengers?.[0]?.side === 'player') {
+      evacuate(b);
+      if (b.passengers.length) this.msg('У здания нет свободного выхода', 'warn');
+    }
     this.refreshInfo(true);
   },
   cmdStop() { for (const u of this.selected()) u.stop(); },
@@ -441,7 +448,7 @@ const UI = {
     this.$('btn-face').disabled = !sel.some(u => u.cls !== 'inf');
     if (!sel.length) {
       const u = this.inspect && this.inspect.deployed && this.inspect.visibleTo.player ? this.inspect : null;
-      el.innerHTML = u ? this.unitCard(u) : building && !building.destroyed ? `<div class="cn">Гарнизон</div><div class="row">Бойцы в здании ${garrison} / 6</div>` : `<div class="hint">ЛКМ — выбрать / рамка, ПКМ — идти или атаковать.<br>A — атака с ходу, F — огонь по площади, S — стоп, H — не стрелять.<br>Ctrl/Alt+1…9 — назначить группу. F1 — справка.</div>`;
+      el.innerHTML = u ? this.unitCard(u) : building && !building.destroyed ? `<div class="cn">Здание</div><div class="row">Прочность <b>${Math.ceil(building.hp)} / ${building.maxHp}</b></div><div class="row">Гарнизон ${garrison} / 6 · U — вывести бойцов</div>` : `<div class="hint">ЛКМ — выбрать / рамка, ПКМ — идти или атаковать.<br>A — атака с ходу, F — огонь по площади, S — стоп, H — не стрелять.<br>Ctrl/Alt+1…9 — назначить группу. F1 — справка.</div>`;
       if (u) this.drawPortraits(el);
       return;
     }
