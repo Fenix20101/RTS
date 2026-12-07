@@ -283,9 +283,11 @@ function villageCampaign(config) {
     createMap() {
       const map = new GameMap(56, 38, seed);
       map.roads = [[[0, vy], [vx, vy], [56, vy]], [[vx, 0], [vx, 38]]];
+      if (config.sideStreet) map.roads.push([[vx + 8, vy], [vx + 8, vy - 9], [vx + 13, vy - 9]]);
       map.terrPre = map.terr.slice();
       for (const road of map.roads) map.drawRoad(road);
-      map.placeHouses(vx, vy, 9, 8, [2, 3]);
+      map.placeVillage(vx, vy, 12, 8);
+      map.placeVillageFields();
       map.rebuildBlocks();
       return map;
     },
@@ -386,7 +388,7 @@ const CAMPAIGNS = [
     campaign: 'Союзники',
     title: 'Союзники · Десант у деревни',
     playerFaction: 'usa', enemyFaction: 'ger',
-    seed: 1944, village: [33, 18], camera: [19, 18],
+    seed: 1944, village: [33, 18], camera: [19, 18], sideStreet: true,
     orders: 'Американские парашютисты высадятся к западу от деревни. Соберите десант и захватите точку А, которую обороняет немецкий гарнизон.',
     startMessage: 'Парашютисты на подходе. После высадки возьмите деревню.',
     victoryText: 'Десант захватил деревню.',

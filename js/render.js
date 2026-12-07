@@ -175,7 +175,7 @@ const R = {
             s: 1.1 + hash2(x, y, k * 3 + 13) * 0.5, v: kind < 0.35 ? 5 + Math.floor(kind / 0.35 * 3) : Math.floor((kind - 0.35) / 0.65 * 5), tx: x, ty: y,
           });
         }
-      } else if (t === T.GRASS && hash2(x, y, m.seed + 67) < 0.018) {
+      } else if (t === T.GRASS && !m.yardTiles[m.idx(x, y)] && hash2(x, y, m.seed + 67) < 0.018) {
         this.trees.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, s: 0.65 + hash2(x, y, 81) * 0.4,
           v: Math.floor(hash2(x, y, 82) * 5), tx: x, ty: y });
       }
@@ -186,6 +186,10 @@ const R = {
       if (t.tuft === 6 || t.tuft === 7) return rd > 2.15;
       return rd > (t.tuft !== undefined ? 3.3 : 3.9);
     });
+    for (const { x, y, bush } of m.yardPlants) {
+      this.trees.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, tx: x, ty: y,
+        v: bush ? 8 : 1, s: bush ? 0.82 : 0.56, bush });
+    }
     this.vegGrid = new Array(m.W * m.H);
     for (const tree of this.trees) {
       const i = m.idx(tree.tx, tree.ty);
@@ -203,7 +207,7 @@ const R = {
     };
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
       const t = m.get(x, y), i = y * W + x;
-      if (m.deco[i]) continue;
+      if (m.deco[i] || m.yardTiles[i]) continue;
       if (t === T.SAND || (t === T.GRASS && near(x, y, T.WATER))) {
         if (near(x, y, T.WATER, 1) && hash2(x, y, sd + 7) < 0.75) sc[i] = 3;
         continue;
@@ -682,6 +686,15 @@ const R = {
             const lum = (r + g + b) / 3 / 120;
             r = 150 * lum; g = 140 * lum; b = 92 * lum;
             br *= 1 - furrow * 0.08;
+          } else if (fv === 4) {
+            const row = fdir ? wy : wx, along = fdir ? wx : wy;
+            const dx = (row % 9 - 4.5) / 3.2;
+            const dy = ((along + (Math.floor(row / 9) % 2) * 4) % 9 - 4.5) / 3.8;
+            const leaves = smooth(clamp(1.3 - dx * dx - dy * dy, 0, 1));
+            const lum = (r + g + b) / 360;
+            r = (105 - 34 * leaves) * lum;
+            g = (80 + 27 * leaves) * lum;
+            b = (55 - 11 * leaves) * lum;
           }
         }
         if (t === T.GRASS || t === T.FIELD || t === T.ROAD) {

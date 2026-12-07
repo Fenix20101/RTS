@@ -45,6 +45,12 @@ class GameMap {
     this.bld = new Int16Array(W * H).fill(-1);
     this.deco = new Uint8Array(W * H);   // 1 = мешки с песком
     this.fieldDir = new Uint8Array(W * H);
+    this.fieldVar = new Uint8Array(W * H);
+    this.yardTiles = new Uint8Array(W * H);
+    this.yards = [];
+    this.yardPlants = [];
+    this.props = [];
+    this.propGrid = [];
     this.hills = [];
     this.highGround = new Uint8Array(W * H);
     this.buildings = [];
@@ -136,8 +142,7 @@ class GameMap {
       // мелкие наделы — «лоскутное одеяло» полей
       [72, 34, 7, 6, 1], [100, 46, 8, 6, 0], [8, 70, 8, 7, 0], [16, 30, 9, 6, 1], [104, 60, 7, 8, 1], [74, 88, 9, 6, 1],
     ];
-    // вид посева: 0 — спелая пшеница, 1 — пашня, 2 — зелёные всходы, 3 — скошенное сено
-    this.fieldVar = new Uint8Array(W * H);
+    // Вид посева: 0 — пшеница, 1 — пашня, 2 — всходы, 3 — сено, 4 — картофель.
     this.fields.forEach(([fx, fy, fw, fh, dir], k) => {
       const v = [0, 1, 2, 0, 3, 1, 2, 3, 0, 1, 2, 3, 0][k % 13];
       for (let y = fy; y < fy + fh; y++) for (let x = fx; x < fx + fw; x++) {
@@ -180,24 +185,26 @@ class GameMap {
     // 5. дороги
     const rS = this.riverX(70), rN = this.riverX(28);
     this.roads = [
-      [[-2, 75], [14, 76], [28, 72], [rS - 9, 70], [rS + 9, 70], [58, 64], [68, 56], [78, 50]],
+      [[-2, 75], [14, 76], [28, 72], [rS - 9, 70], [rS + 9, 70], [58, 64], [65, 50], [78, 50]],
       [[78, 50], [88, 44], [98, 36], [106, 28], [112, 22], [120, 15], [129, 10]],
-      [[-2, 20], [16, 22], [rN - 9, 28], [rN + 9, 28], [60, 32], [70, 41], [78, 50]],
-      [[78, 50], [95, 52], [129, 54]],
-      [[78, 50], [84, 62], [96, 76], [129, 85]],
+      [[-2, 20], [16, 22], [rN - 9, 28], [rN + 9, 28], [60, 32], [78, 41], [78, 50]],
+      [[78, 50], [93, 50], [129, 54]],
+      [[78, 50], [78, 59], [84, 62], [96, 76], [129, 85]],
       [[14, 76], [12, 56], [14, 36], [16, 22]],
       [[14, 76], [17, 73], [23, 71], [27, 71], [30, 72]],
+      [[86, 50], [86, 43], [93, 43]],
     ];
     this.terrPre = this.terr.slice();   // земля до дорог — видна по краям сглаженной дороги
     for (const r of this.roads) this.drawRoad(r);
 
     // 6. постройки
-    this.placeHouses(78, 50, 12, 26, [2, 3]);
-    this.placeHouses(rS + 8, 69, 5, 3, [2, 2]);
-    this.placeHouses(112, 22, 8, 5, [2, 3]);
-    this.placeHouses(rN + 7, 27, 4, 2, [2, 2]);
-    this.placeHouses(18, 84, 6, 3, [2, 2]);
-    this.placeHouses(96, 76, 5, 3, [2, 2]);
+    this.placeVillage(78, 50, 15, 13);
+    this.placeVillage(rS + 8, 69, 7, 3);
+    this.placeVillage(112, 22, 10, 5);
+    this.placeVillage(rN + 7, 27, 7, 2);
+    this.placeVillage(18, 80, 8, 3);
+    this.placeVillage(96, 76, 8, 3);
+    this.placeVillageFields();
 
     // 7. мелкие объекты: заборы, стога, столбы, колодцы, сараи, заграждения
     this.placeProps([[78, 50], [rS + 8, 69], [112, 22], [rN + 7, 27], [18, 84], [96, 76]], rS, rN);
@@ -217,33 +224,7 @@ class GameMap {
     return this.inb(x, y) && ok.includes(this.get(x, y)) && !this.deco[this.idx(x, y)];
   }
   placeProps(villages, rS, rN) {
-    this.props = []; this.propGrid = [];
     const rng = RNG(this.seed + 404);
-    const near = (b, f) => { for (let yy = b.y - 1; yy <= b.y + b.h; yy++) for (let xx = b.x - 1; xx <= b.x + b.w; xx++) f(xx, yy); };
-    // заборы вокруг дворов: две-три стороны, с калитками-пропусками
-    for (const b of this.buildings) {
-      const x0 = b.x - 2, x1 = b.x + b.w + 1, y0 = b.y - 2, y1 = b.y + b.h + 1;
-      const sides = [0, 1, 2, 3].filter(() => rng() < 0.65);
-      for (const sd of sides) {
-        if (sd < 2) {
-          const yy = sd === 0 ? y0 : y1 + 1;
-          for (let x = x0; x <= x1; x++) if (rng() > 0.18 && this.freeTile(x, sd === 0 ? yy : yy - 1)) this.addProp('fence_x', (x + 0.5) * TILE, yy * TILE, true);
-        } else {
-          const xx = sd === 2 ? x0 : x1 + 1;
-          for (let y = y0; y <= y1; y++) if (rng() > 0.18 && this.freeTile(sd === 2 ? xx : xx - 1, y)) this.addProp('fence_y', xx * TILE, (y + 0.5) * TILE, true);
-        }
-      }
-      // хозяйство во дворе
-      const spots = [];
-      near(b, (x, y) => { if (this.freeTile(x, y)) spots.push([x, y]); });
-      const pick = () => spots.length ? spots.splice(Math.floor(rng() * spots.length), 1)[0] : null;
-      const items = [['shed', 0.3], ['woodpile', 0.5], ['cart', 0.25], ['barrels', 0.25], ['crates', 0.15]];
-      for (const [k, pr] of items) {
-        if (rng() > pr) continue;
-        const sp = pick(); if (!sp) break;
-        this.addProp(k, (sp[0] + 0.3 + rng() * 0.4) * TILE, (sp[1] + 0.3 + rng() * 0.4) * TILE, k !== 'shed');
-      }
-    }
     // колодцы-журавли в центрах сёл
     for (const [vx, vy] of villages) {
       for (let a = 0; a < 30; a++) {
@@ -259,7 +240,12 @@ class GameMap {
         const x = fx + 1 + Math.floor(rng() * (fw - 2)), y = fy + 1 + Math.floor(rng() * (fh - 2));
         if (this.get(x, y) === T.FIELD) this.addProp('hay', (x + rng()) * TILE, (y + rng()) * TILE, true);
       }
-      if (k % 2 === 0) for (let x = fx; x < fx + fw; x++) if (this.freeTile(x, fy - 1, [T.GRASS]) && rng() > 0.25) this.addProp('fence_x', (x + 0.5) * TILE, fy * TILE, true);
+      if (k % 2 === 0) for (let x = fx; x < fx + fw; x++) {
+        if (this.freeTile(x, fy - 1, [T.GRASS]) && !this.yardTiles[this.idx(x, fy - 1)] &&
+            !this.yardTiles[this.idx(x, fy)] && rng() > 0.25) {
+          this.addProp('fence_x', (x + 0.5) * TILE, fy * TILE, true);
+        }
+      }
     });
     // телеграфные столбы вдоль главных дорог, отступив от полотна
     for (const r of [this.roads[0], this.roads[2], this.roads[1]]) {
@@ -284,7 +270,7 @@ class GameMap {
         if (!this.inb(x, y)) continue;
         const t = this.get(x, y);
         if (t === T.ROAD) { if (rng() < 0.5) this.addProp('hedgehog', (x + 0.5) * TILE, (y + 0.5) * TILE, false); continue; }
-        if (!this.freeTile(x, y)) continue;
+        if (!this.freeTile(x, y) || this.yardTiles[this.idx(x, y)]) continue;
         this.addProp(Math.abs(Math.cos(a)) < 0.7 ? 'wire_x' : 'wire_y', (x + 0.5) * TILE, (y + 0.5) * TILE, true);
       }
     }
@@ -316,6 +302,121 @@ class GameMap {
     }
   }
 
+  yardTile(yard, u, v) {
+    return yard.dx ? [yard.x + v * yard.dx, yard.y + u] : [yard.x + u, yard.y + v * yard.dy];
+  }
+
+  placeVillage(cx, cy, radius, count) {
+    const candidates = [];
+    for (let y = Math.floor(cy - radius); y <= cy + radius; y++) {
+      for (let x = Math.floor(cx - radius); x <= cx + radius; x++) {
+        const distance = Math.hypot(x - cx, y - cy);
+        if (distance > radius) continue;
+        for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+          if (this.get(x - dx, y - dy) !== T.ROAD) continue;
+          const yard = { x, y, dx, dy, width: hash2(x, y, this.seed + 11) < 0.35 ? 6 : 5,
+            depth: hash2(x, y, this.seed) < 0.5 ? 7 : 8 };
+          let frontage = 0;
+          for (let u = 0; u < yard.width; u++) {
+            if (this.get(...this.yardTile(yard, u, -1)) === T.ROAD ||
+                this.get(...this.yardTile(yard, u, -2)) === T.ROAD) frontage++;
+          }
+          if (frontage >= 2) candidates.push({ yard, rank: distance - frontage * 1.8 });
+        }
+      }
+    }
+    candidates.sort((a, b) => a.rank - b.rank);
+    for (const { yard } of candidates) {
+      if (!this.canPlaceYard(yard)) continue;
+      this.buildYard(yard);
+      if (--count === 0) break;
+    }
+  }
+
+  canPlaceYard(yard) {
+    const [exitX, exitY] = this.yardTile(yard, 0, yard.depth);
+    if (!this.passable(exitX, exitY, 'inf')) return false;
+    for (let v = -1; v <= yard.depth; v++) for (let u = -1; u <= yard.width; u++) {
+      const [x, y] = this.yardTile(yard, u, v);
+      if (!this.inb(x, y) || this.yardTiles[this.idx(x, y)]) return false;
+      if (u < 0 || u === yard.width || v < 0 || v === yard.depth) continue;
+      const t = this.get(x, y);
+      if (t !== T.GRASS && t !== T.FIELD && t !== T.FOREST) return false;
+    }
+    return true;
+  }
+
+  buildYard(yard) {
+    const { width, depth, dx } = yard;
+    this.yards.push(yard);
+    this.yardTiles[this.idx(...this.yardTile(yard, 0, depth))] = 1;
+    for (let v = 0; v < depth; v++) for (let u = 0; u < width; u++) {
+      const [x, y] = this.yardTile(yard, u, v);
+      const garden = v >= depth - 3 && u > 0;
+      this.yardTiles[this.idx(x, y)] = 1;
+      this.set(x, y, garden ? T.FIELD : T.GRASS);
+      this.fieldDir[this.idx(x, y)] = dx ? 1 : 0;
+      this.fieldVar[this.idx(x, y)] = garden ? 4 : 0;
+      if (this.terrPre) this.terrPre[this.idx(x, y)] = this.get(x, y);
+    }
+    const houseWidth = hash2(yard.x, yard.y, this.seed + 4) < 0.3 ? 2 : 3;
+    const front = this.yardTile(yard, width - houseWidth, 1), back = this.yardTile(yard, width - 1, 2);
+    this.addHouse(Math.min(front[0], back[0]), Math.min(front[1], back[1]), dx ? 2 : houseWidth, dx ? houseWidth : 2);
+    for (const [u, v, bush] of [[1, 0, true], [width - 2, 0, true], [1, 2, false]]) {
+      const [x, y] = this.yardTile(yard, u, v);
+      this.yardPlants.push({ x, y, bush });
+    }
+    if (hash2(yard.x, yard.y, this.seed + 41) < 0.55) {
+      const [x, y] = this.yardTile(yard, width - 2, 3);
+      this.addProp('woodpile', (x + 0.5) * TILE, (y + 0.5) * TILE, true);
+    }
+    const fence = (u, v, sideU, sideV) => {
+      const [x, y] = this.yardTile(yard, u, v);
+      const [nx, ny] = this.yardTile(yard, u + sideU, v + sideV);
+      this.addProp(nx === x ? 'fence_x' : 'fence_y', (x + nx + 1) * TILE / 2, (y + ny + 1) * TILE / 2, true);
+    };
+    for (let v = 0; v < depth; v++) {
+      fence(0, v, -1, 0);
+      fence(width - 1, v, 1, 0);
+    }
+    // В передней и задней ограде по калитке, сбоку от дома.
+    for (let u = 1; u < width; u++) {
+      fence(u, 0, 0, -1);
+      fence(u, depth - 1, 0, 1);
+    }
+  }
+
+  placeVillageFields() {
+    const planted = new Set();
+    for (const yard of this.yards) {
+      const cells = [];
+      for (let v = yard.depth + 1; v <= yard.depth + 4; v++) for (let u = 1; u < yard.width; u++) {
+        cells.push(this.yardTile(yard, u, v));
+      }
+      if (cells.some(([x, y]) => !this.inb(x, y) || this.yardTiles[this.idx(x, y)] ||
+        planted.has(this.idx(x, y)) || ![T.GRASS, T.FIELD].includes(this.get(x, y)))) continue;
+      for (const [x, y] of cells) {
+        const i = this.idx(x, y);
+        planted.add(i);
+        this.set(x, y, T.FIELD);
+        this.fieldDir[i] = yard.dx ? 1 : 0;
+        this.fieldVar[i] = 4;
+        if (this.terrPre) this.terrPre[i] = T.FIELD;
+      }
+    }
+  }
+
+  addHouse(x, y, w, h) {
+    const id = this.buildings.length, hp = 260 + w * h * 30;
+    const palette = ['#8c3b2e', '#7a4a32', '#6e6e6e', '#94523a', '#5f4636', '#7d2f25'];
+    this.buildings.push({ id, x, y, w, h, hp, maxHp: hp, destroyed: false,
+      roof: palette[Math.floor(this.rng() * palette.length)], ridgeH: w >= h });
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
+      this.set(xx, yy, T.HOUSE);
+      this.bld[this.idx(xx, yy)] = id;
+    }
+  }
+
   placeHouses(cx, cy, radius, count, sizes) {
     const rng = this.rng;
     let placed = 0;
@@ -331,13 +432,7 @@ class GameMap {
       for (let yy = y - 3; yy < y + bh + 3 && !nearRoad; yy++)
         for (let xx = x - 3; xx < x + bw + 3; xx++) if (this.get(xx, yy) === T.ROAD) { nearRoad = true; break; }
       if (!nearRoad && rng() < 0.75) continue;
-      const id = this.buildings.length;
-      const palette = ['#8c3b2e', '#7a4a32', '#6e6e6e', '#94523a', '#5f4636', '#7d2f25'];
-      this.buildings.push({ id, x, y, w: bw, h: bh, hp: 260 + bw * bh * 30, maxHp: 260 + bw * bh * 30, destroyed: false,
-        roof: palette[Math.floor(rng() * palette.length)], ridgeH: bw >= bh });
-      for (let yy = y; yy < y + bh; yy++) for (let xx = x; xx < x + bw; xx++) {
-        this.set(xx, yy, T.HOUSE); this.bld[this.idx(xx, yy)] = id;
-      }
+      this.addHouse(x, y, bw, bh);
       placed++;
     }
   }
