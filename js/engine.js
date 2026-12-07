@@ -611,6 +611,7 @@ class Unit {
       this.moving = false; this.curSpd = Math.max(0, (this.curSpd || 0) - (this.tpl.accel || 0.5) * TILE * 2 * dt); return;
     }
     const m = G.map;
+    const startX = this.x, startY = this.y;
     const wp = this.path[this.pathI];
     const dx = wp.x - this.x, dy = wp.y - this.y;
     const d = Math.hypot(dx, dy);
@@ -618,7 +619,7 @@ class Unit {
     const arrive = last ? 3 : (this.cls === 'inf' ? 7 : 12);
     if (d < arrive) {
       this.pathI++;
-      if (this.pathI >= this.path.length) { this.path = null; this.moving = false; this.onArrive(); }
+      if (this.pathI >= this.path.length) { this.path = null; this.moving = false; this.curSpd = 0; this.onArrive(); }
       return;
     }
     const c = m.cost(this.tileX, this.tileY, this.cls) || 1;
@@ -629,10 +630,18 @@ class Unit {
     let nx = this.x, ny = this.y;
     const [desired, avK] = this.avoid(Math.atan2(dy, dx), dt);
     if (this.cls === 'inf') {
-      this.angle = desired;
-      const step = Math.min(d, spd * avK * dt);
-      nx += Math.cos(desired) * step; ny += Math.sin(desired) * step;
-      this.walkD = (this.walkD || 0) + step;
+      const diff = normAng(desired - this.angle);
+      const turn = (spd < this.speed * 0.5 ? 7 : 12) * dt;
+      this.angle = normAng(this.angle + clamp(diff, -turn, turn));
+      const accel = this.speed * 4;
+      const remaining = last ? Math.max(1, d - arrive) : Infinity;
+      const target = Math.min(spd * avK * Math.max(0, Math.cos(diff)), Math.sqrt(2 * accel * remaining));
+      this.curSpd += clamp(target - this.curSpd, -accel * 2 * dt, accel * dt);
+      const step = Math.min(d, this.curSpd * dt);
+      if (Math.abs(diff) < Math.PI / 2) {
+        nx += Math.cos(this.angle) * step;
+        ny += Math.sin(this.angle) * step;
+      }
     } else {
       // техника: разгон, торможение перед поворотом и в конце пути, разворот на месте медленный
       const diff = normAng(desired - this.angle);
@@ -657,7 +666,11 @@ class Unit {
     else if (can(nx, this.y)) { this.x = nx; this.curSpd *= 0.7; }
     else if (can(this.x, ny)) { this.y = ny; this.curSpd *= 0.7; }
     else this.curSpd = 0;
-    this.moving = true;
+    if (inf) {
+      const moved = Math.hypot(this.x - startX, this.y - startY);
+      this.walkD += moved;
+      this.moving = moved > 0.001;
+    } else this.moving = true;
 
     // следы гусениц
     if (this.cls === 'veh') {

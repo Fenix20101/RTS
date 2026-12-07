@@ -1516,12 +1516,16 @@ const R = {
   // фигурка солдата в точке (x, y), смотрит под углом ang
   figure(ctx, x, y, ang, f, type, moving, anim, prone, aiming, u) {
     const A = ASSETS.units, sp = A && A[f.id + '_inf_' + type];
+    const distance = u?.walkD ?? anim * TILE;
+    const phase = distance / (prone ? 10 : 20);
     if (sp) {
       let pose;
-      const wd = u && u.walkD != null ? u.walkD : anim * 24;
-      if (prone) pose = moving && sp.c0 ? 'c' + (Math.floor(wd / 7 * 4) % 4) : 'prone';   // ползком: цикл 4 кадра на ~1,6 м
+      if (prone) pose = moving && sp.c0 ? 'c' + (Math.floor(phase * 4) % 4) : 'prone';
       else if (u && u.throwT > 0 && sp.throw) pose = 'throw';
-      else if (moving) pose = sp.w7 ? 'w' + (Math.floor(wd / 11 * 8) % 8) : 'w' + (Math.floor(wd / 11 * 6) % 6);   // шаг по пройденному пути — ноги не скользят
+      else if (moving) {
+        const frames = sp.w7 ? 8 : 6;
+        pose = 'w' + (Math.floor(phase * frames) % frames);
+      }
       else pose = aiming ? 'aim' : 'stand';
       const fr = sp[pose];
       if (fr) { this.blit(ctx, sp.img, fr[this.dirIdx(ang, fr.length)], x, y); return; }
@@ -1543,7 +1547,7 @@ const R = {
       return;
     }
     ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath(); ctx.ellipse(sx + 2, sy + 0.5, 3.6, 1.8, 0, 0, 7); ctx.fill();
-    const sw = moving ? Math.sin(anim * 13) * 1.6 : 0;
+    const sw = moving ? Math.sin(phase * Math.PI * 2) * 1.6 : 0;
     // ноги
     ctx.strokeStyle = rgbStr(body, 0.6); ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(sx - 1 + dx * sw, sy + dy * sw * 0.5); ctx.lineTo(sx - 0.8, sy - 4.5);
