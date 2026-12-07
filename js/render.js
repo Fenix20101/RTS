@@ -1250,7 +1250,8 @@ const R = {
       let hide = false;
       for (let y = b.y; y < b.y + b.h + 1 && !hide; y++) for (let x = b.x; x < b.x + b.w + 1; x++) if (occ[y * m.W + x]) { hide = true; break; }
       add(cx, cy, cx + cy, () => {
-        this.drawHouse(ctx, b, hide);
+        if (b.kind) this.drawFortification(ctx, b, cx, cy);
+        else this.drawHouse(ctx, b, hide);
         if (b.destroyed || b.hp <= 0) return;
         const occupied = b.passengers?.[0]?.side === 'player';
         const selected = UI.selectedBuilding === b && !G.selection.size;
@@ -1270,10 +1271,6 @@ const R = {
     if (m.props) {
       for (const p of m.props) {
         if (!p.alive || !this.inView(p.x, p.y, 40) || !G.explored[p.ty * m.W + p.tx]) continue;
-        if (p.k === 'pillbox' || p.k === 'log_bunker') {
-          add(p.x, p.y, p.x + p.y, () => this.drawFortification(ctx, p));
-          continue;
-        }
         const sp = A?.['prop_' + p.k];
         if (!sp) continue;
         // поваленные заборы лежат на земле — рисуем раньше всего остального в этой точке
@@ -1555,15 +1552,20 @@ const R = {
     ctx.globalAlpha = 1;
   },
 
-  drawFortification(ctx, p) {
+  drawFortification(ctx, p, x, y) {
     const wood = p.k === 'log_bunker';
     const angle = p.facing * Math.PI / 4, c = Math.cos(angle), s = Math.sin(angle);
-    const point = (f, l) => [p.x + f * c - l * s, p.y + f * s + l * c];
+    const point = (f, l) => [x + f * c - l * s, y + f * s + l * c];
     const shape = (front, back, width, bevel) =>
       [[front,-width+bevel], [front,width-bevel], [front-bevel,width],
        [back,width], [back,-width], [front-bevel,-width]].map(([f,l]) => point(f,l));
     const top = wood ? [111, 106, 73] : [157, 151, 134];
     const side = wood ? [113, 82, 55] : [132, 127, 114];
+    const stage = this.houseDamageStage(p);
+    if (p.destroyed) {
+      this.prism(ctx, shape(9, -10, 10, 4), 0, 3, side, [75, 66, 54]);
+      return;
+    }
     const h = wood ? 7 : 9;
     this.prism(ctx, shape(11,-12,12,3), 0, 2, [95, 88, 63], [76, 67, 49]);
     this.prism(ctx, shape(9,-10,10,2.4), 2, h, top, side);
@@ -1574,6 +1576,10 @@ const R = {
       }
     }
     this.prism(ctx, shape(9.6,-10.6,10.6,2.6), h, h + 1.7, top, side);
+    if (stage) {
+      this.prism(ctx, [point(-6, -3), point(2, -4), point(5, 0), point(-2, 4)], h + 1.7, h + 1.8,
+        stage === 2 ? [66, 60, 53] : [98, 89, 73], side);
+    }
     if (c + s > 0.001) {
       const slot = (z0, z1, width) => [[-width,z0],[width,z0],[width,z1],[-width,z1]]
         .map(([l,z]) => ISO(...point(9.24,l), z));

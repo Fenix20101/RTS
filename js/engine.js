@@ -974,7 +974,7 @@ class Unit {
       const edge = Math.min(b.w * TILE / (2 * Math.abs(dx)), b.h * TILE / (2 * Math.abs(dy)));
       mx = this.x + dx * (edge + 1);
       my = this.y + dy * (edge + 1);
-      mz = 12;
+      mz = b.kind === 'pillbox' ? 7 : b.kind === 'log_bunker' ? 5.5 : 12;
     }
     if (this.hasTurret && d.type === 'bullet') {
       const sp = typeof ASSETS !== 'undefined' && ASSETS.units && ASSETS.units[this.faction + '_' + this.type];
@@ -1165,7 +1165,7 @@ function canBoard(unit, host) {
   if (!unit.deployed || unit === host) return false;
   const riders = host.passengers || [];
   if (host.cls == null) {
-    return !host.destroyed && unit.cls === 'inf' && riders.length < 6 && riders.every(u => u.side === unit.side);
+    return !host.destroyed && unit.cls === 'inf' && riders.length < host.capacity && riders.every(u => u.side === unit.side);
   }
   if (!host.deployed || host.side !== unit.side) return false;
   if (host.cls === 'gun') return unit.cls === 'inf' && !riders.length;

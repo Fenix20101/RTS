@@ -287,7 +287,7 @@ class GameMap {
         sites.sort((a, b) => a[2] - b[2]);
         for (const [x, y] of sites) {
           if (!this.freeTile(x, y) || this.yardTiles[this.idx(x, y)] || this.propGrid[this.idx(x, y)]) continue;
-          this.addProp(kind, (x + 0.5) * TILE, (y + 0.5) * TILE, false, facing);
+          this.addFortification(kind, x, y, facing);
           break;
         }
       }
@@ -297,9 +297,7 @@ class GameMap {
       const x = Math.floor(rng() * this.W), y = Math.floor(rng() * this.H);
       if (this.freeTile(x, y, [T.GRASS, T.FOREST])) {
         const kind = rng() < 0.6 ? 'stump' : 'rock', px = (x + rng()) * TILE, py = (y + rng()) * TILE;
-        if (!this.propGrid[this.idx(x, y)]?.some(p => p.k === 'pillbox' || p.k === 'log_bunker')) {
-          this.addProp(kind, px, py, false);
-        }
+        this.addProp(kind, px, py, false);
       }
     }
   }
@@ -429,11 +427,26 @@ class GameMap {
     }
   }
 
+  addFortification(kind, x, y, facing) {
+    if (!this.freeTile(x, y)) return false;
+    const concrete = kind === 'pillbox';
+    const hp = concrete ? 1100 : 700;
+    this.addBuilding({ kind, x, y, w: 1, h: 1, facing, hp,
+      name: concrete ? 'ДОТ' : 'ДЗОТ', capacity: concrete ? 4 : 3 });
+    return true;
+  }
+
   addHouse(x, y, w, h) {
-    const id = this.buildings.length, hp = 260 + w * h * 30;
+    const hp = 260 + w * h * 30;
     const palette = ['#8c3b2e', '#7a4a32', '#6e6e6e', '#94523a', '#5f4636', '#7d2f25'];
-    this.buildings.push({ id, x, y, w, h, hp, maxHp: hp, destroyed: false,
+    this.addBuilding({ x, y, w, h, hp, name: 'Изба', capacity: 6,
       roof: palette[Math.floor(this.rng() * palette.length)], ridgeH: w >= h });
+  }
+
+  addBuilding(b) {
+    const { x, y, w, h, hp } = b;
+    const id = this.buildings.length;
+    this.buildings.push({ ...b, id, maxHp: hp, destroyed: false });
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
       this.set(xx, yy, T.HOUSE);
       this.bld[this.idx(xx, yy)] = id;

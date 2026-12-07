@@ -448,7 +448,7 @@ const UI = {
     this.$('btn-face').disabled = !sel.some(u => u.cls !== 'inf');
     if (!sel.length) {
       const u = this.inspect && this.inspect.deployed && this.inspect.visibleTo.player ? this.inspect : null;
-      el.innerHTML = u ? this.unitCard(u) : building && !building.destroyed ? `<div class="cn">Здание</div><div class="row">Прочность <b>${Math.ceil(building.hp)} / ${building.maxHp}</b></div><div class="row">Гарнизон ${garrison} / 6 · U — вывести бойцов</div>` : `<div class="hint">ЛКМ — выбрать / рамка, ПКМ — идти или атаковать.<br>A — атака с ходу, F — огонь по площади, S — стоп, H — не стрелять.<br>Ctrl/Alt+1…9 — назначить группу. F1 — справка.</div>`;
+      el.innerHTML = u ? this.unitCard(u) : building && !building.destroyed ? `<div class="cn">${building.name}</div><div class="row">Прочность <b>${Math.ceil(building.hp)} / ${building.maxHp}</b></div><div class="row">Гарнизон ${garrison} / ${building.capacity} · U — вывести бойцов</div>` : `<div class="hint">ЛКМ — выбрать / рамка, ПКМ — идти или атаковать.<br>A — атака с ходу, F — огонь по площади, S — стоп, H — не стрелять.<br>Ctrl/Alt+1…9 — назначить группу. F1 — справка.</div>`;
       if (u) this.drawPortraits(el);
       return;
     }
