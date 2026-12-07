@@ -996,10 +996,10 @@ class Unit {
         my -= sa * (this.recoil || 0) * 1.5;
       }
     }
+    let fx = mx, fy = my;
     if (!d.thrown) {
       const bullet = d.type === 'bullet';
       const size = bullet ? (this.cls === 'inf' ? 2.1 : 2.8) : (d.rocket ? 4.5 : 7);
-      let fx = mx, fy = my;
       const sp = typeof ASSETS !== 'undefined' && ASSETS.units && ASSETS.units[this.faction + '_' + this.type];
       if (!bullet && sp?.mr && (this.hasTurret || this.cls === 'gun')) {
         const [ox, oy] = this.hasTurret && sp.to || [0, 0];
@@ -1018,7 +1018,7 @@ class Unit {
     if (d.type !== 'bullet') {
       if (this.cls === 'veh' || this.cls === 'gun') this.recoil = 1;
     }
-    AUDIO.play(d.snd, this.x, this.y);
+    AUDIO.fire(d.snd, fx, fy, mz);
 
     if (d.type === 'he') {
       const dd = Math.hypot(px - this.x, py - this.y) / TILE;
