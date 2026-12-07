@@ -1530,7 +1530,8 @@ const R = {
 
   // фигурка солдата в точке (x, y), смотрит под углом ang
   figure(ctx, x, y, ang, f, type, moving, anim, prone, aiming, u) {
-    const A = ASSETS.units, sp = A && A[f.id + '_inf_' + type];
+    const A = ASSETS.units;
+    const sp = A && ((u?.tpl.medic && A[f.id + '_inf_medic']) || A[f.id + '_inf_' + type]);
     const distance = u?.walkD ?? anim * TILE;
     const phase = distance / (prone ? 10 : 20);
     if (sp) {
@@ -1593,11 +1594,11 @@ const R = {
     this.figure(ctx, u.x, u.y, u.angle, f, u.tpl.medic ? 'rifle' : u.type, u.moving, u.anim, prone, aiming, u);
     const h = prone ? 5 : 13;
     this.drawBars(ctx, u, h);
-    if (u.tpl.medic) {
+    if (u.tpl.medic && G.selection.has(u)) {
       const [x, y] = ISO(u.x, u.y, h + 12);
       ctx.fillStyle = '#30362a';
       ctx.fillRect(x - 4, y - 4, 8, 8);
-      ctx.fillStyle = '#e4f0d7';
+      ctx.fillStyle = '#ff4646';
       ctx.fillRect(x - 3, y - 1, 6, 2);
       ctx.fillRect(x - 1, y - 3, 2, 6);
     }

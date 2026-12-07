@@ -73,6 +73,9 @@ def soviet_surface(name, color, roughness, dust, grain, depth, metal=0.0, sheen=
 
 
 def build_soldier(fac, wt, pose, root):
+    medic = wt == 'medic'
+    if medic:
+        wt = 'rifle'
     B = Builder(root)
     uni, helm, gear = INF_COL[fac]
     if wt == 'sniper':
@@ -735,6 +738,10 @@ def build_soldier(fac, wt, pose, root):
                     p = el.lerp(hand, t) + fold
                     limb('sleeve_fold', p - V(0, 0.19, 0), p + V(0, 0.15, 0) + fore * 0.06,
                          radius, 0.031, m_uni, 7)
+        if medic and name == 'arml':
+            cloth = mat_flat('medic_armband', lin('#f5f2e8'), 0.88)
+            limb('medic_armband', sh.lerp(el, 0.20), sh.lerp(el, 0.59),
+                 0.515, 0.476, cloth, 16)
         ball(name + 'h', hand, 0.3, m_skin, 1.2, 0.9, 1.0)
         if usa:
             limb(name + '_cuff_seam', el.lerp(hand, 0.82), el.lerp(hand, 0.86),

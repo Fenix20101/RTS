@@ -474,7 +474,7 @@ const UI = {
       const ang = Math.PI * 0.62;   // нос влево-вниз, виден борт
       const parts = [];
       if (u.cls === 'inf') {
-        const sp = A[u.faction + '_inf_' + (u.tpl.medic ? 'rifle' : u.type)];
+        const sp = A[u.faction + '_inf_' + u.type] || (u.tpl.medic && A[u.faction + '_inf_rifle']);
         if (sp && sp.stand) parts.push([sp.img, sp.stand[R.dirIdx(ang, sp.stand.length)], 0, 0]);
       } else {
         const sp = A[u.faction + '_' + u.type];

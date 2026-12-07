@@ -927,7 +927,7 @@ def models():
               'prop_hedgehog', 'prop_wire_x', 'prop_wire_y'):
         out.append((n, 'prop', None, None))
     for fac in ('ger', 'usa', 'ussr'):
-        for wt in ('rifle', 'smg', 'mg', 'at', 'sniper'):
+        for wt in ('rifle', 'smg', 'mg', 'at', 'sniper', 'medic'):
             out.append((fac + '_inf_' + wt, 'inf', fac, wt))
     return out
 
