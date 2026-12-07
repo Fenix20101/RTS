@@ -526,7 +526,7 @@ const UI = {
     html += `<div class="bar"><span style="width:${Math.round(hpk * 100)}%;background:${hpk > 0.6 ? '#62d14a' : hpk > 0.3 ? '#e5c43a' : '#e0442e'}"></span><em>${Math.ceil(u.hp)} / ${u.maxHp}</em></div>`;
     if (u.cls !== 'inf' && !u.tpl.truck) html += `<div class="row">Броня: лоб <b>${u.armor.f}</b> · борт <b>${u.armor.s}</b> · корма <b>${u.armor.r}</b> мм</div>`;
     if (u.tpl.medic) html += `<div class="row">Медприпасы <b>${Math.ceil(u.supply)} / ${u.maxSupply}</b> · ПКМ по раненому бойцу</div>`;
-    if (u.cls === 'gun') html += `<div class="row">Расчёт: ${u.needsCrew ? 'пусто · направьте пехоту через ПКМ' : 'на позиции'}</div>`;
+    if (u.cls === 'gun') html += `<div class="row">Расчёт: ${u.side === 'player' ? u.passengers.length : u.crewCapacity} / ${u.crewCapacity}${u.side === 'player' ? ' · темп ' + Math.round(100 * u.crewEfficiency) + '%' : ''}</div>`;
     if (u.tpl.transport) html += `<div class="row">Пехота ${u.passengers.filter(v => v.cls === 'inf').length} / ${u.tpl.capacity} · пушка ${u.passengers.some(v => v.cls === 'gun') ? 'на буксире' : 'нет'}</div>`;
     if (u.type === 'truck') html += `<div class="row">Запас снабжения: <b>${Math.round(u.supply)}</b> / ${u.maxSupply} · ПКМ по союзнику — пополнить боезапас или отремонтировать</div>`;
     for (const w of u.weapons) {

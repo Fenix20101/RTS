@@ -315,7 +315,12 @@ class Unit {
   }
   get garrisoned() { return this.alive && this.inside != null && this.inside.cls == null; }
   get deployed() { return this.alive && !this.inside; }
-  get needsCrew() { return this.cls === 'gun' && this.side === 'player' && !this.passengers.length; }
+  get crewCapacity() { return this.cls === 'gun' ? 3 : 0; }
+  get needsCrew() { return this.crewCapacity > 0 && this.side === 'player' && !this.passengers.length; }
+  get crewEfficiency() {
+    if (!this.crewCapacity || this.side !== 'player') return 1;
+    return [0, 0.35, 0.7, 1][this.passengers.length];
+  }
   get tileX() { return Math.floor(this.x / TILE); }
   get tileY() { return Math.floor(this.y / TILE); }
   get isTank() { return this.hasTurret; }
@@ -498,7 +503,7 @@ class Unit {
       this.path = null; this.moving = false; this.curSpd = 0;
       if (this.cls === 'inf') { this.angle = o.a; this.order = null; return; }
       const diff = normAng(o.a - this.angle);
-      const tt = (this.tpl.turn || 1) * dt * (this.cls === 'gun' ? 0.8 : 1);
+      const tt = (this.tpl.turn || 1) * dt * (this.cls === 'gun' ? 0.8 * this.crewEfficiency : 1);
       this.angle = normAng(this.angle + clamp(diff, -tt, tt));
       if (!this.hasTurret) this.tAngle = this.angle;
       if (Math.abs(diff) < 0.02) this.order = null;
@@ -688,7 +693,7 @@ class Unit {
       return;
     }
     const c = m.cost(this.tileX, this.tileY, this.cls) || 1;
-    let spd = this.speed / c;
+    let spd = this.speed * this.crewEfficiency / c;
     if (this.cls === 'inf' && (this.suppression > 50 || this.crawl || this.stance === 'prone')) spd *= 0.45;   // ползком
     if (this.cls === 'veh' && this.hp < this.maxHp * 0.3) spd *= 0.6;
     if (this.cls === 'gun' && this.weapons[0] && this.weapons[0].cd > 0 && G.time - this.lastFire < 1) spd = 0;
@@ -713,7 +718,7 @@ class Unit {
       const acc = (this.tpl.accel || 0.5) * TILE;
       const cur = this.curSpd || 0;
       // на скорости поворачивает хуже, чем на малом ходу
-      const turn = this.tpl.turn * dt * (1 - 0.35 * Math.min(1, cur / Math.max(1, this.speed)));
+      const turn = this.tpl.turn * this.crewEfficiency * dt * (1 - 0.35 * Math.min(1, cur / Math.max(1, this.speed)));
       this.angle = normAng(this.angle + clamp(diff, -turn, turn));
       let target = Math.abs(diff) < 1.0 ? spd * avK * Math.max(0.15, Math.cos(diff) ** 2) : 0;
       // дистанция до конца пути — успеть затормозить
@@ -851,7 +856,7 @@ class Unit {
       this.scanTargets(moveOnly);
     }
     for (const w of this.weapons) {
-      if (w.cd > 0) w.cd -= dt;
+      if (w.cd > 0) w.cd -= dt * this.crewEfficiency;
       const tgt = w.target;
       let px, py;
       if (tgt) {
@@ -878,7 +883,7 @@ class Unit {
       } else if (this.cls === 'gun') {
         if (this.moving) continue;
         const diff = normAng(want - this.angle);
-        const tt = this.tpl.turn * dt;
+        const tt = this.tpl.turn * this.crewEfficiency * dt;
         this.angle = normAng(this.angle + clamp(diff, -tt, tt));
         this.tAngle = this.angle;
         aligned = Math.abs(diff) < 0.08;
@@ -1168,7 +1173,7 @@ function canBoard(unit, host) {
     return !host.destroyed && unit.cls === 'inf' && riders.length < host.capacity && riders.every(u => u.side === unit.side);
   }
   if (!host.deployed || host.side !== unit.side) return false;
-  if (host.cls === 'gun') return unit.cls === 'inf' && !riders.length;
+  if (host.crewCapacity) return unit.cls === 'inf' && riders.length < host.crewCapacity;
   if (!host.tpl.transport) return false;
   if (unit.cls === 'gun') return !riders.some(u => u.cls === 'gun');
   return unit.cls === 'inf' && riders.filter(u => u.cls === 'inf').length < host.tpl.capacity;
