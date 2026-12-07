@@ -13,6 +13,23 @@ def _rot(v, lean, twist=0.0):
     return Vector((x * c2 - y * s2, x * s2 + y * c2, z))
 
 
+def usa_inf_material(name, color, roughness, dust, grain, depth, metal=0.0):
+    material = mat_paint('usa_inf_' + name, color, roughness, dust, metal, grime=0.19)
+    tree = material.node_tree
+    shader = tree.nodes['Principled BSDF']
+    if not shader.inputs['Normal'].is_linked:
+        noise = tree.nodes.new('ShaderNodeTexNoise')
+        noise.inputs['Scale'].default_value = grain
+        noise.inputs['Detail'].default_value = 2.0
+        tree.links.new(tree.nodes.get('Texture Coordinate').outputs['Object'], noise.inputs['Vector'])
+        bump = tree.nodes.new('ShaderNodeBump')
+        bump.inputs['Strength'].default_value = 0.30
+        bump.inputs['Distance'].default_value = depth
+        tree.links.new(noise.outputs['Fac'], bump.inputs['Height'])
+        tree.links.new(bump.outputs['Normal'], shader.inputs['Normal'])
+    return material
+
+
 def build_soldier(fac, wt, pose, root):
     B = Builder(root)
     uni, helm, gear = INF_COL[fac]
@@ -31,11 +48,57 @@ def build_soldier(fac, wt, pose, root):
     m_metal = mat_flat('gunmetal', (0.03, 0.03, 0.032, 1), 0.38, 0.8)
     m_canv = mat_paint('canv_' + fac, {'ger': '#6a6650', 'usa': '#6e6a4c', 'ussr': '#646044'}[fac], 0.9, 0.3, 0, 0.25)
     m_roll = mat_paint('roll', '#5e5a44', 0.95, 0.3, 0, 0.3)
+    usa = fac == 'usa'
+    if usa:
+        # Куртка M1941, шерстяные брюки, брезентовые гамаши и ремни.
+        # https://www.armyupress.army.mil/Journals/Military-Review/Online-Exclusive/2021-French-OLE/Part-3-Equipment/
+        jacket = '#65694a' if wt == 'sniper' else '#838061'
+        m_uni = usa_inf_material('jacket_' + wt, jacket, 0.88, 0.20, 33, 0.022)
+        m_uni2 = usa_inf_material('wool', '#605747', 0.94, 0.24, 21, 0.040)
+        m_helm = usa_inf_material('helmet', '#4b503b', 0.62, 0.12, 14, 0.035)
+        m_web = usa_inf_material('webbing', '#928468', 0.86, 0.18, 30, 0.027)
+        m_canv = usa_inf_material('canvas', '#756a4d', 0.91, 0.23, 24, 0.032)
+        m_legg = usa_inf_material('leggings', '#a5976c', 0.89, 0.30, 27, 0.026)
+        m_boot = usa_inf_material('leather', '#50372b', 0.57, 0.23, 19, 0.028)
+        m_wood = usa_inf_material('walnut', '#6a4930', 0.53, 0.03, 12, 0.016)
+        m_metal = usa_inf_material('park', '#3b3e3a', 0.49, 0.03, 24, 0.012, metal=0.46)
+        m_seam = usa_inf_material('jacket_seams', '#6c6951', 0.90, 0.10, 28, 0.018)
+        m_hardware = mat_flat('usa_inf_hardware', lin('#595745'), 0.58, 0.35)
+        m_sole = mat_flat('usa_inf_bootsole', lin('#332b26'), 0.88)
     V = lambda x, y, z: Vector((x, y, z))
     T3 = lambda v: tuple(v)
 
     def limb(name, a, b, r0, r1, mat, segs=12):
         B.tube(name, T3(a), T3(b), r0, r1, mat, segs)
+
+    def fabric_limb(name, a, b, r0, r1, material):
+        axis = (b - a).normalized()
+        across = axis.to_track_quat('Z', 'Y') @ V(1, 0, 0)
+        around = axis.cross(across)
+        bm = bmesh.new()
+        rows = []
+        for t, bulge in ((0, 0.97), (0.25, 1.05), (0.49, 0.99), (0.69, 1.045),
+                         (0.84, 0.96), (1, 1.0)):
+            radius = (r0 * (1 - t) + r1 * t) * bulge
+            center = a.lerp(b, t)
+            row = []
+            for i in range(12):
+                angle = math.tau * i / 12
+                fold = 1 + 0.07 * math.sin(angle * 3 + t * 7)
+                point = center + radius * fold * (across * math.cos(angle) +
+                                                  around * 0.90 * math.sin(angle))
+                row.append(bm.verts.new(B.G(*point)))
+            rows.append(row)
+        for start, finish in zip(rows, rows[1:]):
+            for i in range(12):
+                j = (i + 1) % 12
+                bm.faces.new((start[i], start[j], finish[j], finish[i]))
+        bm.faces.new(tuple(reversed(rows[0])))
+        bm.faces.new(tuple(rows[-1]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        B._obj(name, bm, material, smooth_angle=50)
+
+    cloth_limb = fabric_limb if usa else limb
 
     def ball(name, c, r, mat, sx=1.0, sy=1.0, sz=1.0):
         bm = bmesh.new()
@@ -116,10 +179,19 @@ def build_soldier(fac, wt, pose, root):
     skirt_z = -1.2 if long_tunic else -0.7
     B.hull('skirt', [T(*p) for p in ring(0.3, 0.64, 0.94, 12) + ring(skirt_z, 0.72, 1.02, 12)], m_uni, 0.05, 50)
     # карманы на груди, воротник
-    for sd in (-1, 1):
-        c = T(0.66, sd * 0.5, 2.2)
-        B.hull('pocket%d' % sd, [T(0.62 + dx, sd * 0.5 + dy, 2.2 + dz) for dx in (0, 0.14) for dy in (-0.28, 0.28) for dz in (-0.35, 0.3)], m_uni, 0.04)
-    B.hull('collar', [T(*p) for p in ring(3.2, 0.5, 0.62, 10) + ring(3.5, 0.45, 0.55, 10)], m_uni, 0.04, 50)
+    if usa:
+        limb('zipper_placket', T(0.66, 0, 0.73), T(0.69, 0, 2.78), 0.048, 0.048, m_seam, 8)
+        for sd in (-1, 1):
+            B.hull('collar_point', [T(x + dx, sd * y, z) for x, y, z in
+                                    ((0.38, 0.46, 3.35), (0.56, 0.15, 3.32),
+                                     (0.65, 0.30, 2.87), (0.58, 0.60, 3.06))
+                                    for dx in (0, 0.08)], m_uni, 0.026)
+            limb('slanted_pocket_welt', T(0.64, sd * 0.30, 0.68), T(0.60, sd * 0.65, 1.34),
+                 0.052, 0.045, m_seam, 8)
+    else:
+        for sd in (-1, 1):
+            B.hull('pocket%d' % sd, [T(0.62 + dx, sd * 0.5 + dy, 2.2 + dz) for dx in (0, 0.14) for dy in (-0.28, 0.28) for dz in (-0.35, 0.3)], m_uni, 0.04)
+        B.hull('collar', [T(*p) for p in ring(3.2, 0.5, 0.62, 10) + ring(3.5, 0.45, 0.55, 10)], m_uni, 0.04, 50)
     neck = T(0.05, 0, 3.5)
     if low:
         head = neck + V(0.7, 0, 0.5)
@@ -128,12 +200,30 @@ def build_soldier(fac, wt, pose, root):
     else:
         head = neck + _rot(V(0.12, 0, 0.72), -lean * 0.6, twist * 0.5)
     limb('neck', neck, head, 0.33, 0.3, m_skin)
-    ball('head', head + V(0, 0, 0.05), 0.66, m_skin, 1.02, 0.94, 1.1)
     fdir = (head - neck); fdir.z = 0
     fdir = fdir.normalized() if fdir.length > 0.05 else V(1, 0, 0)
     if low: fdir = V(1, 0, 0)
-    ball('nose', head + fdir * 0.66 + V(0, 0, -0.02), 0.14, m_skin2)
-    for sd in (-1, 1): ball('ear%d' % sd, head + V(-fdir.y, fdir.x, 0) * 0.58 * sd, 0.12, m_skin2, 0.6, 1, 1)
+    if usa:
+        across_face = V(-fdir.y, fdir.x, 0)
+        rings = ((-0.58, 0.43, 0.31, 0.14), (-0.40, 0.52, 0.44, 0.08),
+                 (-0.13, 0.62, 0.51, 0.02), (0.11, 0.59, 0.54, 0),
+                 (0.34, 0.54, 0.50, -0.04), (0.61, 0.32, 0.33, -0.05))
+        angles = [i * math.tau / 18 for i in range(18)]
+        B.hull('face', [head + fdir * (offset + depth * math.cos(a)) +
+                        across_face * (width * math.sin(a)) + V(0, 0, z)
+                        for z, depth, width, offset in rings for a in angles], m_skin, 0.055, 48)
+        B.hull('nose', [head + fdir * x + across_face * y + V(0, 0, z) for x, y, z in
+                        ((0.60, -0.10, 0.19), (0.60, 0.10, 0.19), (0.73, 0, 0.04),
+                         (0.63, -0.11, -0.10), (0.63, 0.11, -0.10), (0.72, 0, -0.11))], m_skin, 0.033)
+        for side in (-1, 1):
+            ball('ear', head + across_face * side * 0.51 - fdir * 0.09, 0.13, m_skin2, 0.8, 0.66, 1.12)
+            limb('eye_shadow', head + fdir * 0.57 + across_face * side * 0.14 + V(0, 0, 0.10),
+                 head + fdir * 0.49 + across_face * side * 0.31 + V(0, 0, 0.12),
+                 0.024, 0.018, m_skin2, 6)
+    else:
+        ball('head', head + V(0, 0, 0.05), 0.66, m_skin, 1.02, 0.94, 1.1)
+        ball('nose', head + fdir * 0.66 + V(0, 0, -0.02), 0.14, m_skin2)
+        for sd in (-1, 1): ball('ear%d' % sd, head + V(-fdir.y, fdir.x, 0) * 0.58 * sd, 0.12, m_skin2, 0.6, 1, 1)
 
     # каска
     def helmet(kind):
@@ -153,12 +243,18 @@ def build_soldier(fac, wt, pose, root):
                     rr = 1.12 if z < -0.5 else 1.0
                     pts.append(P(x * rr, y * rr, zz))
             B.hull('helmet', pts, m_helm, 0.04, 40)
-        elif kind == 'usa':   # M1: округлая, с ровным краем и сеткой-ремешком
-            pts = [P(math.cos(a) * r, math.sin(a) * r, z) for a in [i / 18 * 2 * math.pi for i in range(18)]
-                   for (r, z) in ((1.12, -0.18), (1.06, -0.05), (0.92, 0.38), (0.55, 0.7))]
-            B.hull('helmet', pts, m_helm, 0.04, 40)
+        elif kind == 'usa':
+            angles = [i * math.tau / 24 for i in range(24)]
+            brim = [(math.cos(a), math.sin(a), -0.24 + 0.11 * math.cos(a)) for a in angles]
+            pts = [P((0.99 + 0.10 * max(0, x)) * x, 0.86 * y, z) for x, y, z in brim]
+            pts += [P(math.cos(a) * r - 0.06, math.sin(a) * r * 0.91, z)
+                    for a in angles for r, z in ((0.94, -0.03), (0.88, 0.27), (0.72, 0.53), (0.40, 0.68))]
+            B.hull('m1_helmet_shell', pts, m_helm, 0.03, 45)
+            B.hull('m1_rim', [P((1.01 + 0.10 * max(0, x)) * x, 0.88 * y, z + dz)
+                             for x, y, z in brim for dz in (-0.023, 0.020)], m_hardware, 0.010, 52)
             for sd in (-1, 1):
-                limb('chin%d' % sd, P(0, sd * 0.95, -0.15), P(0.2, sd * 0.5, -0.75), 0.05, 0.05, m_web, 6)
+                limb('chin%d' % sd, P(-0.02, sd * 0.83, -0.21), P(0.25, sd * 0.45, -0.77),
+                     0.046, 0.046, m_web, 6)
         else:                  # СШ-40: глубокая, с небольшим полем
             pts = [P(math.cos(a) * r, math.sin(a) * r, z) for a in [i / 18 * 2 * math.pi for i in range(18)]
                    for (r, z) in ((1.04, -0.28), (0.98, -0.12), (0.88, 0.36), (0.52, 0.7))]
@@ -167,19 +263,28 @@ def build_soldier(fac, wt, pose, root):
     helmet(fac)
 
     # ------------------------------------------------------------ ноги
-    m_shin = m_legg if fac == 'usa' else m_boot
+    m_shin = m_uni2 if usa else m_boot
+
+    def us_leggings(knee, ankle, side):
+        calf = knee.lerp(ankle, 0.44)
+        top_boot = knee.lerp(ankle, 0.83)
+        limb('canvas_gaiter', calf, top_boot, 0.502, 0.468, m_legg, 14)
+        limb('boot_ankle', top_boot, ankle, 0.43, 0.42, m_boot, 14)
+        limb('gaiter_lacing', calf + V(0.39, side * 0.21, 0),
+             top_boot + V(0.35, side * 0.22, 0), 0.047, 0.047, m_web, 6)
+
     if not low:
         for i, (hip, knee, ank, fp, sd) in enumerate(legs):
             hipw = TP(0, sd * 0.6, -0.15)
-            limb('thigh%d' % i, hipw, knee, 0.66, 0.5, m_uni2)
+            cloth_limb('thigh%d' % i, hipw, knee, 0.66, 0.5, m_uni2)
             if fac == 'ussr':   # галифе
                 mid = hipw.lerp(knee, 0.45) + V(0, sd * 0.18, 0)
                 ball('galife%d' % i, mid, 0.62, m_uni2, 1, 1.05, 1.25)
             ball('knee%d' % i, knee, 0.5, m_uni2)
             top = knee.lerp(ank, 0.08 if fac != 'usa' else 0.12)
-            limb('shin%d' % i, top, ank, 0.5, 0.42, m_shin)
-            if fac == 'usa':
-                limb('bootc%d' % i, knee.lerp(ank, 0.82), ank, 0.45, 0.43, m_boot)
+            cloth_limb('shin%d' % i, top, ank, 0.5, 0.42, m_shin)
+            if usa:
+                us_leggings(knee, ank, sd)
             if fac == 'ger':   # раструб голенища
                 limb('cuff%d' % i, knee.lerp(ank, 0.06), knee.lerp(ank, 0.22), 0.54, 0.5, m_boot)
             fwd = V(math.cos(fp), 0, -math.sin(fp)); dn = V(math.sin(fp), 0, math.cos(fp)); sv = V(0, 1, 0)
@@ -189,6 +294,10 @@ def build_soldier(fac, wt, pose, root):
                     for zz in (zb, zt):
                         pts.append(ank + fwd * along + sv * s2 * w + dn * zz)
             B.hull('boot%d' % i, pts, m_boot, 0.06, 40)
+            if usa:
+                B.hull('boot_sole', [ank + fwd * along + sv * s * width + dn * z
+                                     for along, width in ((-0.44, 0.30), (0.25, 0.35), (0.91, 0.24))
+                                     for s in (-1, 1) for z in (-0.43, -0.33)], m_sole, 0.034)
     else:
         for i, sd in enumerate((-1, 1)):
             hip = TP(0, sd * 0.6, -0.3) + V(0, 0, -0.1)
@@ -200,8 +309,10 @@ def build_soldier(fac, wt, pose, root):
                 knee = hip + V(-2.6, sd * 0.45, -0.25)
                 ank = knee + V(-2.45, sd * 0.4, 0.0)
             knee.z = max(knee.z, 0.5); ank.z = max(ank.z, 0.45)
-            limb('thigh%d' % i, hip, knee, 0.64, 0.5, m_uni2)
-            limb('shin%d' % i, knee, ank, 0.5, 0.42, m_shin)
+            cloth_limb('thigh%d' % i, hip, knee, 0.64, 0.5, m_uni2)
+            cloth_limb('shin%d' % i, knee, ank, 0.5, 0.42, m_shin)
+            if usa:
+                us_leggings(knee, ank, sd)
             ball('knee%d' % i, knee, 0.5, m_uni2)
             # стопа носком в землю
             ld = (ank - knee).normalized()
@@ -243,13 +354,33 @@ def build_soldier(fac, wt, pose, root):
         B.hull('spade', [T(-0.75 + dx, 0.75 + dy, belt_z - 0.4 + dz) for dx in (-0.06, 0.06) for dy in (-0.25, 0.25) for dz in (-0.75, 0.15)], m_web, 0.03)
         limb('spadeh', T(-0.75, 0.75, belt_z + 0.15), T(-0.72, 0.75, belt_z + 1.0), 0.07, 0.07, m_wood, 6)
     elif fac == 'usa':
-        for j in range(5):    # патронташ M1923 по кругу
-            a = -1.3 + j * 0.65
-            pouch('pch%d' % j, math.cos(a) * 0.62, math.sin(a) * 0.92, belt_z - 0.18, 0.32, 0.45, 0.16, m_web, True)
-        limb('cant', T(-0.55, 0.85, belt_z - 0.15), T(-0.55, 0.85, belt_z - 0.95), 0.3, 0.3, m_canv, 12)
-        pouch('pack', -0.66, 0, 2.3, 1.3, 1.5, -0.55, m_canv, False)
-        B.hull('shov', [T(-1.22 + dx, dy, 1.0 + dz) for dx in (-0.08, 0.08) for dy in (-0.35, 0.35) for dz in (-0.45, 0.45)], m_canv, 0.04)
-        limb('shovh', T(-1.25, 0, 1.4), T(-1.25, 0, 2.5), 0.07, 0.07, m_wood, 6)
+        if wt in ('rifle', 'sniper'):
+            for side in (-1, 1):
+                for j in range(3):
+                    a = 0.27 + 0.34 * j
+                    x, y = math.cos(a) * 0.68, side * math.sin(a) * 1.0
+                    pouch('cartridge_pocket', x, y, belt_z - 0.10, 0.26, 0.47, 0.18, m_web)
+                    ball('pocket_snap', T(x + 0.23, y, belt_z + 0.02), 0.043, m_hardware, 0.55, 1, 1)
+        else:
+            for side in (-1, 1):
+                pouch('equipment_pouch', 0.55, side * 0.64, belt_z - 0.23,
+                      0.36 if wt == 'smg' else 0.47, 0.74, 0.19, m_web)
+        ball('canteen_cover', T(-0.37, 0.93, belt_z - 0.52), 0.40, m_canv, 0.73, 1.0, 1.16)
+        ball('canteen_cap', T(-0.37, 0.93, belt_z - 0.08), 0.13, m_hardware)
+        pouch('pack', -0.67, 0, 2.20, 1.32, 1.63, -0.56, m_canv, False)
+        B.hull('pack_flap', [T(x, y, z) for x, z in
+                            ((-0.64, 3.03), (-1.24, 3.03), (-1.30, 2.56), (-1.21, 2.48))
+                            for y in (-0.68, 0.68)], m_canv, 0.049)
+        for side in (-1, 1):
+            limb('pack_strap', T(-1.24, side * 0.38, 2.94), T(-1.27, side * 0.38, 1.48),
+                 0.063, 0.064, m_web, 8)
+            B.hull('pack_buckle', [T(-1.33 + x, side * 0.38 + y, 2.05 + z)
+                                  for x in (0, 0.09) for y in (-0.095, 0.095)
+                                  for z in (-0.12, 0.12)], m_hardware, 0.017)
+        B.hull('shovel_cover', [T(-1.22 + dx, y, z) for dx in (-0.15, 0.03) for y, z in
+                                ((-0.31, 1.39), (0.32, 1.39), (0.28, 0.88), (0, 0.64), (-0.28, 0.88))],
+               m_canv, 0.035)
+        limb('shovel_handle', T(-1.26, 0, 1.36), T(-1.26, 0, 2.35), 0.061, 0.061, m_wood, 8)
     else:
         for sd in ((1,) if wt == 'smg' else (-1, 1)):
             pouch('pch%d' % sd, 0.62, sd * 0.5, belt_z - 0.2, 0.45 if wt != 'smg' else 0.55, 0.5, 0.22, m_web)
@@ -310,7 +441,9 @@ def build_soldier(fac, wt, pose, root):
         if fac == 'ger':
             bx('shield', 2.4, 2.52, -0.5, 1.1, -0.95, 0.95, m_helm, 0.02)
         else:
-            bx('stockb', -0.5, 0.9, -0.75, -r, -0.2, 0.2, m_wood)
+            B.hull('shoulder_pad', [W_(t, u, s) for t, u in
+                                    ((-0.44, -0.24), (0.94, -0.24), (0.51, -0.66), (-0.34, -0.72))
+                                    for s in (-0.17, 0.17)], m_wood, 0.046)
         bx('sight', 3.6, 3.75, r, r + 0.35, -0.05, 0.05, m_metal)
         grip_r, grip_l = W_(1.5, -0.85), W_(3.0, -0.75)
     elif wt == 'at':    # ПТРД
@@ -330,6 +463,13 @@ def build_soldier(fac, wt, pose, root):
         if metal_stock:   # складной приклад MP 40
             for s2 in (-1, 1): limb('stk%d' % s2, W_(0), W_(L * 0.32, 0.1, s2 * 0.12), 0.06, 0.06, m_metal, 6)
             bx('stkp', -0.08, 0.08, -0.35, 0.3, -0.15, 0.15, m_metal)
+        elif usa and wt in ('rifle', 'sniper', 'smg'):
+            # Внешний профиль деревянной ложи. Пропорции рассчитаны под игровой спрайт.
+            outline = ((-0.04, -0.48), (-0.04, 0.22), (L * 0.17, 0.12),
+                       (L * 0.31, 0.12), (L * 0.35, -0.13), (L * 0.19, -0.24))
+            B.hull('walnut_stock', [W_(t, u, s) for t, u in outline for s in (-0.16, 0.16)],
+                   m_wood, 0.056)
+            bx('stock_end', -0.075, 0.0, -0.45, 0.19, -0.165, 0.165, m_metal, 0.025)
         else:
             B.hull('stock', [W_(0, u, s) for u in (-0.55 if not mg else -0.6, 0.25) for s in (-0.17, 0.17)] +
                    [W_(L * 0.3, u, s) for u in (-0.2, 0.22) for s in (-0.14, 0.14)], m_wood, 0.06)
@@ -340,8 +480,14 @@ def build_soldier(fac, wt, pose, root):
         limb('barrel', W_(L * 0.6), W_(L), 0.2 if mg else 0.11, 0.1, m_metal, 8)
         bx('fsight', L - 0.25, L - 0.12, 0.08, 0.3, -0.04, 0.04, m_metal)
         if wt in ('rifle', 'sniper'):
-            limb('bolt', W_(L * 0.42, 0.1, 0.1), W_(L * 0.42, -0.05, 0.5), 0.05, 0.05, m_metal, 6)
-            ball('boltk', W_(L * 0.42, -0.05, 0.52), 0.1, m_metal)
+            if usa:
+                B.hull('walnut_handguard', [W_(L * t, u, s) for t, u in
+                                           ((0.48, -0.21), (0.49, 0.19), (0.83, 0.12), (0.85, -0.14))
+                                           for s in (-0.142, 0.142)], m_wood, 0.038)
+                bx('handguard_band', L * 0.81, L * 0.86, -0.19, 0.16, -0.151, 0.151, m_metal, 0.021)
+            else:
+                limb('bolt', W_(L * 0.42, 0.1, 0.1), W_(L * 0.42, -0.05, 0.5), 0.05, 0.05, m_metal, 6)
+                ball('boltk', W_(L * 0.42, -0.05, 0.52), 0.1, m_metal)
             # ремень: от приклада провисает к цевью
             s0, s2_ = W_(L * 0.18, -0.4), W_(L * 0.66, -0.2)
             mid = s0.lerp(s2_, 0.5) - up * 0.55
@@ -355,8 +501,8 @@ def build_soldier(fac, wt, pose, root):
         if wt == 'smg':
             if fac == 'ger':   bx('mag', L * 0.42, L * 0.5, -1.5, -0.15, -0.09, 0.09, m_metal)
             elif fac == 'usa':
-                bx('mag', L * 0.44, L * 0.52, -1.0, -0.15, -0.1, 0.1, m_metal)
-                bx('fgrip', L * 0.62, L * 0.7, -0.6, -0.1, -0.1, 0.1, m_wood)
+                bx('box_magazine', L * 0.43, L * 0.54, -0.94, -0.15, -0.13, 0.13, m_metal)
+                bx('thompson_foregrip', L * 0.53, L * 0.71, -0.36, 0.02, -0.16, 0.16, m_wood, 0.045)
             else:
                 limb('drum', W_(L * 0.45, -0.25), W_(L * 0.45, -0.85), 0.62, 0.62, m_metal, 16)
                 limb('jacket', W_(L * 0.6), W_(L * 0.95), 0.2, 0.2, m_metal, 10)
@@ -384,11 +530,14 @@ def build_soldier(fac, wt, pose, root):
     def arm(name, sh, hand, hint, glove=True):
         el = ik(sh, hand, 1.95, 1.85, hint)
         ball(name + 's', sh, 0.42, m_uni)
-        limb(name + 'u', sh, el, 0.46, 0.4, m_uni)
+        cloth_limb(name + 'u', sh, el, 0.46, 0.4, m_uni)
         ball(name + 'e', el, 0.4, m_uni)
-        limb(name + 'f', el, el.lerp(hand, 0.86), 0.39, 0.34, m_uni)
+        cloth_limb(name + 'f', el, el.lerp(hand, 0.86), 0.39, 0.34, m_uni)
         limb(name + 'c', el.lerp(hand, 0.78), el.lerp(hand, 0.9), 0.37, 0.37, m_uni2)
         ball(name + 'h', hand, 0.3, m_skin, 1.2, 0.9, 1.0)
+        if usa:
+            limb(name + '_cuff_seam', el.lerp(hand, 0.82), el.lerp(hand, 0.86),
+                 0.374, 0.372, m_seam, 10)
 
     if slung:
         # бросок гранаты: правая рука отведена назад-вверх, левая вытянута к цели
