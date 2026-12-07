@@ -1505,7 +1505,8 @@ const R = {
         ctx.stroke();
       }
     };
-    for (let x = X0 + 6; x + 6 < X1 - 2; x += 14) {
+    const dx = X1 - 9;
+    for (let x = X0 + 6; x + 6 < dx - 2; x += 14) {
       win([ISO(x, Y1, 7), ISO(x + 6, Y1, 7), ISO(x + 6, Y1, 14), ISO(x, Y1, 14)], true);
       const a = ISO(x + 3, Y1, 7), c = ISO(x + 3, Y1, 14); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke();
     }
@@ -1513,7 +1514,6 @@ const R = {
       win([ISO(X1, y, 7), ISO(X1, y + 6, 7), ISO(X1, y + 6, 14), ISO(X1, y, 14)], true);
       const a = ISO(X1, y + 3, 7), c = ISO(X1, y + 3, 14); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke();
     }
-    const dx = X1 - 9;
     this.prism(ctx, [[dx - 1, Y1], [dx + 7, Y1], [dx + 7, Y1 + 3], [dx - 1, Y1 + 3]],
                0, 1.3, [67, 55, 43], [100, 84, 65]);
     win([ISO(dx, Y1, 0), ISO(dx + 6, Y1, 0), ISO(dx + 6, Y1, 11), ISO(dx, Y1, 11)], false);
