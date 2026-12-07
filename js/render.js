@@ -1839,14 +1839,7 @@ const R = {
     const S = fr[6] || UNIT_SPRITES.S, [ix, iy] = ISO(wx, wy, 0);
     ctx.drawImage(img, fr[0], fr[1], fr[2], fr[3], ix - fr[4] / S, iy - fr[5] / S, fr[2] / S, fr[3] / S);
   },
-  muzzleFlash(ctx, x, y, z) {
-    const [mx, my] = ISO(x, y, z);
-    const g = ctx.createRadialGradient(mx, my, 0, mx, my, 7);
-    g.addColorStop(0, 'rgba(255,250,210,1)'); g.addColorStop(0.35, 'rgba(255,190,80,0.85)'); g.addColorStop(1, 'rgba(255,120,30,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mx, my, 7, 0, 7); ctx.fill();
-  },
   drawTankSprite(ctx, u, f, wreck, sp) {
-    const [L] = u.size;
     const heavy = u.type === 'heavy', light = u.type === 'light';
     const img = wreck ? ASSETS.wreckImg(sp) : sp.img;
     this.blit(ctx, img, sp.h[this.dirIdx(u.angle)], u.x, u.y);
@@ -1858,10 +1851,6 @@ const R = {
     if (u.recoil) u.recoil = Math.max(0, u.recoil - 0.08);
     const tcx = u.x + ca * ox - sa * oy - Math.cos(ta) * recoil * 1.5, tcy = u.y + sa * ox + ca * oy - Math.sin(ta) * recoil * 1.5;
     this.blit(ctx, img, sp.t[this.dirIdx(ta)], tcx, tcy);
-    if (!wreck && u.flash > 0) {
-      const r = (sp.mr || L) + 2, z = sp.mz || 11;
-      this.muzzleFlash(ctx, tcx + Math.cos(ta) * r, tcy + Math.sin(ta) * r, z);
-    }
     if (!wreck) this.drawBars(ctx, u, (heavy ? 16 : light ? 12 : 14.5) + 9);
   },
 
@@ -1949,10 +1938,6 @@ const R = {
       if (!wreck && u.faction === 'ussr') this.drawMark(ctx, 'star_red', -tl * 0.05, tW * 0.22, 2.4);
     });
     if (toward) drawBarrel();
-    if (!wreck && u.flash > 0) {
-      const [mx, my] = ISO(tcx + Math.cos(ta) * (bx0 + barrel + 3), tcy + Math.sin(ta) * (bx0 + barrel + 3), bz);
-      ctx.fillStyle = 'rgba(255,220,120,0.9)'; ctx.beginPath(); ctx.arc(mx, my, 4.5, 0, 7); ctx.fill();
-    }
     if (!wreck) this.drawBars(ctx, u, tH + 9);
   },
 
@@ -2006,10 +1991,6 @@ const R = {
       if (u.recoil) u.recoil = Math.max(0, u.recoil - 0.05);
       const rc = u.recoil || 0;
       this.blit(ctx, wreck ? ASSETS.wreckImg(sp) : sp.img, sp.h[this.dirIdx(u.angle)], u.x - Math.cos(u.angle) * rc * 1.2, u.y - Math.sin(u.angle) * rc * 1.2);
-      if (!wreck && u.flash > 0) {
-        const p = F((sp.mr || L) + 1.5, 0);
-        this.muzzleFlash(ctx, p[0], p[1], sp.mz || 6);
-      }
       drawCrew(true);
       if (!wreck) this.drawBars(ctx, u, 18);
       return;
@@ -2032,10 +2013,6 @@ const R = {
     const drawShield = () => this.prism(ctx, shield, 2.5, how ? 10 : 9, light, body);
     const drawBarrel = () => this.prism(ctx, brl, bz - bw / 2, bz + bw / 2, [70, 70, 64], steel);
     if (toward) { drawShield(); drawBarrel(); } else { drawBarrel(); drawShield(); }
-    if (!wreck && u.flash > 0) {
-      const p = F(bl + 2, 0); const [mx, my] = ISO(p[0], p[1], bz);
-      ctx.fillStyle = 'rgba(255,220,120,0.9)'; ctx.beginPath(); ctx.arc(mx, my, 4.5, 0, 7); ctx.fill();
-    }
     drawCrew(true);
     if (!wreck) this.drawBars(ctx, u, 18);
   },
@@ -2091,40 +2068,50 @@ const R = {
 
   // ---------------- снаряды и частицы ----------------
   drawProjectiles(ctx) {
+    ctx.save();
+    ctx.lineCap = 'round';
     for (const p of G.projectiles) {
-      if (!this.inView(p.x, p.y, 120)) continue;
-      if (!VIS.pxVisible('player', p.x, p.y) && !VIS.pxVisible('player', p.sx, p.sy) && !VIS.pxVisible('player', p.tx, p.ty)) continue;
       const k = Math.min(1, p.t / p.T);
       if (p.kind === 'grenade') {
+        if (!this.inView(p.x, p.y, 24) || !VIS.pxVisible('player', p.x, p.y)) continue;
         const [gx, gy] = this.groundISO(p.x, p.y);
         ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(gx, gy, 2.5, 1.3, 0, 0, 7); ctx.fill();
         const [ax, ay] = this.groundISO(p.x, p.y, (p.z || 0) + 6 * (1 - k));
         ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.arc(ax, ay, 1.8, 0, 7); ctx.fill();
         continue;
       }
-      const z0 = (p.z0 || 8) + G.map.heightAt(p.sx, p.sy);
-      const z1 = (p.kind === 'arty' ? 0 : 5) + G.map.heightAt(p.tx, p.ty);
-      const arc = p.kind === 'arty' ? 4 * p.h : 0;
-      const z = z0 + (z1 - z0) * k + arc * k * (1 - k);
       const dx = p.tx - p.sx, dy = p.ty - p.sy, l = Math.hypot(dx, dy) || 1;
       const bullet = p.kind === 'bullet';
-      const tail = bullet ? 34 : 50;
-      const tailK = Math.max(0, k - tail / l);
-      const tailZ = z0 + (z1 - z0) * tailK + arc * tailK * (1 - tailK);
-      const [hx, hy] = ISO(p.x, p.y, z);
-      const [tx, ty] = ISO(p.sx + dx * tailK, p.sy + dy * tailK, tailZ);
-      if (hx === tx && hy === ty) continue;
-      p.zc = z;
+      const rocket = p.kind === 'rocket';
+      const faint = bullet && p.tracer === false;
+      const tail = bullet ? (faint ? 13 : 26) : rocket ? 14 : p.kind === 'arty' ? 23 : 38;
+      const fade = p.traceLife === undefined ? 1 : Math.max(0, p.traceLife / TRACE_FADE_TIME);
+      const tailK = Math.max(0, k - tail * fade / l);
+      const wx = p.sx + dx * tailK, wy = p.sy + dy * tailK;
+      const [hx, hy] = ISO(p.x, p.y, projectileAltitude(p, k));
+      const [tx, ty] = ISO(wx, wy, projectileAltitude(p, tailK));
+      const v = this.view;
+      if (Math.max(hx, tx) < v.x0 || Math.min(hx, tx) > v.x1 || Math.max(hy, ty) < v.y0 || Math.min(hy, ty) > v.y1) continue;
+      if (!VIS.pxVisible('player', p.x, p.y) && !VIS.pxVisible('player', wx, wy)) continue;
+      if (Math.hypot(hx - tx, hy - ty) < 0.1) continue;
       const glow = ctx.createLinearGradient(tx, ty, hx, hy);
-      glow.addColorStop(0, 'rgba(255,150,45,0)');
-      glow.addColorStop(0.65, p.kind === 'rocket' ? '#ff873d' : '#ffc054');
-      glow.addColorStop(1, '#fff3ce');
-      ctx.globalAlpha = p.traceLife === undefined ? 1 : p.traceLife / TRACE_FADE_TIME;
+      glow.addColorStop(0, 'rgba(255,132,48,0)');
+      glow.addColorStop(0.6, bullet ? '#e79b49' : '#ff8e46');
+      glow.addColorStop(1, bullet ? '#fff1be' : '#fff3d4');
+      ctx.globalAlpha = fade * (faint ? 0.32 : 0.25);
+      ctx.lineWidth = bullet ? 2.8 : 5.2;
       ctx.strokeStyle = glow;
-      ctx.lineWidth = bullet ? 1.5 : 2.8;
-      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy);
+      if (!faint) ctx.stroke();
+      ctx.globalAlpha = fade * (faint ? 0.42 : 0.96);
+      ctx.lineWidth = bullet ? 0.95 : 1.65;
+      ctx.stroke();
+      if (!bullet && p.traceLife === undefined) {
+        ctx.fillStyle = '#fff6db';
+        ctx.beginPath(); ctx.arc(hx, hy, rocket ? 1.55 : 1.1, 0, Math.PI * 2); ctx.fill();
+      }
     }
+    ctx.restore();
   },
 
   // мягкие спрайты дыма/огня с шумными краями (генерируются один раз)
@@ -2146,57 +2133,86 @@ const R = {
     this.fx = {
       black: [0, 1, 2].map(i => blob([34, 31, 28], 3 + i * 7)),
       grey: [0, 1, 2].map(i => blob([118, 114, 106], 11 + i * 5)),
+      blast: [0, 1, 2].map(i => blob(null, 43 + i * 7, (t, n) => [51 + 42 * n + 21 * t, 46 + 36 * n + 16 * t, 39 + 30 * n + 11 * t])),
+      exhaust: [0, 1].map(i => blob([162, 155, 143], 17 + i * 8)),
       dust: [0, 1].map(i => blob([128, 112, 82], 21 + i * 3)),
+      masonry: [0, 1].map(i => blob([152, 140, 123], 47 + i * 9)),
+      sand: [0, 1].map(i => blob([177, 152, 106], 62 + i * 9)),
+      mist: [0, 1].map(i => blob([187, 211, 210], 69 + i * 11)),
       fire: [0, 1].map(i => blob(null, 31 + i * 9, (t, n) => [255, 140 + t * 115 * n, 40 + t * t * 160])),
     };
   },
   drawParticles(ctx) {
     if (!this.fx) this.makeFx();
     const FX = this.fx;
+    ctx.save();
+    ctx.lineCap = 'round';
     for (const p of G.particles) {
-      if (!this.inView(p.x, p.y, 80)) continue;
+      if (p.life <= 0) continue;
       const k = p.life / p.max;
       const [x, y] = this.groundISO(p.x, p.y, p.z);
+      const { x0, x1, y0, y1 } = this.view;
+      const pad = p.size * 3 + 10;
+      if (x + pad < x0 || x - pad > x1 || y + pad < y0 || y - pad > y1) continue;
       const v = (p.rot * 10) | 0;
       if (p.type === 'smoke') {
-        const set = p.color === 'black' || p.color === '#1e1e1e' ? FX.black : FX.grey;
-        const fadeIn = Math.min(1, (1 - k) * 6);
-        ctx.globalAlpha = (set === FX.black ? 0.7 : 0.45) * k * fadeIn;
-        const sz = p.size * (2.2 + (1 - k) * 1.6);
-        ctx.drawImage(set[v % set.length], x - sz / 2, y - sz / 2, sz, sz);
+        const set = p.color === '#1e1e1e' ? FX.black : FX[p.color] || FX.grey;
+        const fadeIn = Math.min(1, (1 - k) * (set === FX.exhaust ? 12 : 5));
+        const opacity = set === FX.black || set === FX.blast ? 0.83 : 0.53;
+        ctx.globalAlpha = opacity * Math.pow(k, 0.8) * fadeIn;
+        const sz = p.size * (1.75 + (1 - k) * 1.45);
+        ctx.drawImage(set[v % set.length], x - sz / 2, y - sz * 0.56, sz, sz * 1.12);
       } else if (p.type === 'fire') {
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = Math.min(1, k * 1.6);
-        const sz = p.size * (1.4 + k * 1.2);
+        const blast = p.color === 'blast';
+        ctx.globalAlpha = blast ? 0.62 * k : Math.min(1, k * 1.6);
+        const sz = p.size * (blast ? 1.3 + (1 - k) * 1.65 : 1.4 + k * 1.2);
         ctx.drawImage(FX.fire[v % 2], x - sz / 2, y - sz * 0.62, sz, sz * 1.2);
         ctx.globalCompositeOperation = 'source-over';
-      } else if (p.type === 'flash') {
+      } else if (p.type === 'flash' || p.type === 'muzzle') {
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = k;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, p.size * 1.6);
-        g.addColorStop(0, 'rgba(255,245,200,1)'); g.addColorStop(0.4, 'rgba(255,190,90,0.7)'); g.addColorStop(1, 'rgba(255,120,30,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, p.size * 1.6, 0, 7); ctx.fill();
+        ctx.globalAlpha = k * k;
+        const radius = p.size * (1.2 + (1 - k) * 1.05);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        g.addColorStop(0, 'rgba(255,247,215,1)'); g.addColorStop(0.25, 'rgba(255,180,79,0.8)'); g.addColorStop(1, 'rgba(255,110,24,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, radius, 0, 7); ctx.fill();
+        if (p.type === 'muzzle') {
+          const dx = Math.cos(p.angle) - Math.sin(p.angle), dy = (Math.cos(p.angle) + Math.sin(p.angle)) * 0.5;
+          ctx.fillStyle = '#fff0bd';
+          ctx.beginPath();
+          ctx.moveTo(x + dy * p.size * 0.3, y - dx * p.size * 0.3);
+          ctx.lineTo(x + dx * p.size * 2.45, y + dy * p.size * 2.45);
+          ctx.lineTo(x - dy * p.size * 0.3, y + dx * p.size * 0.3);
+          ctx.lineTo(x - dx * p.size * 0.35, y - dy * p.size * 0.35);
+          ctx.fill();
+        }
         ctx.globalCompositeOperation = 'source-over';
-      } else if (p.type === 'spark') {
-        ctx.globalAlpha = k; ctx.fillStyle = p.color || '#ffd070';
-        ctx.fillRect(x - p.size / 2, y - p.size / 2, p.size, p.size);
+      } else if (p.type === 'drop' || (p.type === 'spark' && !p.color)) {
+        const dx = (p.vx - p.vy) * 0.028;
+        const dy = ((p.vx + p.vy) * 0.5 - p.vz) * 0.028;
+        const stretch = Math.max(1, Math.hypot(dx, dy) / 6);
+        ctx.globalAlpha = k;
+        ctx.strokeStyle = p.type === 'drop' ? '#deeeea' : k > 0.55 ? '#fff1bb' : '#f29842';
+        ctx.lineWidth = p.size;
+        ctx.beginPath(); ctx.moveTo(x - dx / stretch, y - dy / stretch); ctx.lineTo(x, y); ctx.stroke();
       } else if (p.type === 'dust') {
-        ctx.globalAlpha = 0.55 * k;
-        const sz = p.size * (2.4 + (1 - k) * 1.5);
-        ctx.drawImage(FX.dust[v % 2], x - sz / 2, y - sz / 2, sz, sz);
-      } else if (p.type === 'blastRing') {
-        if (!VIS.pxVisible('player', p.x, p.y)) continue;
-        const radius = p.size * (0.25 + 0.75 * (1 - k));
-        ctx.globalAlpha = 0.48 * k * k;
-        ctx.strokeStyle = '#dfc098';
-        ctx.lineWidth = 2.5 * k + 0.5;
+        const set = FX[p.color] || FX.dust;
+        ctx.globalAlpha = 0.73 * k * Math.min(1, 0.33 + (1 - k) * 7);
+        const sz = p.size * (1.9 + (1 - k) * 2.4);
+        ctx.drawImage(set[v % set.length], x - sz / 2, y - sz * 0.44, sz, sz * 0.88);
+      } else if (p.type === 'ripple') {
+        const radius = p.size * (0.15 + 1.2 * (1 - k));
+        ctx.globalAlpha = 0.56 * k * k;
+        ctx.strokeStyle = '#c9e6e2';
+        ctx.lineWidth = 0.85;
         ctx.beginPath(); ctx.ellipse(x, y, radius, radius * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
-      } else if (p.type === 'debris') {
-        ctx.globalAlpha = Math.min(1, k * 2); ctx.fillStyle = '#2a2420';
-        ctx.fillRect(x, y, p.size, p.size);
+      } else if (p.type === 'debris' || p.type === 'spark') {
+        ctx.globalAlpha = Math.min(1, k * 1.75);
+        ctx.fillStyle = p.color || '#32291f';
+        ctx.fillRect(x - p.size * 0.5, y, p.size, p.size * 0.8);
       }
     }
-    ctx.globalAlpha = 1;
+    ctx.restore();
   },
 
   drawOverlay(ctx) {
