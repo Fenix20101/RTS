@@ -6,10 +6,11 @@
 const W_ANG = Math.PI;          // смотрит на запад
 const SW_ANG = Math.PI * 0.78;  // на юго-запад
 const SCOUT_HILL = { x: 23, y: 71, rx: 7, ry: 6, height: 32 };
+const RANGE_LANES = [8, 24, 40];
 
 const TRAINING_RANGE = {
   title: 'Полигон',
-  camera: [10, 15],
+  camera: [15, RANGE_LANES[1]],
   startMessage: 'Полигон открыт. Выберите юнит и щёлкните ПКМ по мишени.',
   flags: [],
   objectives: [{ text: 'Уничтожьте любую мишень' }],
@@ -20,14 +21,12 @@ const TRAINING_RANGE = {
   },
 
   createMap() {
-    const map = new GameMap(48, 32, 1945);
-    for (let y = 0; y < map.H; y++) {
-      map.set(3, y, T.ROAD);
-      if (y % 10 === 5) for (let x = 3; x < 42; x++) map.set(x, y, T.ROAD);
+    const map = new GameMap(64, 48, 1945);
+    for (let y = 0; y < map.H; y++) map.set(3, y, T.ROAD);
+    for (const y of RANGE_LANES) {
+      for (let x = 3; x < 60; x++) map.set(x, y, T.ROAD);
+      map.placeHouses(23, y + 4, 2, 1, [2]);
     }
-    map.placeHouses(13, 9, 2, 1, [2]);
-    map.placeHouses(13, 19, 2, 1, [2]);
-    map.placeHouses(13, 29, 2, 1, [2]);
     map.rebuildBlocks();
     return map;
   },
@@ -36,12 +35,12 @@ const TRAINING_RANGE = {
     this.objectives[0].done = false;
     this.targets = [];
     Object.keys(FACTIONS).forEach((faction, row) => {
-      const y = 5 + row * 10;
+      const y = RANGE_LANES[row];
       Object.keys(BASE).forEach((type, i) => {
-        const u = spawnUnit(type, 'player', 5 + (i % 4) * 2, y - 2 + Math.floor(i / 4) * 2, 0, faction);
+        const u = spawnUnit(type, 'player', 6 + (i % 4) * 4, y - 5 + Math.floor(i / 4) * 3, 0, faction);
         u.holdFire = true;
       });
-      for (const [type, x, dy] of [['atgun', 16, -2], ['truck', 16, 2], ['light', 22, -2], ['medium', 24, 2], ['heavy', 32, 0]]) {
+      for (const [type, x, dy] of [['atgun', 26, -3], ['truck', 26, 3], ['light', 34, -3], ['medium', 39, 3], ['heavy', 50, 0]]) {
         const slot = { type, x, y: y + dy, faction };
         this.spawnTarget(slot);
         this.targets.push(slot);
