@@ -328,12 +328,16 @@ const R = {
     }
     if (this.texMode) {
       const fm = new Float32Array(gw * gh), wm = new Float32Array(gw * gh);
+      const forest = new Float32Array(gw * gh), rubble = new Float32Array(gw * gh);
       for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
         const k = gy * gw + gx, wx = px0 + gx * 4, wy = py0 + gy * 4;
         fm[k] = this.sampleMask(this.maskF, wx, wy);
         wm[k] = this.sampleMask(this.maskW, wx, wy);
+        const x = wx + jx[k] * 1.7, y = wy + jy[k] * 1.7;
+        forest[k] = this.sampleMask(this.forestTiles, x, y);
+        rubble[k] = this.sampleMask(m.terr, x, y, T.RUBBLE);
       }
-      this.paintTextured(d, pw, ph, px0, py0, gw, jx, jy, lo, fm, wm);
+      this.paintTextured(d, pw, ph, px0, py0, gw, jx, jy, lo, fm, wm, forest, rubble);
     } else {
     let hs = (seed * 9301 + 49297 + tx0 * 7 + ty0 * 13) >>> 0;
     for (let y = 0; y < ph; y++) {
@@ -504,10 +508,11 @@ const R = {
     const f = new Float32Array(W * H), w = new Float32Array(W * H);
     for (let i = 0; i < W * H; i++) {
       const t = m.terr[i];
-      f[i] = t === T.FOREST ? 1 : 0;
+      f[i] = t === T.FOREST || (t === T.ROAD && m.terrPre?.[i] === T.FOREST) ? 1 : 0;
       w[i] = t === T.WATER || t === T.BRIDGE ? 1 : 0;
     }
     this.maskF = blur(f, 1);
+    this.forestTiles = f;
     this.maskW = blur(w, 1);
   },
   // дороги рисуются по плавной оси (сглаженная ломаная), а не по клеткам
@@ -548,16 +553,21 @@ const R = {
     }
     return best;
   },
-  sampleMask(a, wx, wy) {
+  sampleMask(a, wx, wy, type) {
     const m = G.map;
     const fx = clamp(wx / TILE - 0.5, 0, m.W - 1.001), fy = clamp(wy / TILE - 0.5, 0, m.H - 1.001);
     const x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0;
     const i = y0 * m.W + x0;
-    return (a[i] * (1 - ax) + a[i + 1] * ax) * (1 - ay) + (a[i + m.W] * (1 - ax) + a[i + m.W + 1] * ax) * ay;
+    const j = i + m.W;
+    if (type !== undefined) {
+      return ((a[i] === type) * (1 - ax) + (a[i + 1] === type) * ax) * (1 - ay) +
+             ((a[j] === type) * (1 - ax) + (a[j + 1] === type) * ax) * ay;
+    }
+    return (a[i] * (1 - ax) + a[i + 1] * ax) * (1 - ay) + (a[j] * (1 - ax) + a[j + 1] * ax) * ay;
   },
 
   // земля из фото-текстур: цвет приводится к палитре клетки, плюс крупные пятна, затенение у леса, мокрый берег
-  paintTextured(d, pw, ph, px0, py0, gw, jx, jy, lo, fm, wm) {
+  paintTextured(d, pw, ph, px0, py0, gw, jx, jy, lo, fm, wm, forest, rubble) {
     const m = G.map, A = ASSETS.tex;
     const TGT = {
       [T.GRASS]: ['grass', [92, 112, 56]], [T.FIELD]: ['field', [156, 138, 80]], [T.FOREST]: ['forest', [58, 70, 38]],
@@ -566,12 +576,24 @@ const R = {
     };
     // насколько сохранять контраст фото-текстуры
     const CON = { [T.GRASS]: 0.42, [T.FIELD]: 0.75, [T.FOREST]: 0.6, [T.WATER]: 0.9, [T.ROAD]: 0.75, [T.BRIDGE]: 0.9, [T.RUBBLE]: 0.9, [T.SAND]: 0.7 };
+    const DETAIL = { [T.GRASS]: 2, [T.FOREST]: 2, [T.RUBBLE]: 2, [T.SAND]: 2, [T.ROAD]: 2 };
     const L = {};
     for (const t in TGT) {
       const [n, c] = TGT[t], tx = ASSETS.has(n) ? A[n] : A.road;
       L[t] = { d: tx.d, w: tx.w, h: tx.h, kr: c[0] / tx.mean[0], kg: c[1] / tx.mean[1], kb: c[2] / tx.mean[2], c, con: CON[t],
-        lum: t == T.WATER || t == T.BRIDGE, ml: (tx.mean[0] + tx.mean[1] * 2 + tx.mean[2]) * 0.25 };
+        scale: DETAIL[t] || 1, lum: t == T.WATER || t == T.BRIDGE, ml: (tx.mean[0] + tx.mean[1] * 2 + tx.mean[2]) * 0.25 };
     }
+    const coverage = (distance, center, width) => smooth(clamp((center + width - distance) / (2 * width), 0, 1));
+    const blend = (i, tx, x, y, weight, br, wetR = 1, wetG = 1, wetB = 1) => {
+      if (weight <= 0) return;
+      const ti = (((y * tx.scale) % tx.h) * tx.w + (x * tx.scale) % tx.w) * 4;
+      const r = (tx.c[0] + (tx.d[ti] * tx.kr - tx.c[0]) * tx.con) * br * wetR;
+      const g = (tx.c[1] + (tx.d[ti + 1] * tx.kg - tx.c[1]) * tx.con) * br * wetG;
+      const b = (tx.c[2] + (tx.d[ti + 2] * tx.kb - tx.c[2]) * tx.con) * br * wetB;
+      d[i] += (r - d[i]) * weight;
+      d[i + 1] += (g - d[i + 1]) * weight;
+      d[i + 2] += (b - d[i + 2]) * weight;
+    };
     for (let y = 0; y < ph; y++) {
       const wy = py0 + y, gy = y >> 2;
       const fy = (y & 3) / 4;
@@ -580,28 +602,17 @@ const R = {
         const k = gy * gw + (x >> 2);
         const sx = Math.floor((wx + jx[k]) / TILE), sy = Math.floor((wy + jy[k]) / TILE);
         let t = m.get(sx, sy);
-        const tTrue = m.terr[Math.floor(wy / TILE) * m.W + Math.floor(wx / TILE)];
-        if (tTrue === T.BRIDGE || tTrue === T.HOUSE || t === T.BRIDGE || t === T.HOUSE) t = tTrue;
-        if (t === T.HOUSE) t = T.GRASS;
-        // дорога — по плавной оси; на срезанных углах проступает прежняя земля
-        if (this.roadSegGrid && tTrue !== T.BRIDGE && tTrue !== T.HOUSE && t !== T.BRIDGE) {
-          const rl = this.roadSegGrid[Math.floor(wy / TILE) * m.W + Math.floor(wx / TILE)];
-          if (rl) {
-            const dr = this.roadDist(wx / TILE, wy / TILE, rl) + jx[k] * 0.022 - jy[k] * 0.012;
-            if (dr < 1.02) t = T.ROAD;
-            else if (t === T.ROAD) { t = m.terrPre ? m.terrPre[sy * m.W + sx] : T.GRASS; if (t === T.ROAD || t === T.HOUSE) t = T.GRASS; }
-          }
-        }
-        // река и берег — по плавной линии русла, а не по клеткам
-        if (m.hasRiver && tTrue !== T.BRIDGE && t !== T.BRIDGE) {
-          const rd = Math.abs(wx / TILE - m.riverX(wy / TILE)) + jx[k] * 0.03 + jy[k] * 0.015;
-          if (rd < 4.4) {
-            if (rd < 2.3) { if (tTrue !== T.ROAD) t = T.WATER; }
-            else if (rd < 3.35) { if (tTrue !== T.ROAD) t = T.SAND; }
-            else if (t === T.WATER || t === T.SAND) t = (tTrue === T.WATER || tTrue === T.SAND) ? T.GRASS : tTrue;
-          }
-        }
-        if (t < 0 || !L[t]) t = T.GRASS;
+        const tile = m.idx(Math.floor(wx / TILE), Math.floor(wy / TILE));
+        const tTrue = m.terr[tile];
+        if (tTrue === T.HOUSE || t === T.HOUSE) t = T.GRASS;
+        const road = this.roadSegGrid?.[tile];
+        const roadAlpha = road && tTrue !== T.HOUSE
+          ? coverage(this.roadDist(wx / TILE, wy / TILE, road) + jx[k] * 0.017 - jy[k] * 0.012, 1.02, 0.23) : 0;
+        if (t === T.ROAD && road) t = m.inb(sx, sy) ? (m.terrPre?.[m.idx(sx, sy)] ?? T.GRASS) : T.GRASS;
+        if (t === T.FOREST || t === T.RUBBLE ||
+            (m.hasRiver && (t === T.WATER || t === T.SAND || t === T.BRIDGE))) t = T.GRASS;
+        if (!L[t]) t = T.GRASS;
+        const rd = m.hasRiver ? Math.abs(wx / TILE - m.riverX(wy / TILE)) + jx[k] * 0.019 + jy[k] * 0.012 : Infinity;
         // билинейно по сетке 4px
         const fx = (x & 3) / 4, k1 = k + 1, k2 = k + gw, k3 = k2 + 1;
         const lerp4 = (a) => (a[k] * (1 - fx) + a[k1] * fx) * (1 - fy) + (a[k2] * (1 - fx) + a[k3] * fx) * fy;
@@ -610,7 +621,7 @@ const R = {
         let u = wx, v = wy;
         const fdir = t === T.FIELD ? m.fieldDir[sy * m.W + sx] : 0;
         if (fdir) { u = wy; v = wx; }
-        const ti = ((v % tx.h) * tx.w + (u % tx.w)) * 4;
+        const ti = (((v * tx.scale) % tx.h) * tx.w + (u * tx.scale) % tx.w) * 4;
         let br = 0.8 + l * 0.42;
         const cc = tx.c, cn = tx.con;
         let r, g, b;
@@ -656,6 +667,21 @@ const R = {
         }
         const i = (y * pw + x) * 4;
         d[i] = r * br; d[i + 1] = g * br; d[i + 2] = b * br; d[i + 3] = 255;
+        const light = 0.8 + l * 0.42;
+        blend(i, L[T.FOREST], wx, wy, smooth(clamp((lerp4(forest) - 0.25) / 0.54, 0, 1)), light * (0.92 - f * 0.12));
+        blend(i, L[T.RUBBLE], wx, wy, smooth(clamp((lerp4(rubble) - 0.22) / 0.52, 0, 1)), light);
+        blend(i, L[T.ROAD], wx, wy, roadAlpha, light * (1 - f * 0.28));
+        if (rd < 3.65) {
+          const wet = clamp((w - 0.25) * 1.6, 0, 1);
+          blend(i, L[T.SAND], wx, wy, coverage(rd, 3.35, 0.27), light, 1 - wet * 0.38, 1 - wet * 0.34, 1 - wet * 0.3);
+          const waterAlpha = coverage(rd, 2.3, 0.19);
+          const water = L[T.WATER], j = ((wy % water.h) * water.w + wx % water.w) * 4;
+          const dl = ((water.d[j] + water.d[j + 1] * 2 + water.d[j + 2]) * 0.25 - water.ml) * water.con;
+          const deep = clamp((w - 0.55) * 2.4, 0, 1), edge = clamp(1 - Math.abs(w - 0.5) * 8, 0, 1);
+          d[i] += (((water.c[0] + dl) * (1 - deep * 0.45) + 10 * deep + edge * 30) * (0.95 + l * 0.1) - d[i]) * waterAlpha;
+          d[i + 1] += (((water.c[1] + dl) * (1 - deep * 0.38) + 12 * deep + edge * 32) * (0.95 + l * 0.1) - d[i + 1]) * waterAlpha;
+          d[i + 2] += (((water.c[2] + dl) * (1 - deep * 0.25) + 16 * deep + edge * 30) * (0.95 + l * 0.1) - d[i + 2]) * waterAlpha;
+        }
       }
     }
   },
@@ -753,7 +779,7 @@ const R = {
     while (m.dirtyRects.length) {
       const [x, y, w, h] = m.dirtyRects.pop();
       this.removeTreesIn(x, y, w, h);
-      this.paintRegion(x, y, w, h);
+      this.paintRegion(x - 1, y - 1, w + 2, h + 2);
       this.reliefDirty = true;
       this.paintMini();
     }
