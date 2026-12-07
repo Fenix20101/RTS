@@ -1554,40 +1554,86 @@ const R = {
 
   drawFortification(ctx, p, x, y) {
     const wood = p.k === 'log_bunker';
+    const stage = this.houseDamageStage(p);
     const angle = p.facing * Math.PI / 4, c = Math.cos(angle), s = Math.sin(angle);
     const point = (f, l) => [x + f * c - l * s, y + f * s + l * c];
-    const shape = (front, back, width, bevel) =>
-      [[front,-width+bevel], [front,width-bevel], [front-bevel,width],
-       [back,width], [back,-width], [front-bevel,-width]].map(([f,l]) => point(f,l));
-    const top = wood ? [111, 106, 73] : [157, 151, 134];
-    const side = wood ? [113, 82, 55] : [132, 127, 114];
-    const stage = this.houseDamageStage(p);
-    if (p.destroyed) {
-      this.prism(ctx, shape(9, -10, 10, 4), 0, 3, side, [75, 66, 54]);
-      return;
-    }
-    const h = wood ? 7 : 9;
-    this.prism(ctx, shape(11,-12,12,3), 0, 2, [95, 88, 63], [76, 67, 49]);
-    this.prism(ctx, shape(9,-10,10,2.4), 2, h, top, side);
-    if (wood) {
-      for (const z of [3.1, 4.7, 6.3]) {
-        this.prism(ctx, shape(9.18,-10.18,10.18,2.4), z, z + 0.32,
-                   [112, 90, 60], [83, 61, 43], 1, false);
+    const project = ([f, l, z]) => ISO(...point(f, l), z);
+    const ring = (front, back, w, z) => [
+      [front, -w * 0.62, z], [front, w * 0.62, z], [front - 2, w * 0.9, z],
+      [front - 5, w, z], [back + 4, w, z], [back, w * 0.7, z],
+      [back, -w * 0.7, z], [back + 4, -w, z], [front - 5, -w, z], [front - 2, -w * 0.9, z],
+    ];
+    const seed = RNG(157 + p.facing * 19 + (wood ? 365 : 0));
+    const face = (model, upper, lower, grain = 0) => {
+      const pts = model.map(project);
+      this.poly(ctx, pts);
+      const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+      const left = Math.min(...xs), right = Math.max(...xs);
+      const top = Math.min(...ys), bottom = Math.max(...ys);
+      const shade = ctx.createLinearGradient(0, top, 0, bottom + 0.01);
+      shade.addColorStop(0, upper); shade.addColorStop(1, lower);
+      ctx.fillStyle = shade; ctx.fill();
+      if (!grain) return;
+      ctx.save(); ctx.clip();
+      for (let n = 0; n < grain; n++) {
+        const px = left + seed() * (right - left), py = top + seed() * (bottom - top);
+        ctx.fillStyle = seed() > 0.48 ? 'rgba(230,220,181,0.19)' : 'rgba(25,23,14,0.25)';
+        ctx.fillRect(px, py, 0.24 + seed() * 1.0, 0.20 + seed() * 0.42);
+      }
+      ctx.restore();
+    };
+    const shell = (base, roof, wallTop, wallBase, roofTop, roofBase, grain) => {
+      for (let i = 0; i < base.length; i++) {
+        const j = (i + 1) % base.length;
+        const [ax, ay] = point(...base[i]), [bx, by] = point(...base[j]);
+        if (by - ay - (bx - ax) < 0.001) continue;
+        face([base[i], base[j], roof[j], roof[i]], wallTop, wallBase, grain);
+      }
+      face(roof, roofTop, roofBase, grain * 3);
+    };
+    ctx.save();
+    const [sx, sy] = ISO(x, y);
+    const shadow = ctx.createRadialGradient(sx, sy + 2, 4, sx, sy + 2, 24);
+    shadow.addColorStop(0, 'rgba(27,24,16,0.55)'); shadow.addColorStop(1, 'rgba(27,24,16,0)');
+    ctx.fillStyle = shadow;
+    ctx.beginPath(); ctx.ellipse(sx, sy + 2, 24, 11, 0, 0, Math.PI * 2); ctx.fill();
+    if (stage === 3) {
+      shell(ring(11,-12,12,0), ring(9,-9,10,2), '#706552', '#3f392d', '#867963', '#554d3c', 13);
+      for (let i = 0; i < 13; i++) {
+        const f = -10 + seed() * 19, l = -9 + seed() * 18, h = 2 + seed() * 2;
+        face([[f,l,h], [f+2.7,l-0.8,h+0.65], [f+3.1,l+0.9,h], [f+0.5,l+1.4,h-0.25]],
+             wood ? '#8a6c45' : '#9d9586', '#514634');
+      }
+    } else if (wood) {
+      shell(ring(10,-15,14,0.4), ring(8,-7,8,7.7),
+            '#69653d', '#363323', '#85784b', '#4b4d2e', 24);
+      if (c + s > 0.001) {
+        for (let i = 0; i < 5; i++) {
+          const z = 0.8 + i * 1.28;
+          face([[9,-5.7,z], [9,5.7,z], [9,6.1,z+1.24], [9,-6.2,z+1.24]],
+               i % 2 ? '#a28455' : '#8f7047', '#493924', 14);
+        }
+        face([[9.06,-3.8,3.8],[9.06,3.8,3.8],[9.06,3.8,5.1],[9.06,-3.8,5.1]], '#151511', '#272216');
+      }
+    } else {
+      shell(ring(12,-13,13,0), ring(10,-10,11,2),
+            '#737254', '#3d402c', '#858368', '#565940', 11);
+      shell(ring(10,-10,10.6,1.3), ring(9.3,-9.6,10.1,8.5),
+            '#9c9887', '#56574d', '#a8a594', '#777a64', 19);
+      shell(ring(9.3,-9.6,10.1,8.5), ring(7.7,-8.7,9,10.1),
+            '#b9b3a2', '#827e70', '#a5a18e', '#828774', 17);
+      if (c + s > 0.001) {
+        face([[9.83,-5,3.1],[9.83,5,3.1],[9.85,5.4,6.9],[9.85,-5.4,6.9]], '#5a574c', '#9d9581');
+        face([[9.90,-4.1,3.9],[9.90,4.1,3.9],[9.90,4.45,6.1],[9.90,-4.45,6.1]], '#4a483e', '#6d6654');
+        face([[9.94,-3.4,4.33],[9.94,3.4,4.33],[9.94,3.6,5.58],[9.94,-3.6,5.58]], '#161716', '#302e27');
       }
     }
-    this.prism(ctx, shape(9.6,-10.6,10.6,2.6), h, h + 1.7, top, side);
-    if (stage) {
-      this.prism(ctx, [point(-6, -3), point(2, -4), point(5, 0), point(-2, 4)], h + 1.7, h + 1.8,
-        stage === 2 ? [66, 60, 53] : [98, 89, 73], side);
+    if (stage === 1 || stage === 2) {
+      const h = wood ? 7.72 : 10.12, extent = stage === 2 ? 1.6 : 1;
+      face([[-5,-2,h], [-2,-3*extent,h], [3*extent,-1,h], [1,2.1*extent,h], [-3,1,h]],
+           '#5d5547', '#38342b', 14);
     }
-    if (c + s > 0.001) {
-      const slot = (z0, z1, width) => [[-width,z0],[width,z0],[width,z1],[-width,z1]]
-        .map(([l,z]) => ISO(...point(9.24,l), z));
-      this.poly(ctx, slot(4.0, h - 0.5, 5.0));
-      ctx.fillStyle = wood ? '#473527' : '#59564c'; ctx.fill();
-      this.poly(ctx, slot(4.8, h - 1.3, 4.15));
-      ctx.fillStyle = '#211e19'; ctx.fill();
-    }
+    ctx.restore();
   },
 
   houseDamageStage(b) {
