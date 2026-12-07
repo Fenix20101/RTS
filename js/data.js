@@ -52,6 +52,7 @@ const BASE = {
   atgun:  { cls: 'gun', hp: 100, speed: 0.35, vision: 9, turn: 0.9, size: [20, 14], ammo: 60, short: 'ПТО', stealth: 7 },
   howitzer:{cls: 'gun', hp: 120, speed: 0.25, vision: 7, turn: 0.6, size: [24, 16], ammo: 30, short: 'Габ' },
   truck:  { cls: 'veh', hp: 120, speed: 3.6, vision: 7,  turn: 2.2, size: [26, 12], short: 'Снб', supply: 600, truck: true },
+  transport: { cls: 'veh', hp: 120, speed: 1.4, vision: 7, turn: 1, accel: 0.45, size: [26, 12], short: 'Тр', capacity: 6, truck: true, transport: true },
   medic:  { cls: 'inf', name: 'Военный санитар', hp: 40, speed: 1.0, vision: 9, radius: 4, weapons: ['rifle'], short: 'Сан', supply: 80, medic: true },
 };
 
@@ -138,7 +139,8 @@ function unitTemplate(type, faction) {
   const b = BASE[type];
   const f = FACTION_UNITS[faction][type] || {};
   const t = Object.assign({ type, faction }, b, f);
-  t.armor = f.armor || { f: 0, s: 0, r: 0 };
+  if (t.transport) t.name = FACTION_UNITS[faction].truck.name + ' · транспорт';
+  t.armor = (t.transport ? FACTION_UNITS[faction].truck.armor : f.armor) || { f: 0, s: 0, r: 0 };
   const ws = [];
   if (t.gun) ws.push({ ...t.gun, ammo: t.ammo });
   const wkeys = f.weapons || b.weapons || [];

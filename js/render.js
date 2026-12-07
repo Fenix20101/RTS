@@ -1132,9 +1132,17 @@ const R = {
     const occ = this.occ; occ.fill(0);
     const units = [];
     for (const u of G.units) {
-      if (!u.alive || !(u.side === 'player' || u.visibleTo.player)) continue;
+      if (!u.deployed || !(u.side === 'player' || u.visibleTo.player)) continue;
       if (!this.inView(u.x, u.y, 30)) continue;
       units.push(u);
+      if (u.tpl.transport) {
+        const gun = u.passengers.find(v => v.cls === 'gun');
+        const sprite = gun && this.sprOf(gun);
+        if (sprite) {
+          const x = u.x - Math.cos(u.angle) * 22, y = u.y - Math.sin(u.angle) * 22;
+          add(x, y, x + y, () => this.blit(ctx, sprite.img, sprite.h[this.dirIdx(u.angle + Math.PI)], x, y));
+        }
+      }
       const tx = u.tileX, ty = u.tileY;
       for (let oy = 0; oy <= 2; oy++) for (let ox = 0; ox <= 2; ox++) {
         if (m.inb(tx + ox, ty + oy)) occ[(ty + oy) * m.W + tx + ox] = 1;
@@ -1154,7 +1162,14 @@ const R = {
       if (!G.explored[Math.floor(cy / TILE) * m.W + Math.floor(cx / TILE)]) continue;
       let hide = false;
       for (let y = b.y; y < b.y + b.h + 1 && !hide; y++) for (let x = b.x; x < b.x + b.w + 1; x++) if (occ[y * m.W + x]) { hide = true; break; }
-      add(cx, cy, cx + cy, () => this.drawHouse(ctx, b, hide));
+      add(cx, cy, cx + cy, () => {
+        this.drawHouse(ctx, b, hide);
+        if (b.passengers?.[0]?.side !== 'player') return;
+        const [x, y] = this.groundPoint(cx, cy);
+        ctx.fillStyle = '#d7e9bc';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText(String(b.passengers.length), x, y - 28);
+      });
     }
     const A = ASSETS.units;
     if (A && m.props) {
@@ -1217,7 +1232,7 @@ const R = {
       ctx.restore();
     }
     for (const u of G.selection) {
-      if (!u.alive) continue;
+      if (!u.deployed) continue;
       const r = u.cls === 'inf' ? 6 : u.radius + 5;
       ctx.strokeStyle = '#8cff6a'; ctx.lineWidth = 1.6;
       ctx.beginPath(); this.groundArc(ctx, u.x, u.y, r); ctx.stroke();
@@ -1748,7 +1763,7 @@ const R = {
     const F = this.frame(u.x, u.y, u.angle);
     const body = wreck ? WRECK_RGB : rgbOf(f.body), light = wreck ? [64, 60, 55] : rgbOf(f.light);
     const steel = wreck ? [30, 28, 26] : STEEL_RGB;
-    const crew = wreck ? 0 : Math.max(1, Math.ceil(3 * u.hp / u.maxHp));
+    const crew = wreck || u.needsCrew ? 0 : u.side === 'player' ? u.passengers.length : Math.max(1, Math.ceil(3 * u.hp / u.maxHp));
     const cpos = [[-8, -5], [-9, 5], [-13, 0]].slice(0, crew).map(([lx, ly]) => ({ p: F(lx, ly) }));
     const gd = u.x + u.y;
     const drawCrew = (front) => {
@@ -1802,7 +1817,7 @@ const R = {
     const f = FACTIONS[w.faction];
     this.fine = true;
     if (w.cls === 'gun') this.drawGun(ctx, fake, f, true);
-    else if (w.type === 'truck') this.drawTruck(ctx, fake, f, true);
+    else if ((w.type === 'truck' || w.type === 'transport')) this.drawTruck(ctx, fake, f, true);
     else this.drawTank(ctx, fake, f, true);
     this.fine = false;
   },

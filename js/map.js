@@ -409,6 +409,11 @@ class GameMap {
            this.nearestPassable(tx, ty, 'inf', Math.max(this.W, this.H), open);
   }
 
+  buildingAt(px, py) {
+    const x = Math.floor(px / TILE), y = Math.floor(py / TILE);
+    return this.inb(x, y) ? this.buildings[this.bld[this.idx(x, y)]] : undefined;
+  }
+
   damageBuilding(id, dmg) {
     const b = this.buildings[id];
     if (!b || b.destroyed) return false;
@@ -418,6 +423,7 @@ class GameMap {
       for (let yy = b.y; yy < b.y + b.h; yy++) for (let xx = b.x; xx < b.x + b.w; xx++) {
         this.set(xx, yy, T.RUBBLE); this.bld[this.idx(xx, yy)] = -1;
       }
+      evacuate(b, true);
       this.dirtyRects.push([b.x - 1, b.y - 1, b.w + 2, b.h + 2]);
       return true;
     }

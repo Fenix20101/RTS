@@ -212,7 +212,7 @@ const VIS = {
     const vis = G.vis[side];
     const isPlayer = side === 'player';
     for (const u of G.units) {
-      if (!u.alive || u.side !== side) continue;
+      if (!u.deployed || u.side !== side) continue;
       const ux = Math.floor(u.x / TILE), uy = Math.floor(u.y / TILE);
       const bonus = m.highGround[m.idx(ux, uy)] ? 3 : 0;
       const r = (u.vision + bonus) * (u.cls === 'inf' && u.suppression > 50 ? 0.7 : 1);
@@ -237,9 +237,9 @@ const VIS = {
       }
     }
     // обнаружение юнитов противника
-    const obs = G.units.filter(u => u.alive && u.side === side);
+    const obs = G.units.filter(u => u.deployed && u.side === side);
     for (const e of G.units) {
-      if (!e.alive || e.side === side) continue;
+      if (!e.deployed || e.side === side) continue;
       const ti = Math.floor(e.y / TILE) * W + Math.floor(e.x / TILE);
       let seen = vis[ti] === gen;
       if (seen) {
@@ -284,7 +284,7 @@ class Unit {
     this.holdFire = false; this.suppression = 0; this.lastFire = -99;
     this.visibleTo = { player: side === 'player', enemy: side === 'enemy' };
     this.lastSeen = { player: -99, enemy: -99 };
-    this.alive = true; this.moving = false; this.ai = null;
+    this.alive = true; this.inside = null; this.passengers = []; this.moving = false; this.ai = null;
     this.scanT = Math.random() * 0.4; this.stuckT = 0; this.stuckRef = { x, y }; this.repathN = 0;
     this.trackD = 0; this.kills = 0; this.group = 0; this.lastHitT = -99; this.lastAttacker = null;
     this.flash = 0; this.anim = Math.random() * 10; this.curSpd = 0;
@@ -312,6 +312,8 @@ class Unit {
     if (this.cls === 'gun') return this.type === 'howitzer' ? 8 : 6;
     return { light: 9, medium: 11, heavy: 13 }[this.type] || 8;
   }
+  get deployed() { return this.alive && !this.inside; }
+  get needsCrew() { return this.cls === 'gun' && this.side === 'player' && !this.passengers.length; }
   get tileX() { return Math.floor(this.x / TILE); }
   get tileY() { return Math.floor(this.y / TILE); }
   get isTank() { return this.hasTurret; }
@@ -353,16 +355,52 @@ class Unit {
     return !!this.path;
   }
   orderMove(x, y, amove = false) {
+    if (this.needsCrew) return;
     this.order = { type: amove ? 'amove' : 'move', x, y };
     for (const w of this.weapons) { w.target = null; w.point = null; }
     this.repathN = 0;
     this.setPath(x, y);
   }
+  orderBoard(host) {
+    if (this.needsCrew) return false;
+    const tow = this.tpl.transport && host.cls === 'gun';
+    if (!(tow ? canBoard(host, this) : canBoard(this, host))) return false;
+    this.stop();
+    this.order = { type: 'board', target: host, tow, retry: 0 };
+    return true;
+  }
+  boardStep(dt) {
+    const o = this.order, target = o.target;
+    const host = o.tow ? this : target, unit = o.tow ? target : this;
+    if (!canBoard(unit, host)) { this.stop(); return; }
+    const building = host.cls == null;
+    if (building ? besideBuilding(this.tileX, this.tileY, host) : dist(this, target) <= this.radius + target.radius + 9) {
+      this.stop();
+      unit.stop();
+      (host.passengers ??= []).push(unit);
+      unit.inside = host;
+      unit.visibleTo.player = unit.visibleTo.enemy = false;
+      G.selection.delete(unit);
+      return;
+    }
+    o.retry -= dt;
+    if (o.retry > 0) return;
+    o.retry = 0.8;
+    if (building) {
+      if (!this.path) {
+        const p = G.map.nearestPassable(this.tileX, this.tileY, 'inf', Math.max(G.map.W, G.map.H), (x, y) => besideBuilding(x, y, host));
+        if (p) this.setPath((p[0] + 0.5) * TILE, (p[1] + 0.5) * TILE);
+      }
+    } else if (!this.path || Math.hypot(target.x - o.x, target.y - o.y) > TILE / 3) {
+      o.x = target.x; o.y = target.y;
+      this.setPath(target.x, target.y);
+    }
+  }
   orderService(target) {
-    if (!target.alive || target.side !== this.side || target === this) return false;
+    if (!target.deployed || target.side !== this.side || target === this) return false;
     let provider;
-    if ((this.tpl.truck && !target.tpl.truck) || (this.tpl.medic && target.cls === 'inf' && target.hp < target.maxHp)) provider = this;
-    else if (this.cls === 'inf' && (target.tpl.truck || target.tpl.medic)) provider = target;
+    if ((this.type === 'truck' && !target.tpl.truck) || (this.tpl.medic && target.cls === 'inf' && target.hp < target.maxHp)) provider = this;
+    else if (this.cls === 'inf' && (target.type === 'truck' || target.tpl.medic)) provider = target;
     if (!provider) return false;
     this.stop();
     this.repathN = 0;
@@ -370,10 +408,12 @@ class Unit {
     return true;
   }
   orderAttack(target) {
+    if (this.needsCrew) return;
     this.order = { type: 'attack', target, repathT: 0, lx: target.x, ly: target.y };
     this.path = null;
   }
   orderFireGround(x, y) {
+    if (this.needsCrew) return;
     this.order = { type: 'fireground', x, y };
     this.path = null;
   }
@@ -384,7 +424,7 @@ class Unit {
 
   // ---------- обновление ----------
   update(dt) {
-    if (!this.alive || this.practiceTarget) return;
+    if (!this.deployed || this.practiceTarget || this.needsCrew) return;
     this.suppression = Math.max(0, this.suppression - 18 * dt);
     if (this.cls === 'inf') {
       if (this.proneT > 0) this.proneT -= dt; this.coverCD -= dt; this.brain(dt);
@@ -398,6 +438,7 @@ class Unit {
     if (this.flash > 0) this.flash -= dt;
     this.anim += dt;
     this.handleOrder(dt);
+    if (!this.deployed) return;
     this.moveStep(dt);
     this.combat(dt);
     if (this.cls === 'veh' && this.hp < this.maxHp * 0.3 && Math.random() < dt * 6) {
@@ -408,11 +449,13 @@ class Unit {
   handleOrder(dt) {
     const o = this.order;
     if (!o) return;
-    if (o.type === 'service') {
+    if (o.type === 'board') {
+      this.boardStep(dt);
+    } else if (o.type === 'service') {
       this.serviceStep(dt);
     } else if (o.type === 'attack') {
       const t = o.target;
-      if (!t.alive) { this.order = null; this.path = null; return; }
+      if (!t.deployed) { this.order = null; this.path = null; return; }
       const visible = t.visibleTo[this.side];
       if (visible) { o.lx = t.x; o.ly = t.y; }
       const d = Math.hypot(o.lx - this.x, o.ly - this.y);
@@ -485,14 +528,14 @@ class Unit {
     const o = this.order;
     const underFire = G.time - this.lastHitT < 3 || this.suppression > 20;
     if (underFire) this.proneT = Math.max(this.proneT, 3);
-    if (o && (o.type === 'move' || o.type === 'attack' || o.type === 'fireground' || o.type === 'face' || o.type === 'service')) { this.crawl = false; return; }   // прямой приказ важнее
+    if (o && (o.type === 'move' || o.type === 'attack' || o.type === 'fireground' || o.type === 'face' || o.type === 'service' || o.type === 'board')) { this.crawl = false; return; }   // прямой приказ важнее
     // 1. танк рядом и есть ПТ-граната — подползти и подорвать
     const atw = this.weapons.find(w => w.def.antitank && w.def.thrown && this.canUse(w));
     if (atw && !(o && o.type === 'assault')) {
       const reach = (this.side === 'player' ? 5 : 6.5) * TILE;
       let best = null, bd = reach;
       for (const e of G.units) {
-        if (!e.alive || e.cls !== 'veh' || e.side === this.side || !e.visibleTo[this.side]) continue;
+        if (!e.deployed || e.cls !== 'veh' || e.side === this.side || !e.visibleTo[this.side]) continue;
         if (Math.abs(e.x - this.x) > reach || Math.abs(e.y - this.y) > reach) continue;
         if (this.effectiveness(atw, e) < 0.5) continue;
         if (this.ai && this.ai.home && Math.hypot(e.x - this.ai.home.x, e.y - this.ai.home.y) > this.ai.leash + 5 * TILE) continue;
@@ -526,7 +569,7 @@ class Unit {
       else if (m.scrub && m.scrub[i] === 1) q = 1.5;
       if (!q) continue;
       let crowd = 0;
-      for (const u of G.units) if (u !== this && u.alive && u.cls === 'inf' && u.tileX === x && u.tileY === y) crowd++;
+      for (const u of G.units) if (u !== this && u.deployed && u.cls === 'inf' && u.tileX === x && u.tileY === y) crowd++;
       if (crowd >= 3) continue;
       let sc = Math.hypot(ox, oy) - q * 1.2 + crowd * 0.8;
       if (att && Math.hypot(cx - att.x, cy - att.y) < dAtt0 - 2 * TILE) sc += 3;   // не бежать навстречу огню
@@ -790,7 +833,7 @@ class Unit {
       const tgt = w.target;
       let px, py;
       if (tgt) {
-        if (!tgt.alive || !tgt.visibleTo[this.side]) { w.target = null; continue; }
+        if (!tgt.deployed || !tgt.visibleTo[this.side]) { w.target = null; continue; }
         px = tgt.x; py = tgt.y;
         const d = Math.hypot(px - this.x, py - this.y);
         if (d > w.def.range * TILE) { w.target = null; continue; }
@@ -837,7 +880,7 @@ class Unit {
     const maxR = this.maxRange();
     const cands = [];
     for (const e of G.units) {
-      if (!e.alive || e.side !== enemySide || !e.visibleTo[this.side]) continue;
+      if (!e.deployed || e.side !== enemySide || !e.visibleTo[this.side]) continue;
       if (Math.abs(e.x - this.x) > maxR || Math.abs(e.y - this.y) > maxR) continue;
       const d = dist(e, this);
       if (d <= maxR) cands.push([e, d]);
@@ -890,7 +933,7 @@ class Unit {
 
   fire(w, tgt, px, py) {
     const d = w.def;
-    if (!this.canUse(w)) return;
+    if (!this.deployed || this.needsCrew || !this.canUse(w)) return;
     if (w.ammo !== null) w.ammo--;
     if (d.burst) {
       if (w.burst <= 0) w.burst = d.burst;
@@ -980,7 +1023,7 @@ class Unit {
     const target = o.target;
     const provider = o.provider;
     const unit = provider === this ? target : this;
-    if (!target.alive || target.side !== this.side || !provider.canService(unit)) {
+    if (!target.deployed || target.side !== this.side || !provider.canService(unit)) {
       this.stop();
       return;
     }
@@ -1034,8 +1077,48 @@ class Unit {
 // ------------------------------------------------------------
 //  Урон
 // ------------------------------------------------------------
+function besideBuilding(x, y, b) {
+  const dx = Math.max(b.x - x, 0, x - b.x - b.w + 1);
+  const dy = Math.max(b.y - y, 0, y - b.y - b.h + 1);
+  return dx + dy === 1;
+}
+
+function canBoard(unit, host) {
+  if (!unit.deployed || unit === host) return false;
+  const riders = host.passengers || [];
+  if (host.cls == null) {
+    return !host.destroyed && unit.cls === 'inf' && riders.length < 6 && riders.every(u => u.side === unit.side);
+  }
+  if (!host.deployed || host.side !== unit.side) return false;
+  if (host.cls === 'gun') return unit.cls === 'inf' && !riders.length;
+  if (!host.tpl.transport) return false;
+  if (unit.cls === 'gun') return !riders.some(u => u.cls === 'gun');
+  return unit.cls === 'inf' && riders.filter(u => u.cls === 'inf').length < host.tpl.capacity;
+}
+
+function evacuate(host, forced = false) {
+  const riders = host.passengers;
+  if (!riders?.length) return;
+  const b = host.cls == null;
+  const tx = b ? host.x + Math.floor(host.w / 2) : host.tileX;
+  const ty = b ? host.y + Math.floor(host.h / 2) : host.tileY;
+  for (const u of [...riders]) {
+    const map = G.map;
+    const p = map.nearestPassable(tx, ty, u.cls, forced ? Math.max(map.W, map.H) : 5, (x, y) =>
+      (b || x !== tx || y !== ty) && !G.units.some(v => v.deployed && v.tileX === x && v.tileY === y));
+    if (!p && !forced) continue;
+    riders.splice(riders.indexOf(u), 1);
+    u.inside = null;
+    const [x, y] = p || [tx, ty];
+    u.x = (x + 0.5) * TILE;
+    u.y = (y + 0.5) * TILE;
+    u.stop();
+  }
+  if (host.cls === 'gun' && host.needsCrew) host.stop();
+}
+
 function applyDamage(u, dmg, attacker) {
-  if (!u.alive || dmg <= 0) return;
+  if (!u.deployed || dmg <= 0) return;
   u.hp -= dmg;
   u.lastHitT = G.time;
   if (attacker && attacker.alive) u.lastAttacker = attacker;
@@ -1046,6 +1129,8 @@ function applyDamage(u, dmg, attacker) {
 function killUnit(u, attacker, how) {
   if (!u.alive) return;
   u.alive = false; u.hp = 0;
+  for (const rider of u.passengers) { rider.x = u.x; rider.y = u.y; }
+  evacuate(u, true);
   G.selection.delete(u);
   G.stats[u.side].lost++;
   if (attacker) { attacker.kills++; G.stats[attacker.side].kills++; }
@@ -1078,7 +1163,7 @@ function bulletLine(p) {
   const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
   const reach = L + 4 * TILE;   // пролёт за точку прицеливания
   for (const u of G.units) {
-    if (!u.alive || u.cls !== 'inf' || u === p.target || !p.owner || u.side === p.owner.side) continue;
+    if (!u.deployed || u.cls !== 'inf' || u === p.target || !p.owner || u.side === p.owner.side) continue;
     const rx = u.x - ax, ry = u.y - ay;
     const along = rx * dx + ry * dy;
     if (along < 8 || along > reach) continue;
@@ -1104,7 +1189,7 @@ function bloodFX(x, y, fx, fy) {
 
 function resolveAP(p) {
   const t = p.target, d = p.w;
-  if (!t || !t.alive) return;
+  if (!t || !t.deployed) return;
   if (t.cls === 'inf') {
     applyDamage(t, d.softDmg || d.dmg * 0.4, p.owner);
     return;
@@ -1131,7 +1216,7 @@ function resolveAP(p) {
 function explode(x, y, radius, dmg, pen, attacker, big) {
   const m = G.map;
   for (const u of G.units) {
-    if (!u.alive) continue;
+    if (!u.deployed) continue;
     const rr = radius + u.radius;
     if (Math.abs(u.x - x) > rr * 2 || Math.abs(u.y - y) > rr * 2) continue;
     const d = Math.hypot(u.x - x, u.y - y);
@@ -1210,7 +1295,7 @@ function impact(p) {
     return;
   }
   if (p.kind === 'bullet') {
-    if (p.hit && p.target && p.target.alive) {
+    if (p.hit && p.target && p.target.deployed) {
       const t = p.target;
       let dmg = d.dmg * rand(0.8, 1.2);
       if (t.cls === 'inf') dmg *= infBulletK(t);
@@ -1322,7 +1407,7 @@ const UG = new Map();
 function buildUnitGrid() {
   UG.clear();
   for (const u of G.units) {
-    if (!u.alive) continue;
+    if (!u.deployed) continue;
     const k = ((u.x / 48) | 0) * 1000 + ((u.y / 48) | 0);
     let a = UG.get(k); if (!a) UG.set(k, a = []);
     a.push(u);
@@ -1353,9 +1438,9 @@ function unitPenalty(u, fx, fy) {
 function separate(dt) {
   const m = G.map;
   for (const u of G.units) {
-    if (!u.alive) continue;
+    if (!u.deployed) continue;
     forNearUnits(u.x, u.y, 40, v => {
-      if (v.id <= u.id || !v.alive) return;
+      if (v.id <= u.id || !v.deployed) return;
       const uV = u.cls !== 'inf', vV = v.cls !== 'inf';
       if ((uV && !vV && v.side !== u.side) || (vV && !uV && u.side !== v.side)) return;   // танк и вражеская пехота: давит
       const dx = v.x - u.x, dy = v.y - u.y;
@@ -1424,7 +1509,7 @@ function spawnUnit(type, side, tx, ty, angle, faction) {
   const cls = BASE[type].cls;
   const m = G.map;
   const x = Math.floor(tx), y = Math.floor(ty);
-  const occupied = cls === 'inf' ? new Set(G.units.filter(u => u.alive).map(u => m.idx(u.tileX, u.tileY))) : null;
+  const occupied = cls === 'inf' ? new Set(G.units.filter(u => u.deployed).map(u => m.idx(u.tileX, u.tileY))) : null;
   const safe = occupied ? m.infantrySpawnTile(x, y, occupied) : null;
   const p = safe || m.nearestPassable(x, y, cls, 10) || [tx, ty];
   const u = new Unit(type, side, (p[0] + 0.5) * TILE + rand(-3, 3), (p[1] + 0.5) * TILE + rand(-3, 3), angle, faction);

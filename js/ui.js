@@ -28,6 +28,7 @@ const UI = {
     mini.addEventListener('mousemove', e => { if (e.buttons & 1) this.onMini(e, false); });
     mini.addEventListener('contextmenu', e => { e.preventDefault(); this.onMini(e, true); });
     this.$('btn-amove').onclick = () => this.setMode('amove');
+    this.$('btn-exit').onclick = () => this.cmdExit();
     this.$('btn-stop').onclick = () => this.cmdStop();
     this.$('btn-hold').onclick = () => this.cmdHold();
     this.$('btn-fire').onclick = () => this.setMode('fire');
@@ -68,10 +69,18 @@ const UI = {
 
   // ---------------- мышь ----------------
   unitHeight(u) { return u.cls === 'inf' ? 6 : u.cls === 'gun' ? 5 : 7; },
+  buildingAtScreen(sx, sy) {
+    for (let height = 0; height <= 32; height += 8) {
+      const p = R.toWorld(sx, sy + height * R.cam.z);
+      const b = G.map.buildingAt(p.x, p.y);
+      if (b && G.explored[G.map.idx(Math.floor(p.x / TILE), Math.floor(p.y / TILE))]) return b;
+    }
+    return null;
+  },
   unitAt(sx, sy) {
     let best = null, bd = 1e9;
     for (const u of G.units) {
-      if (!u.alive) continue;
+      if (!u.deployed) continue;
       if (u.side === 'enemy' && !u.visibleTo.player) continue;
       const p = R.toScreen(u.x, u.y, this.unitHeight(u));
       const r = ((u.cls === 'inf' ? 8 : u.radius * 1.1 + 6)) * R.cam.z + 3;
@@ -90,7 +99,7 @@ const UI = {
       this.drag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, shift: e.shiftKey, ctrl: e.ctrlKey };
     } else if (e.button === 2) {
       if (this.mode) { this.setMode(null); return; }
-      this.rightClick(w.x, w.y, e.ctrlKey, this.unitAt(e.clientX, e.clientY));
+      this.rightClick(w.x, w.y, e.ctrlKey, this.unitAt(e.clientX, e.clientY), this.buildingAtScreen(e.clientX, e.clientY));
     }
   },
   onMove(e) {
@@ -116,7 +125,7 @@ const UI = {
     if (dx > 5 || dy > 5) {
       const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
       const inBox = G.units.filter(u => {
-        if (!u.alive || u.side !== 'player') return false;
+        if (!u.deployed || u.side !== 'player') return false;
         const p = R.toScreen(u.x, u.y, this.unitHeight(u));
         return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
       });
@@ -130,17 +139,19 @@ const UI = {
         if (now - this.lastClick.t < 320 && this.lastClick.type === u.type) {
           // двойной клик — все такие же на экране
           for (const v of G.units) {
-            if (!v.alive || v.side !== 'player' || v.type !== u.type) continue;
+            if (!v.deployed || v.side !== 'player' || v.type !== u.type) continue;
             const p = R.toScreen(v.x, v.y);
             if (p.x > 0 && p.x < R.vw && p.y > 0 && p.y < R.vh) G.selection.add(v);
           }
         } else if (d.shift && G.selection.has(u)) G.selection.delete(u);
         else G.selection.add(u);
         this.lastClick = { t: now, type: u.type };
-      } else if (u) {
+      } else {
         this.inspect = u;
       }
     }
+    this.selectedBuilding = dx <= 5 && dy <= 5 && !G.selection.size && !this.inspect
+      ? this.buildingAtScreen(d.x0, d.y0) : null;
     if (G.selection.size) this.inspect = null;
     this.refreshInfo(true);
   },
@@ -179,9 +190,9 @@ const UI = {
     if (cv.style.cursor !== c) cv.style.cursor = c;
   },
 
-  selected() { return [...G.selection].filter(u => u.alive); },
+  selected() { return [...G.selection].filter(u => u.deployed); },
 
-  rightClick(wx, wy, ctrl, target) {
+  rightClick(wx, wy, ctrl, target, building = null) {
     const sel = this.selected();
     if (!sel.length) return;
     if (ctrl) { this.fireAt(sel, wx, wy); return; }
@@ -190,6 +201,12 @@ const UI = {
       for (const u of sel) if (u.bestWeaponFor(target)) { u.orderAttack(target); any = true; }
       if (any) { R.markers.push({ x: target.x, y: target.y, life: 1, color: '#ff5a40' }); AUDIO.play('radio', 0, 0, true); }
       return;
+    }
+    const host = target || building;
+    if (host) {
+      let boarding = false;
+      for (const u of sel) if (u.orderBoard(host)) boarding = true;
+      if (boarding) return;
     }
     if (target && target.side === 'player') {
       let ordered = false;
@@ -207,7 +224,7 @@ const UI = {
     let n = 0;
     for (const u of sel) {
       const w = u.weapons.find(w => w.def.main);
-      if (!w || !u.canUse(w)) continue;
+      if (u.needsCrew || !w || !u.canUse(w)) continue;
       u.orderFireGround(wx, wy); n++;
     }
     if (n) R.markers.push({ x: wx, y: wy, life: 1.2, color: '#ff8a40' });
@@ -234,6 +251,13 @@ const UI = {
     this.$('btn-fire').classList.toggle('active', m === 'fire');
     this.$('btn-face').classList.toggle('active', m === 'face');
     this.updateCursor();
+  },
+  cmdExit() {
+    const selected = this.selected();
+    for (const u of selected) evacuate(u);
+    const b = this.selectedBuilding;
+    if (!selected.length && b?.passengers?.[0]?.side === 'player') evacuate(b);
+    this.refreshInfo(true);
   },
   cmdStop() { for (const u of this.selected()) u.stop(); },
   // лечь / встать: повторный приказ снимает его, пехота снова действует по обстановке
@@ -284,6 +308,7 @@ const UI = {
     if (G.over) return;
     if (k === 'KeyA') this.setMode('amove');
     else if (k === 'KeyF') this.setMode('fire');
+    else if (k === 'KeyU' && !e.ctrlKey) this.cmdExit();
     else if (k === 'KeyS' && !e.ctrlKey) this.cmdStop();
     else if (k === 'KeyH') this.cmdHold();
     else if (k === 'KeyZ') this.cmdStance('prone');
@@ -301,7 +326,7 @@ const UI = {
         for (const u of this.selected()) u.group = n;
         this.msg('Группа ' + n + ' назначена', 'info');
       } else {
-        const g = G.units.filter(u => u.alive && u.side === 'player' && u.group === n);
+        const g = G.units.filter(u => u.deployed && u.side === 'player' && u.group === n);
         if (!g.length) return;
         const now = performance.now();
         if (this.lastGroupKey.k === n && now - this.lastGroupKey.t < 400) {
@@ -378,7 +403,7 @@ const UI = {
       ctx.fillStyle = '#000'; ctx.font = 'bold 8px Arial'; ctx.fillText(f.id, x - 2.5, y + 3);
     }
     for (const u of G.units) {
-      if (!u.alive) continue;
+      if (!u.deployed) continue;
       if (u.side === 'enemy' && !u.visibleTo.player) continue;
       ctx.fillStyle = u.side === 'player' ? (G.selection.has(u) ? '#ffffff' : '#7dff5a') : '#ff4a3a';
       const s = u.cls === 'inf' ? 2 : 3;
@@ -400,9 +425,12 @@ const UI = {
     const key = sel.map(u => u.id).join(',') + '|' + (this.inspect ? this.inspect.id : '');
     if (!force && key !== this.lastInfoKey && !sel.length && !this.inspect) { /* nothing */ }
     this.lastInfoKey = key;
-    const anyFire = sel.some(u => u.weapons.some(w => w.def.main));
+    const anyFire = sel.some(u => !u.needsCrew && u.weapons.some(w => w.def.main));
     this.$('btn-fire').disabled = !anyFire;
     this.$('btn-amove').disabled = !sel.length;
+    const building = this.selectedBuilding;
+    const garrison = building?.passengers?.[0]?.side === 'player' ? building.passengers.length : 0;
+    this.$('btn-exit').disabled = !garrison && !sel.some(u => u.passengers.length);
     this.$('btn-stop').disabled = !sel.length;
     this.$('btn-hold').disabled = !sel.length;
     this.$('btn-hold').classList.toggle('active', sel.length > 0 && sel.every(u => u.holdFire));
@@ -412,8 +440,8 @@ const UI = {
     this.$('btn-stand').classList.toggle('active', inf.length > 0 && inf.every(u => u.stance === 'stand'));
     this.$('btn-face').disabled = !sel.some(u => u.cls !== 'inf');
     if (!sel.length) {
-      const u = this.inspect && this.inspect.alive && this.inspect.visibleTo.player ? this.inspect : null;
-      el.innerHTML = u ? this.unitCard(u) : `<div class="hint">ЛКМ — выбрать / рамка, ПКМ — идти или атаковать.<br>A — атака с ходу, F — огонь по площади, S — стоп, H — не стрелять.<br>Ctrl/Alt+1…9 — назначить группу. F1 — справка.</div>`;
+      const u = this.inspect && this.inspect.deployed && this.inspect.visibleTo.player ? this.inspect : null;
+      el.innerHTML = u ? this.unitCard(u) : building && !building.destroyed ? `<div class="cn">Гарнизон</div><div class="row">Бойцы в здании ${garrison} / 6</div>` : `<div class="hint">ЛКМ — выбрать / рамка, ПКМ — идти или атаковать.<br>A — атака с ходу, F — огонь по площади, S — стоп, H — не стрелять.<br>Ctrl/Alt+1…9 — назначить группу. F1 — справка.</div>`;
       if (u) this.drawPortraits(el);
       return;
     }
@@ -480,7 +508,7 @@ const UI = {
     if (u.order?.type === 'service') {
       status = u.order.provider.tpl.medic ? 'Лечение' : u.tpl.truck ? 'Обслуживание' : 'Пополнение боезапаса';
     } else if (u.order) {
-      status = { move: 'Движение', amove: 'Атака с ходу', attack: 'Атака цели', fireground: 'Огонь по площади', assault: 'Подбирается к технике', cover: 'Перебегает в укрытие', face: 'Разворот' }[u.order.type];
+      status = { move: 'Движение', amove: 'Атака с ходу', attack: 'Атака цели', fireground: 'Огонь по площади', assault: 'Подбирается к технике', cover: 'Перебегает в укрытие', face: 'Разворот', board: 'Идёт к месту посадки' }[u.order.type];
     }
     if (u.weapons.some(w => w.target)) status = 'Ведёт бой';
     if (u.suppression > 50) status += ', <span class="warn">подавлен</span>';
@@ -491,7 +519,9 @@ const UI = {
     html += `<div class="bar"><span style="width:${Math.round(hpk * 100)}%;background:${hpk > 0.6 ? '#62d14a' : hpk > 0.3 ? '#e5c43a' : '#e0442e'}"></span><em>${Math.ceil(u.hp)} / ${u.maxHp}</em></div>`;
     if (u.cls !== 'inf' && !u.tpl.truck) html += `<div class="row">Броня: лоб <b>${u.armor.f}</b> · борт <b>${u.armor.s}</b> · корма <b>${u.armor.r}</b> мм</div>`;
     if (u.tpl.medic) html += `<div class="row">Медприпасы <b>${Math.ceil(u.supply)} / ${u.maxSupply}</b> · ПКМ по раненому бойцу</div>`;
-    if (u.tpl.truck) html += `<div class="row">Запас снабжения: <b>${Math.round(u.supply)}</b> / ${u.maxSupply} · ПКМ по союзнику — пополнить боезапас или отремонтировать</div>`;
+    if (u.cls === 'gun') html += `<div class="row">Расчёт: ${u.needsCrew ? 'пусто · направьте пехоту через ПКМ' : 'на позиции'}</div>`;
+    if (u.tpl.transport) html += `<div class="row">Пехота ${u.passengers.filter(v => v.cls === 'inf').length} / ${u.tpl.capacity} · пушка ${u.passengers.some(v => v.cls === 'gun') ? 'на буксире' : 'нет'}</div>`;
+    if (u.type === 'truck') html += `<div class="row">Запас снабжения: <b>${Math.round(u.supply)}</b> / ${u.maxSupply} · ПКМ по союзнику — пополнить боезапас или отремонтировать</div>`;
     for (const w of u.weapons) {
       const d = w.def;
       html += `<div class="row w">• ${d.name}: дальн. ${d.range}${d.minRange ? ' (мин. ' + d.minRange + ')' : ''}, ${d.type === 'bullet' ? 'урон ' + d.dmg : 'пробитие ' + d.pen + ' мм'}${w.ammo !== null ? ` · ${d.main ? 'Снаряды' : d.type === 'bullet' ? 'Патроны' : 'Боезапас'} <b>${w.ammo} / ${d.ammo}</b>` : ''}</div>`;
