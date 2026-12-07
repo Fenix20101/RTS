@@ -1244,7 +1244,6 @@ const R = {
       add(t.x, t.y, t.x + t.y - (t.fallen === undefined ? 0 : TILE), () => this.drawTree(ctx, t, occ[t.ty * m.W + t.tx]));
     }
     for (const b of m.buildings) {
-      if (b.destroyed) continue;
       const cx = (b.x + b.w / 2) * TILE, cy = (b.y + b.h / 2) * TILE;
       if (!this.inView(cx, cy, 60)) continue;
       if (!G.explored[Math.floor(cy / TILE) * m.W + Math.floor(cx / TILE)]) continue;
@@ -1252,6 +1251,7 @@ const R = {
       for (let y = b.y; y < b.y + b.h + 1 && !hide; y++) for (let x = b.x; x < b.x + b.w + 1; x++) if (occ[y * m.W + x]) { hide = true; break; }
       add(cx, cy, cx + cy, () => {
         this.drawHouse(ctx, b, hide);
+        if (b.destroyed || b.hp <= 0) return;
         const occupied = b.passengers?.[0]?.side === 'player';
         const selected = UI.selectedBuilding === b && !G.selection.size;
         if (!occupied && !selected && b.hp >= b.maxHp) return;
@@ -1551,10 +1551,74 @@ const R = {
     ctx.globalAlpha = 1;
   },
 
+  houseDamageStage(b) {
+    if (b.destroyed || b.hp <= 0) return 3;
+    if (b.hp <= b.maxHp * 0.4) return 2;
+    return b.hp <= b.maxHp * 0.7 ? 1 : 0;
+  },
+
+  drawHouseDamage(ctx, b, stage) {
+    if (!stage) return;
+    const x = b.x * TILE + 2, y = b.y * TILE + 2;
+    const w = b.w * TILE - 4, h = b.h * TILE - 4;
+    const wood = !!ASSETS.pat.logs;
+    if (stage === 3) {
+      for (let i = 0; i < 16; i++) {
+        const px = x + w * (0.08 + 0.8 * hash2(b.x, b.y, 31 + i));
+        const py = y + h * (0.08 + 0.8 * hash2(b.y, b.x, 61 + i));
+        const length = i % 3 ? 5 + i % 5 : 12;
+        const wide = i % 3 ? 2 : 3.5;
+        const footprint = i % 2
+          ? [[px, py], [px + length, py], [px + length, py + wide], [px, py + wide]]
+          : [[px, py], [px + wide, py], [px + wide, py + length], [px, py + length]];
+        this.prism(ctx, footprint, 0, 1 + i % 3, wood ? [106, 82, 59] : [130, 113, 100],
+                   [61, 49, 39], ctx.globalAlpha, false);
+      }
+      this.prism(ctx, [[x+5,y+5], [x+10,y+5], [x+10,y+9], [x+5,y+9]], 0, 5,
+                 [128, 98, 79], [77, 58, 49], ctx.globalAlpha);
+      return;
+    }
+
+    // Пролом на освещённом скате или на скате над ближней стеной.
+    const roof = (u, v) => b.ridgeH
+      ? ISO(x + w * u, y + h * (0.5 + v * 0.5), 32 - 13 * v)
+      : ISO(x + w * (0.5 + v * 0.5), y + h * u, 32 - 13 * v);
+    const left = stage === 1 ? 0.29 : 0.12;
+    const right = stage === 1 ? 0.49 : 0.70;
+    const near = stage === 1 ? 0.69 : 0.94;
+    const far = stage === 1 ? 0.43 : 0.19;
+    const hole = [roof(left, far + 0.12), roof(left + 0.07, far), roof(right, far + 0.07),
+                  roof(right - 0.035, near), roof(left + 0.04, near - 0.08)];
+    this.poly(ctx, hole);
+    ctx.fillStyle = '#211b17'; ctx.fill();
+    ctx.strokeStyle = '#755943'; ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.save(); ctx.clip();
+    ctx.strokeStyle = '#9b7955'; ctx.lineWidth = 1.15;
+    for (let u = left + 0.05; u < right; u += 0.11) {
+      ctx.beginPath(); ctx.moveTo(...roof(u, far)); ctx.lineTo(...roof(u, near)); ctx.stroke();
+    }
+    ctx.restore();
+    if (stage === 2) {
+      const gap = [ISO(x+w*0.52, y+h, 18), ISO(x+w*0.76, y+h, 18),
+                   ISO(x+w*0.73, y+h, 11), ISO(x+w*0.76, y+h, 4),
+                   ISO(x+w*0.56, y+h, 3), ISO(x+w*0.57, y+h, 10)];
+      this.poly(ctx, gap);
+      ctx.fillStyle = '#211b17'; ctx.fill();
+      ctx.strokeStyle = '#8a6a4d'; ctx.lineWidth = 0.85; ctx.stroke();
+    }
+  },
+
   drawHouse(ctx, b, hide) {
+    const key = this.houseDamageStage(b);
+    if (key === 3) {
+      ctx.save();
+      ctx.globalAlpha = hide ? 0.45 : 1;
+      this.drawHouseDamage(ctx, b, key);
+      ctx.restore();
+      return;
+    }
     if (ASSETS.pat.wall && ASSETS.pat.roof) {
       // дом рисуется один раз в отдельный холст и дальше выводится картинкой
-      const dmg = b.hp / b.maxHp, key = dmg < 0.5 ? 1 : 0;
       if (!b._spr || b._sprKey !== key) {
         const X0 = b.x * TILE, Y0 = b.y * TILE, X1 = (b.x + b.w) * TILE, Y1 = (b.y + b.h) * TILE;
         const pts = [ISO(X0, Y0, 40), ISO(X1, Y0, 40), ISO(X0, Y1, 40), ISO(X1, Y1, 0), ISO(X0, Y1, 0), ISO(X1, Y0, 0)];
@@ -1566,6 +1630,7 @@ const R = {
         const g = c.getContext('2d');
         g.setTransform(S, 0, 0, S, -mx * S, -my * S);
         this.drawHouseTex(g, b, false);
+        this.drawHouseDamage(g, b, key);
         b._spr = c; b._sprKey = key; b._sprBox = [mx, my, Mx - mx, My - my];
       }
       ctx.globalAlpha = hide ? 0.45 : 1;
@@ -1625,7 +1690,8 @@ const R = {
     // труба
     const cx = X0 + (X1 - X0) * 0.7, cy = Y0 + (Y1 - Y0) * 0.35;
     this.prism(ctx, [[cx, cy], [cx + 4, cy], [cx + 4, cy + 4], [cx, cy + 4]], wallH + 6, top + 4, [70, 60, 55], [110, 92, 80]);
-    if (dmg < 0.5 && Math.random() < 0.05) spawnParticle('smoke', (X0 + X1) / 2, (Y0 + Y1) / 2, { z: top, vz: 12, size: 4, life: 2 });
+    this.drawHouseDamage(ctx, b, key);
+    if (key && Math.random() < 0.05) spawnParticle('smoke', (X0 + X1) / 2, (Y0 + Y1) / 2, { z: top, vz: 12, size: 4, life: 2 });
     ctx.globalAlpha = 1;
   },
 
