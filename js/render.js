@@ -1332,13 +1332,6 @@ const R = {
       const r = u.cls === 'inf' ? 6 : u.radius + 5;
       ctx.strokeStyle = '#8cff6a'; ctx.lineWidth = 1.6;
       ctx.beginPath(); this.groundArc(ctx, u.x, u.y, r); ctx.stroke();
-      if (u.path && u.pathI < u.path.length) {
-        ctx.strokeStyle = u.order && u.order.type === 'amove' ? 'rgba(255,120,90,0.45)' : 'rgba(150,255,120,0.4)';
-        ctx.setLineDash([4, 5]); ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(...this.groundPoint(u.x, u.y));
-        for (let i = u.pathI; i < u.path.length; i++) ctx.lineTo(...this.groundPoint(u.path[i].x, u.path[i].y));
-        ctx.stroke(); ctx.setLineDash([]);
-      }
       if (u.order && u.order.type === 'fireground') {
         ctx.strokeStyle = 'rgba(255,90,60,0.7)'; ctx.lineWidth = 1.5;
         ctx.beginPath(); this.groundArc(ctx, u.order.x, u.order.y, 2 * TILE); ctx.stroke();
