@@ -2215,6 +2215,40 @@ const R = {
       ctx.fill();
     }
   },
+  drawAirborneGrenade(ctx, p, x, y, progress) {
+    const faction = p.owner?.faction;
+    const antiTank = !!p.w?.antitank;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(progress * Math.PI * 4);
+    ctx.fillStyle = '#b28a5d';
+    if (faction === 'ger' || (faction === 'ussr' && antiTank)) {
+      ctx.fillRect(-3.1, -0.5, 3.8, 1);
+      ctx.fillStyle = '#465242';
+      ctx.fillRect(0.35, -1.35, 2.8, 2.7);
+      if (faction === 'ger' && antiTank) {
+        ctx.fillRect(0.65, -2.05, 2.05, 4.1);
+      }
+      ctx.fillStyle = '#829078';
+      ctx.fillRect(0.6, -1.28, 2.3, 0.45);
+    } else {
+      const long = antiTank ? 2.8 : 1.65;
+      ctx.fillStyle = faction === 'usa' ? '#5f6343' : '#495646';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, long, 1.29, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#242923';
+      if (!antiTank) {
+        ctx.fillRect(-0.88, -0.94, 0.34, 1.88);
+        ctx.fillRect(0.43, -1.03, 0.35, 2.06);
+        ctx.fillRect(-1.28, 0.12, 2.55, 0.33);
+      }
+      ctx.fillStyle = '#a1a48e';
+      ctx.fillRect(long - 0.1, -0.53, 0.8, 0.85);
+    }
+    ctx.restore();
+  },
+
   drawProjectiles(ctx) {
     ctx.save();
     ctx.lineCap = 'round';
@@ -2229,7 +2263,7 @@ const R = {
         const [gx, gy] = this.groundISO(p.x, p.y);
         ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(gx, gy, 2.5, 1.3, 0, 0, 7); ctx.fill();
         const [ax, ay] = this.groundISO(p.x, p.y, (p.z || 0) + 6 * (1 - k));
-        ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.arc(ax, ay, 1.8, 0, 7); ctx.fill();
+        this.drawAirborneGrenade(ctx, p, ax, ay, k);
         continue;
       }
       const dx = p.tx - p.sx, dy = p.ty - p.sy, l = Math.hypot(dx, dy) || 1;
