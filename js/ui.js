@@ -203,7 +203,7 @@ const UI = {
     if (target && target.side === 'enemy') {
       let any = false;
       for (const u of sel) if (u.bestWeaponFor(target)) { u.orderAttack(target); any = true; }
-      if (any) { R.markers.push({ x: target.x, y: target.y, life: 1, color: '#ff5a40' }); AUDIO.play('radio', 0, 0, true); }
+      if (any) R.markers.push({ x: target.x, y: target.y, life: 1, color: '#ff5a40' });
       return;
     }
     const host = target || building;
@@ -217,7 +217,6 @@ const UI = {
       for (const u of sel) if (u.orderService(target)) ordered = true;
       if (ordered) {
         R.markers.push({ x: target.x, y: target.y, life: 1, color: '#8cff6a' });
-        AUDIO.play('radio', 0, 0, true);
         return;
       }
     }

@@ -10,3 +10,14 @@
 | `rifle.wav` | [Sniper Shot, LeMudCrab](https://freesound.org/people/LeMudCrab/sounds/163460/) | Фактура выстрела винтовки. Модель в источнике не указана |
 | `cannon.wav` | [Tank Shots, qubodup](https://freesound.org/people/qubodup/sounds/239135/) | Фактура танковой и противотанковой пушки |
 | `howitzer.wav` | [Howitzer Artillery Gun Shot Sound Effect 02, qubodup](https://freesound.org/people/qubodup/sounds/161342/) | Фактура гаубичного выстрела |
+
+## Записи двигателей
+
+Для начала движения использованы короткие записи сохранившейся техники Второй мировой. Фрагменты обрезаны, переведены в моно, отфильтрованы и выровнены по громкости. У родственных игровых машин меняется высота звука.
+
+| Файл | Запись и автор | Лицензия на фрагмент | Использование |
+| --- | --- | --- | --- |
+| `engine-tiger.wav` | [Tiger Engine Start, автор не указан](https://commons.wikimedia.org/wiki/File:Tiger_Engine_Start.webm) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Tiger I, аналог для Pz.II «Luchs» и Pz.IV |
+| `engine-t34.wav` | [Taistelunäytös Lippujuhlan päivä 2014 18 T-34-85, MKFI](https://commons.wikimedia.org/wiki/File:Taistelun%C3%A4yt%C3%B6s_Lippujuhlan_p%C3%A4iv%C3%A4_2014_18_T-34-85.webm) | Общественное достояние | Т-34-85, аналог для ИС-2 |
+| `engine-sherman.wav` | [Sherman tank, rijden en manoeuvreren, Beeld en Geluid](https://commons.wikimedia.org/wiki/File:Sherman_tank,_rijden_en_manoeuvreren_-_SoundCloud_-_Beeld_en_Geluid.ogg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | M4A3 «Шерман», аналог для M5A1 и M26. Модификация записанного «Шермана» не указана |
+| `engine-cckw.wav` | [U.S. military trucks at the Vintage Race Days in Rastede, Jacek Rużyczka](https://commons.wikimedia.org/wiki/File:U.S._military_trucks_at_the_Vintage_Race_Days_in_Rastede.webm) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | GMC CCKW, аналог для Opel Blitz, ЗиС-5 и Т-70 |

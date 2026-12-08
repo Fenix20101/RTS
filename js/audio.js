@@ -3,9 +3,17 @@
 //  Звуковой микшер (Web Audio)
 // ============================================================
 
+// Recording and playback rate for each vehicle in the roster.
+const VEHICLE_STARTS = {
+  ger: { light: ['tiger', 1.24], medium: ['tiger', 1.12], heavy: ['tiger', 1], truck: ['cckw', 1.07] },
+  usa: { light: ['sherman', 1.16], medium: ['sherman', 1], heavy: ['sherman', 0.90], truck: ['cckw', 1] },
+  ussr: { light: ['cckw', 1.19], medium: ['t34', 1], heavy: ['t34', 0.87], truck: ['cckw', 0.94] },
+};
+
 const AUDIO = {
   ctx: null, master: null, muted: false, last: {}, noise: null,
   shotBus: null, shotVoices: 0, shotBanks: new Map(), shotRecordings: new Map(),
+  vehicleVoices: 0, vehicleRecordings: new Map(),
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
@@ -26,21 +34,62 @@ const AUDIO = {
       for (const name of new Set(Object.values(SHOT_PROFILES).map(profile => profile.recording))) {
         if (name) this.loadShotRecording(name);
       }
+      const vehicleClips = new Set(Object.values(VEHICLE_STARTS)
+        .flatMap(profiles => Object.values(profiles).map(([name]) => name)));
+      for (const name of vehicleClips) {
+        this.loadRecording(`engine-${name}`).then(buffer => {
+          if (buffer) this.vehicleRecordings.set(name, buffer);
+        });
+      }
     } catch (e) { this.ctx = null; }
   },
   toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.45; return this.muted; },
 
-  async loadShotRecording(name) {
+  async loadRecording(name) {
     try {
       const response = await fetch(`assets/audio/${name}.wav`);
-      if (!response.ok) return;
-      this.shotRecordings.set(name, await this.ctx.decodeAudioData(await response.arrayBuffer()));
-      for (const [id, profile] of Object.entries(SHOT_PROFILES)) {
-        if (profile.recording === name) this.shotBanks.delete(id);
-      }
+      if (response.ok) return await this.ctx.decodeAudioData(await response.arrayBuffer());
     } catch (e) {
-      // The procedural shot also works from file:// and without the recording.
+      // The game can keep running if a recording is unavailable.
     }
+    return null;
+  },
+
+  async loadShotRecording(name) {
+    const buffer = await this.loadRecording(name);
+    if (!buffer) return;
+    this.shotRecordings.set(name, buffer);
+    for (const [id, profile] of Object.entries(SHOT_PROFILES)) {
+      if (profile.recording === name) this.shotBanks.delete(id);
+    }
+  },
+
+  vehicleStart(unit) {
+    if (!this.ctx || this.ctx.state !== 'running' || this.muted) return;
+    const profile = VEHICLE_STARTS[unit.faction]?.[unit.tpl.truck ? 'truck' : unit.type];
+    if (!profile) return;
+    const [name, rate] = profile;
+    const buffer = this.vehicleRecordings.get(name);
+    const volume = this.vol(unit.x, unit.y);
+    if (!buffer || volume < 0.08 || this.vehicleVoices >= 8) return;
+
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate * (0.97 + Math.random() * 0.06);
+    const gain = this.ctx.createGain();
+    gain.gain.value = (unit.tpl.truck ? 0.25 : 0.34) * volume ** 1.4;
+    const pan = this.ctx.createStereoPanner();
+    const position = R.toScreen(unit.x, unit.y);
+    pan.pan.value = clamp((position.x / R.vw - 0.5) * 1.35, -0.75, 0.75);
+    source.connect(pan).connect(gain).connect(this.master);
+    this.vehicleVoices++;
+    source.onended = () => {
+      this.vehicleVoices--;
+      source.disconnect();
+      pan.disconnect();
+      gain.disconnect();
+    };
+    source.start();
   },
 
   fire(name, x, y, z) {

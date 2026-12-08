@@ -744,6 +744,11 @@ class Unit {
 
     // следы гусениц
     if (this.cls === 'veh') {
+      if (this.x !== startX || this.y !== startY) {
+        // Ignore brief stops during turns and path recalculation.
+        if (G.time - (this.lastDriveMotion ?? -Infinity) > 0.45) AUDIO.vehicleStart(this);
+        this.lastDriveMotion = G.time;
+      }
       this.trackD += (this.curSpd || 0) * dt;
       if (this.trackD > 5) { this.trackD = 0; if (typeof R !== 'undefined') R.decalTrack(this); }
       this.crush();
