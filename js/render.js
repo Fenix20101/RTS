@@ -1553,10 +1553,27 @@ const R = {
   },
 
   drawFortification(ctx, p, x, y) {
-    const wood = p.k === 'log_bunker';
     const stage = this.houseDamageStage(p);
+    const key = `${p.k}:${p.facing}:${stage}`;
+    this.fortificationSprites ??= new Map();
+    let sprite = this.fortificationSprites.get(key);
+    if (!sprite) {
+      sprite = document.createElement('canvas');
+      sprite.width = 432;
+      sprite.height = 252;
+      const paint = sprite.getContext('2d');
+      paint.setTransform(6, 0, 0, 6, 216, 144);
+      this.paintFortification(paint, p, stage);
+      this.fortificationSprites.set(key, sprite);
+    }
+    const [sx, sy] = ISO(x, y);
+    ctx.drawImage(sprite, sx - 36, sy - 24, 72, 42);
+  },
+
+  paintFortification(ctx, p, stage) {
+    const wood = p.k === 'log_bunker';
     const angle = p.facing * Math.PI / 4, c = Math.cos(angle), s = Math.sin(angle);
-    const point = (f, l) => [x + f * c - l * s, y + f * s + l * c];
+    const point = (f, l) => [f * c - l * s, f * s + l * c];
     const project = ([f, l, z]) => ISO(...point(f, l), z);
     const ring = (front, back, w, z) => [
       [front, -w * 0.62, z], [front, w * 0.62, z], [front - 2, w * 0.9, z],
@@ -1575,10 +1592,20 @@ const R = {
       ctx.fillStyle = shade; ctx.fill();
       if (!grain) return;
       ctx.save(); ctx.clip();
-      for (let n = 0; n < grain; n++) {
+      for (let n = 0; n < grain * 2; n++) {
         const px = left + seed() * (right - left), py = top + seed() * (bottom - top);
-        ctx.fillStyle = seed() > 0.48 ? 'rgba(230,220,181,0.19)' : 'rgba(25,23,14,0.25)';
-        ctx.fillRect(px, py, 0.24 + seed() * 1.0, 0.20 + seed() * 0.42);
+        const radius = 0.6 + seed() * 2.2;
+        const patch = ctx.createRadialGradient(px, py, 0, px, py, radius);
+        patch.addColorStop(0, seed() > 0.52 ? 'rgba(204,193,153,0.12)' : 'rgba(30,27,17,0.16)');
+        patch.addColorStop(1, 'rgba(80,73,55,0)');
+        ctx.fillStyle = patch;
+        ctx.fillRect(px - radius, py - radius, radius * 2, radius * 2);
+      }
+      for (let n = 0; n < grain * 12; n++) {
+        const px = left + seed() * (right - left), py = top + seed() * (bottom - top);
+        ctx.fillStyle = seed() > 0.48 ? 'rgba(230,220,181,0.13)' : 'rgba(25,23,14,0.21)';
+        const size = 0.10 + seed() * 0.31;
+        ctx.beginPath(); ctx.ellipse(px, py, size, size * 0.46, 0.2, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     };
@@ -1592,7 +1619,7 @@ const R = {
       face(roof, roofTop, roofBase, grain * 3);
     };
     ctx.save();
-    const [sx, sy] = ISO(x, y);
+    const [sx, sy] = ISO(0, 0);
     const shadow = ctx.createRadialGradient(sx, sy + 2, 4, sx, sy + 2, 24);
     shadow.addColorStop(0, 'rgba(27,24,16,0.55)'); shadow.addColorStop(1, 'rgba(27,24,16,0)');
     ctx.fillStyle = shadow;
@@ -1605,13 +1632,23 @@ const R = {
              wood ? '#8a6c45' : '#9d9586', '#514634');
       }
     } else if (wood) {
-      shell(ring(10,-15,14,0.4), ring(8,-7,8,7.7),
-            '#69653d', '#363323', '#85784b', '#4b4d2e', 24);
+      shell(ring(11,-16,15,0), ring(9,-12,12,2.1),
+            '#686347', '#464431', '#77734d', '#525039', 25);
+      shell(ring(9,-12,12,2.1), ring(8,-7,8,7.7),
+            '#82754a', '#524b31', '#8d8054', '#5e5d39', 28);
       if (c + s > 0.001) {
         for (let i = 0; i < 5; i++) {
           const z = 0.8 + i * 1.28;
           face([[9,-5.7,z], [9,5.7,z], [9,6.1,z+1.24], [9,-6.2,z+1.24]],
                i % 2 ? '#a28455' : '#8f7047', '#493924', 14);
+          for (let j = 0; j < 5; j++) {
+            const l = -5.3 + seed() * 8.8;
+            const height = z + 0.23 + seed() * 0.73;
+            const from = project([9.01, l, height]);
+            const to = project([9.01, l + 0.6 + seed() * 1.35, height]);
+            ctx.strokeStyle = 'rgba(56,39,23,0.33)'; ctx.lineWidth = 0.12;
+            ctx.beginPath(); ctx.moveTo(...from); ctx.lineTo(...to); ctx.stroke();
+          }
         }
         face([[9.06,-3.8,3.8],[9.06,3.8,3.8],[9.06,3.8,5.1],[9.06,-3.8,5.1]], '#151511', '#272216');
       }
