@@ -947,7 +947,8 @@ class Unit {
   hitChance(w, tgt) {
     const d = w.def;
     const dd = dist(this, tgt) / TILE;
-    let p = d.acc * (1 - 0.45 * dd / d.range);
+    const baseAccuracy = d.acc + (1 - d.acc) * 0.4;
+    let p = baseAccuracy * (1 - 0.3 * dd / d.range);
     if (tgt.cls === 'inf') p *= tgt.isProne() ? 0.55 : 0.75;
     else if (tgt.cls === 'gun') p *= 0.85;
     else p *= tgt.type === 'heavy' ? 1.1 : 1;
