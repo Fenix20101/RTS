@@ -960,6 +960,133 @@ def t34_1941(hr, tr, fac):
     return {'to': [0.83, 0], 'mr': end, 'mz': 2.05}
 
 
+def kv_hull(B, P, M, weld):
+    yo, tw = 1.65, 0.70
+    wheels = [(-2.44 + i * 0.96, 0.30, 0) for i in range(6)]
+    running_gear(B, P, M, yo, tw, wheels, (-3.00, 0.57, 0.35), (3.02, 0.60, 0.29),
+                 [(x, 0.98, 0.147) for x in (-1.88, 0.0, 1.89)], ww=0.53, thk=0.077, pitch=0.162)
+    B.hull('hull', [(x, s * w, z) for s in (-1, 1) for x, w, z in
+                   ((2.18, 1.15, 0.88), (2.18, 0.99, 0.41), (-2.89, 0.99, 0.38),
+                    (-3.30, 1.19, 0.92), (-3.30, 1.24, 1.17), (-3.18, 1.24, 1.37),
+                    (-2.95, 1.24, 1.52), (-2.72, 1.24, 1.64), (1.93, 1.24, 1.64),
+                    (2.10, 1.24, 1.36))], P, 0.023)
+    B.hull('lower_bow', [(x, s * w, z) for s in (-1, 1) for x, w, z in
+                        ((2.06, 0.99, 0.41), (2.70, 0.99, 0.41), (3.14, 0.99, 0.99),
+                         (2.67, 1.24, 1.22), (2.10, 1.24, 1.36), (2.06, 1.24, 0.89))], P, 0.018)
+    B.hull('driver_plate', [(x, y, z) for y in (-1.24, 1.24) for x, z in
+                           ((1.85, 1.34), (2.10, 1.36), (1.93, 1.66), (1.85, 1.66))], P, 0.015)
+    B.hull('driver_visor', [(x, y, z) for y in (-0.22, 0.22) for x, z in
+                           ((2.043, 1.48), (2.113, 1.48), (2.054, 1.595), (1.991, 1.595))],
+           P, 0.013)
+    B.box('vision_slit', 2.062, 2.079, -0.15, 0.15, 1.552, 1.576, M['dark'], 0.003)
+    mg_ball(B, P, M, 2.095, 0.58, 1.48)
+    headlight(B, M, 2.06, -0.76, 1.55, 0.088)
+    B.box('motor_cover', -2.13, -0.76, -0.46, 0.46, 1.639, 1.69, P, 0.025)
+    B.box('rear_screen', -2.68, -2.21, -0.70, 0.70, 1.641, 1.67, M['dark'], 0.017)
+    deck_louvres(B, P, -2.67, -2.22, -0.68, 0.68, 1.666, 8)
+    kit_weld(B, weld, (2.103, -1.20, 1.361), (2.103, 1.20, 1.361))
+    for s in (-1, 1):
+        B.box('fender_shelf', -2.78, 2.50, s * 1.08, s * 1.65, 1.219, 1.252, P, 0.009)
+        B.hull('front_fender', [(x, s * y, z + dz) for y in (1.06, 1.65)
+                               for x, z in ((2.48, 1.252), (2.84, 1.22), (3.18, 0.975))
+                               for dz in (-0.032, 0)], P, 0.009)
+        B.hull('rear_fender', [(x, s * y, z + dz) for y in (1.06, 1.65)
+                              for x, z in ((-2.75, 1.252), (-3.10, 1.15), (-3.36, 0.975))
+                              for dz in (-0.032, 0)], P, 0.009)
+        for x in (-2.32, -0.62, 1.28):
+            B.hull('fender_bracket', [(xx, s * y, z) for xx in (x - 0.016, x + 0.016)
+                                      for y, z in ((1.241, 1.248), (1.241, 1.43), (1.58, 1.248))],
+                   P, 0.004)
+        B.box('intake_shadow', -2.09, -0.84, s * 0.62, s * 1.03, 1.64, 1.66, M['dark'], 0.012)
+        y0, y1 = sorted((s * 0.63, s * 1.02))
+        deck_louvres(B, P, -2.07, -0.85, y0, y1, 1.663, 12)
+        B.tube('exhaust_shroud', (-2.72, s * 0.84, 1.598), (-3.16, s * 0.84, 1.42),
+               0.099, 0.086, P, 18)
+        B.tube('exhaust_tip', (-3.14, s * 0.84, 1.42), (-3.23, s * 0.84, 1.37),
+               0.068, 0.068, M['steel'], 16)
+        B.tube('tow_eye', (2.97, s * 0.79, 1.052), (3.07, s * 0.79, 1.101),
+               0.080, 0.063, P, 12)
+        kit_weld(B, weld, (-2.67, s * 1.229, 1.642), (1.85, s * 1.229, 1.642))
+    kit_box(B, P, M, -1.82, -0.88, 1.27, 1.58, 1.25, 1.50)
+    kit_box(B, P, M, -1.55, -0.65, -1.58, -1.27, 1.25, 1.50)
+
+
+def kv_chassis(hr):
+    P, cast = soviet_armor_materials()
+    M = mats()
+    M['link'], M['rubber'] = soviet_track_steel(), soviet_wheel_rubber()
+    weld = mat_paint('kv_weld', '#50563e', 0.73, 0.32, grime=0.24,
+                     armor=True, surface=(6.3, 0.29, 0.041))
+    kv_hull(Builder(hr, K), P, M, weld)
+    return P, cast, M, weld
+
+
+def kv1(hr, tr, fac):
+    # КВ-1 с гранёной сварной башней, музей «Прорыв блокады Ленинграда».
+    P, cast, M, weld = kv_chassis(hr)
+    T = Builder(tr, K)
+    zb, roof = 1.64, 2.47
+    foot = [(1.07, 0.45), (0.77, 0.93), (-0.62, 0.95), (-1.22, 0.73)]
+    top = [(1.01, 0.42), (0.64, 0.80), (-0.70, 0.82), (-1.11, 0.65)]
+    turret_seat(T, P, M, zb, zb + 0.135, 0.82)
+    T.hull('welded_turret', [(x, s * y, z) for s in (-1, 1) for outline, z in
+                            ((foot, zb + 0.088), (top, roof)) for x, y in outline], P, 0.021)
+    for s in (-1, 1):
+        kit_weld(T, weld, (0.64, s * 0.80, roof), (-0.70, s * 0.82, roof))
+        T.hull('side_visor', [(x, s * y, z) for x, z in
+                             ((-0.31, 2.18), (0.16, 2.18), (0.15, 2.29), (-0.31, 2.30))
+                             for y in (0.829, 0.896)], cast, 0.013)
+        for z in (1.94, 2.13, 2.33):
+            x = -1.22 + (z - 1.73) * 0.15
+            T.tube('bustle_fastener', (x, s * 0.58, z), (x - 0.035, s * 0.58, z),
+                   0.035, 0.031, P, 8)
+    T.hull('rounded_mantlet', [(x - d, y, z) for y, d in
+                              ((-0.57, 0.14), (-0.43, 0.028), (0.41, 0.028), (0.56, 0.14))
+                              for x, z in ((0.95, 1.92), (1.17, 1.94), (1.29, 2.08),
+                                           (1.27, 2.26), (1.13, 2.38), (0.97, 2.39))],
+           cast, 0.028, smooth_angle=43)
+    hatch(T, P, -0.63, 0.09, roof, 0.36, 0.049, name='roof_hatch')
+    T.tube('vent', (-0.37, -0.46, roof), (-0.37, -0.46, roof + 0.105), 0.15, 0.131, cast, 20)
+    kit_periscope(T, P, M, 0.42, -0.47, roof)
+    T.tube('rear_port', (-1.15, -0.33, 2.13), (-1.255, -0.33, 2.13), 0.103, 0.087, cast, 18)
+    end = barrel(T, P, M, 1.24, 2.19, 2.13, 0.089, 0.063)
+    return {'to': [0.48, 0], 'mr': end, 'mz': 2.13}
+
+
+def kv2(hr, tr, fac):
+    # Серийный КВ-2 с большой пониженной башней, экспонат ЦМВС.
+    P, cast, M, weld = kv_chassis(hr)
+    T = Builder(tr, K)
+    zb, shoulder, roof = 1.64, 2.94, 3.18
+    foot = [(1.13, 0.69), (0.91, 1.10), (-1.28, 1.10), (-1.40, 0.94)]
+    top = [(0.92, 0.62), (0.77, 1.02), (-1.25, 1.03), (-1.37, 0.91)]
+    turret_seat(T, P, M, zb, zb + 0.14, 0.89)
+    T.hull('tall_welded_turret', [(x, s * y, z) for s in (-1, 1)
+                                 for outline, z in ((foot, zb + 0.105), (foot, shoulder), (top, roof))
+                                 for x, y in outline], P, 0.019)
+    for s in (-1, 1):
+        kit_weld(T, weld, (0.77, s * 1.02, roof), (-1.25, s * 1.03, roof))
+        kit_weld(T, weld, (-1.278, s * 1.097, 1.78), (-1.278, s * 1.097, 2.93))
+        T.tube('side_vision_housing', (-0.17, s * 1.09, 2.48), (-0.17, s * 1.18, 2.48),
+               0.10, 0.082, cast, 14)
+    T.box('rear_door_reveal', -1.416, -1.389, -0.58, 0.57, 1.89, 2.83, M['dark'], 0.023)
+    T.box('rear_door', -1.453, -1.406, -0.55, 0.54, 1.926, 2.80, P, 0.019)
+    for z in (2.08, 2.64):
+        T.tube('rear_door_hinge', (-1.477, 0.565, z - 0.083), (-1.477, 0.565, z + 0.083),
+               0.046, 0.046, cast, 12)
+    T.tube('rear_door_handle', (-1.473, -0.39, 2.47), (-1.473, -0.17, 2.47), 0.021, 0.021, M['steel'], 8)
+    hatch(T, P, -0.72, 0.39, roof, 0.32, 0.05, name='roof_hatch')
+    T.tube('roof_vent', (-0.75, -0.37, roof), (-0.75, -0.37, roof + 0.07), 0.15, 0.13, cast, 22)
+    kit_periscope(T, P, M, 0.40, -0.43, roof)
+    T.hull('broad_mantlet', [(x - d, y, z) for y, d in
+                            ((-0.71, 0.13), (-0.55, 0), (0.55, 0), (0.71, 0.13))
+                            for x, z in ((1.10, 2.08), (1.27, 2.10), (1.44, 2.26),
+                                         (1.44, 2.60), (1.28, 2.79), (1.10, 2.83))],
+           cast, 0.027, smooth_angle=42)
+    end = barrel(T, P, M, 1.40, 1.72, 2.45, 0.134, 0.116)
+    return {'to': [0.48, 0], 'mr': end, 'mz': 2.45}
+
+
 def is2(hr, tr, fac):
     P, cast = soviet_armor_materials()
     M = mats()
@@ -2113,6 +2240,7 @@ VEHICLES = {
     'usa_light': ('tank', with_details(stuart)), 'usa_medium': ('tank', with_details(sherman)), 'usa_heavy': ('tank', with_details(pershing)),
     'ussr_light': ('tank', t70), 'ussr_medium': ('tank', with_details(t34)), 'ussr_heavy': ('tank', is2),
     'ussr_t34_1941': ('tank', t34_1941),
+    'ussr_kv1': ('tank', kv1), 'ussr_kv2': ('tank', kv2),
     'ger_truck': ('obj', opel_blitz), 'usa_truck': ('obj', gmc), 'ussr_truck': ('obj', zis5),
     'ger_atgun': ('obj', pak40), 'usa_atgun': ('obj', m1_57), 'ussr_atgun': ('obj', zis3),
     'ger_howitzer': ('obj', lefh18), 'usa_howitzer': ('obj', m2a1), 'ussr_howitzer': ('obj', m30),

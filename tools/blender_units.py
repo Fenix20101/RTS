@@ -916,6 +916,7 @@ def render_set(sc, root, prefix, catcher=True, n=None):
 
 def models():
     out = [('ussr_t34_1941', 'tank', 'ussr', None),
+           ('ussr_kv1', 'tank', 'ussr', None), ('ussr_kv2', 'tank', 'ussr', None),
            ('ger_pz2_f', 'tank', 'ger', None), ('ger_pz3_l', 'tank', 'ger', None),
            ('ger_pz4_f1', 'tank', 'ger', None)]
     for fac in ('ger', 'usa', 'ussr'):
