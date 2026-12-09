@@ -37,11 +37,11 @@ const MENU = {
       if (this.player === this.enemy) this.enemy = Object.keys(FACTIONS).find(k => k !== this.player);
       this.render();
     });
-    const roster = Object.keys(BASE).map(t => {
+    const roster = Object.keys(BASE).filter(t => !BASE[t].onlyFaction || [this.player, this.enemy].includes(BASE[t].onlyFaction)).map(t => {
       const base = BASE[t];
-      const p = FACTION_UNITS[this.player][t]?.name || base.name;
-      const e = FACTION_UNITS[this.enemy][t]?.name || base.name;
-      return `<tr><td>${{ rifle: 'Стрелок', smg: 'Автоматчик', mg: 'Пулемётчик', at: 'Противотанкист', sniper: 'Снайпер', light: 'Лёгкий танк', medium: 'Средний танк', heavy: 'Тяжёлый танк', atgun: 'ПТ-пушка', howitzer: 'Гаубица', truck: 'Снабжение' }[t] || base.name}</td><td>${p}</td><td>${e}</td></tr>`;
+      const p = FACTION_UNITS[this.player][t]?.name || base.name || '—';
+      const e = FACTION_UNITS[this.enemy][t]?.name || base.name || '—';
+      return `<tr><td>${{ rifle: 'Стрелок', smg: 'Автоматчик', mg: 'Пулемётчик', at: 'Противотанкист', sniper: 'Снайпер', light: 'Лёгкий танк', medium: 'Средний танк', t34_1941: 'Средний танк (ранний)', heavy: 'Тяжёлый танк', atgun: 'ПТ-пушка', howitzer: 'Гаубица', truck: 'Снабжение' }[t] || base.name}</td><td>${p}</td><td>${e}</td></tr>`;
     }).join('');
     document.getElementById('roster').innerHTML = `<tr><th></th><th>${FACTIONS[this.player].name}</th><th>${FACTIONS[this.enemy].name}</th></tr>` + roster;
   },

@@ -38,7 +38,8 @@ const TRAINING_RANGE = {
     this.targets = [];
     Object.keys(FACTIONS).forEach((faction, row) => {
       const y = RANGE_LANES[row];
-      Object.keys(BASE).forEach((type, i) => {
+      const roster = Object.keys(BASE).filter(type => !BASE[type].onlyFaction || BASE[type].onlyFaction === faction);
+      roster.forEach((type, i) => {
         const u = spawnUnit(type, 'player', 6 + (i % 4) * 4, y - 5 + Math.floor(i / 4) * 3, 0, faction);
         u.holdFire = true;
       });

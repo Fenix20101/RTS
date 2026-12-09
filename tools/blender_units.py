@@ -915,7 +915,7 @@ def render_set(sc, root, prefix, catcher=True, n=None):
 
 
 def models():
-    out = []
+    out = [('ussr_t34_1941', 'tank', 'ussr', None)]
     for fac in ('ger', 'usa', 'ussr'):
         for t in ('light', 'medium', 'heavy'):
             out.append((fac + '_' + t, 'tank', fac, t))

@@ -54,6 +54,7 @@ const BASE = {
   truck:  { cls: 'veh', hp: 120, speed: 3.6, vision: 7,  turn: 2.2, size: [26, 12], short: 'Снб', supply: 600, truck: true },
   transport: { cls: 'veh', hp: 120, speed: 1.4, vision: 7, turn: 1, accel: 0.45, size: [26, 12], short: 'Тр', capacity: 6, truck: true, transport: true },
   medic:  { cls: 'inf', name: 'Военный санитар', hp: 40, speed: 1.0, vision: 9, radius: 4, weapons: ['rifle'], short: 'Сан', supply: 80, medic: true },
+  t34_1941: { cls: 'veh', hp: 330, speed: 1.5, vision: 9, turn: 0.75, turretTurn: 0.5, size: [27, 16], short: 'Т-34', onlyFaction: 'ussr' },
 };
 
 // пушки техники: генерируются в makeGun
@@ -105,6 +106,7 @@ const FACTION_UNITS = {
     sniper: { name: 'Снайпер' },
     light:  { name: 'Т-70', ammo: 70, coaxAmmo: 945, speed: 1.25, turn: 1.0, accel: 0.5, turretTurn: 0.35, armor: { f: 45, s: 15, r: 25 }, gun: makeGun('45-мм 20-К', { snd: 'twenty_k', range: 9, reload: 2.3, dmg: 55, pen: 50, softDmg: 28, softSplash: 0.6 }) },
     medium: { name: 'Т-34-85', ammo: 60, coaxAmmo: 1920, speed: 1.5, turn: 0.75, accel: 0.42, turretTurn: 0.5, armor: { f: 75, s: 45, r: 45 }, gun: makeGun('85-мм ЗИС-С-53', { snd: 'zis_s53', range: 10.5, reload: 4, dmg: 115, pen: 102 }) },
+    t34_1941: { name: 'Т-34 обр. 1941 г.', ammo: 55, coaxAmmo: 1920, accel: 0.42, armor: { f: 45, s: 45, r: 45 }, gun: makeGun('76-мм Ф-34', { snd: 'zis3' }) },
     heavy:  { name: 'ИС-2', ammo: 28, coaxAmmo: 2331, speed: 0.9, turn: 0.45, accel: 0.22, turretTurn: 0.3, hp: 540, armor: { f: 120, s: 90, r: 60 }, gun: makeGun('122-мм Д-25Т', { snd: 'd25t', range: 11.5, reload: 8, dmg: 210, pen: 145, acc: 0.6, softDmg: 70, softSplash: 1.5 }) },
     atgun:  { name: 'ЗиС-3', armor: { f: 10, s: 0, r: 0 }, gun: makeGun('76-мм ЗиС-3', { snd: 'zis3', range: 10.5, reload: 2.8, dmg: 100, pen: 88, acc: 0.65 }) },
     howitzer:{name: 'М-30 122-мм', armor: { f: 6, s: 0, r: 0 }, gun: makeHowitzer('122-мм М-30', { snd: 'm30', dmg: 165, splash: 2.4, reload: 8 }) },
@@ -138,7 +140,7 @@ function weaponCopy(key, faction) {
 const TANK_COAX_MUZZLES = {
   ger:  { light: [5.53, 0.62, 8.09], medium: [4.95, 1.11, 9.37], heavy: [5.97, 1.55, 10.17] },
   usa:  { light: [4.20, 0.80, 8.22], medium: [4.55, 1.50, 10.12], heavy: [5.78, 1.77, 9.81] },
-  ussr: { light: [3.49, 1.06, 7.07], medium: [5.79, 1.15, 8.75], heavy: [6.85, 1.77, 9.64] },
+  ussr: { light: [3.49, 1.06, 7.07], medium: [5.79, 1.15, 8.75], heavy: [6.85, 1.77, 9.64], t34_1941: [5.36, 1.15, 9.06] },
 };
 
 // Собрать полный шаблон юнита
@@ -157,7 +159,7 @@ function unitTemplate(type, faction) {
     if (mod && mod[k]) Object.assign(w, mod[k]);
     ws.push(w);
   }
-  if ((type === 'light' || type === 'medium' || type === 'heavy')) {
+  if (t.coaxAmmo) {
     ws.push({ ...WEAPONS.coax, key: 'coax', snd: INFANTRY_SHOTS[faction].coax, ammo: t.coaxAmmo, muzzle: TANK_COAX_MUZZLES[faction][type] });
   }
   t.weaponDefs = ws;

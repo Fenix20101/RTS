@@ -7,7 +7,7 @@
 const VEHICLE_STARTS = {
   ger: { light: ['tiger', 1.24], medium: ['tiger', 1.12], heavy: ['tiger', 1], truck: ['cckw', 1.07] },
   usa: { light: ['sherman', 1.16], medium: ['sherman', 1], heavy: ['sherman', 0.90], truck: ['cckw', 1] },
-  ussr: { light: ['cckw', 1.19], medium: ['t34', 1], heavy: ['t34', 0.87], truck: ['cckw', 0.94] },
+  ussr: { light: ['cckw', 1.19], medium: ['t34', 1], heavy: ['t34', 0.87], truck: ['cckw', 0.94], t34_1941: ['t34', 1] },
 };
 
 const AUDIO = {
