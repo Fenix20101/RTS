@@ -1021,22 +1021,43 @@ def kv_chassis(hr):
     return P, cast, M, weld
 
 
+def kv_hatch(T, P, M, x, y, z, radius):
+    T.tube('hatch_shadow', (x, y, z - 0.006), (x, y, z + 0.015),
+           radius + 0.023, radius + 0.023, M['dark'], 32)
+    T.tube('hatch_cover', (x, y, z + 0.011), (x, y, z + 0.057),
+           radius, radius - 0.027, P, 32, bevel=0.009)
+    T.tube('hatch_hinge', (x + radius * 0.84, y - 0.13, z + 0.035),
+           (x + radius * 0.84, y + 0.13, z + 0.035), 0.046, 0.046, P, 12)
+    grip = [(x - radius * 0.59, y + dy, z + dz)
+            for dy, dz in ((-0.09, 0.044), (-0.083, 0.096), (0.083, 0.096), (0.09, 0.044))]
+    for a, b in zip(grip, grip[1:]):
+        T.tube('hatch_grip', a, b, 0.013, 0.013, M['steel'], 8)
+
+
 def kv1(hr, tr, fac):
     # КВ-1 с гранёной сварной башней, музей «Прорыв блокады Ленинграда».
     P, cast, M, weld = kv_chassis(hr)
     T = Builder(tr, K)
     zb, roof = 1.64, 2.47
     foot = [(1.07, 0.45), (0.77, 0.93), (-0.62, 0.95), (-1.22, 0.73)]
-    top = [(1.01, 0.42), (0.64, 0.80), (-0.70, 0.82), (-1.11, 0.65)]
+    top = [(0.96, 0.40), (0.60, 0.78), (-0.67, 0.80), (-1.11, 0.64)]
     turret_seat(T, P, M, zb, zb + 0.135, 0.82)
     T.hull('welded_turret', [(x, s * y, z) for s in (-1, 1) for outline, z in
-                            ((foot, zb + 0.088), (top, roof)) for x, y in outline], P, 0.021)
+                            ((foot, zb + 0.088), (top, roof - 0.018)) for x, y in outline], P, 0.016)
+    T.hull('separate_roof_plate', [(x, s * y, z) for s in (-1, 1)
+                                   for z in (roof - 0.029, roof)
+                                   for x, y in top], P, 0.008)
     for s in (-1, 1):
-        kit_weld(T, weld, (0.64, s * 0.80, roof), (-0.70, s * 0.82, roof))
+        for a, b in zip(top, top[1:]):
+            kit_weld(T, weld, (a[0], s * a[1], roof - 0.021), (b[0], s * b[1], roof - 0.021))
         T.hull('side_visor', [(x, s * y, z) for x, z in
-                             ((-0.31, 2.18), (0.16, 2.18), (0.15, 2.29), (-0.31, 2.30))
-                             for y in (0.829, 0.896)], cast, 0.013)
-        for z in (1.94, 2.13, 2.33):
+                             ((-0.33, 2.18), (0.19, 2.18), (0.12, 2.28), (-0.29, 2.295))
+                             for y in (0.818, 0.897)], cast, 0.012)
+        T.box('visor_reveal', -0.22, 0.035, s * 0.895, s * 0.910, 2.202, 2.227, M['dark'], 0.004)
+        for x in (-0.277, 0.101):
+            T.tube('visor_fastener', (x, s * 0.891, 2.226), (x, s * 0.912, 2.226),
+                   0.023, 0.019, P, 8)
+        for z in (1.91, 2.055, 2.2, 2.345):
             x = -1.22 + (z - 1.73) * 0.15
             T.tube('bustle_fastener', (x, s * 0.58, z), (x - 0.035, s * 0.58, z),
                    0.035, 0.031, P, 8)
@@ -1045,9 +1066,18 @@ def kv1(hr, tr, fac):
                               for x, z in ((0.95, 1.92), (1.17, 1.94), (1.29, 2.08),
                                            (1.27, 2.26), (1.13, 2.38), (0.97, 2.39))],
            cast, 0.028, smooth_angle=43)
-    hatch(T, P, -0.63, 0.09, roof, 0.36, 0.049, name='roof_hatch')
-    T.tube('vent', (-0.37, -0.46, roof), (-0.37, -0.46, roof + 0.105), 0.15, 0.131, cast, 20)
+    kv_hatch(T, P, M, -0.48, 0.06, roof, 0.33)
+    T.tube('vent_mount', (0.47, 0.34, roof), (0.47, 0.34, roof + 0.037), 0.176, 0.176, P, 24)
+    T.tube('vent_dome', (0.47, 0.34, roof + 0.033), (0.47, 0.34, roof + 0.104),
+           0.156, 0.121, cast, 24, bevel=0.011)
     kit_periscope(T, P, M, 0.42, -0.47, roof)
+    for s in (-1, 1):
+        T.hull('roof_visor_hood', [(x, s * (0.68 + y), roof + z)
+                                  for x in (-0.59, -0.39)
+                                  for y, z in ((-0.07, 0.0), (0.056, 0.0), (0.037, 0.078))],
+               P, 0.012)
+    T.box('rear_roof_visor', -1.02, -0.86, -0.026, 0.154, roof, roof + 0.09, P, 0.013)
+    T.box('rear_roof_visor_glass', -1.028, -1.016, 0.005, 0.126, roof + 0.024, roof + 0.064, M['glass'], 0.002)
     T.tube('rear_port', (-1.15, -0.33, 2.13), (-1.255, -0.33, 2.13), 0.103, 0.087, cast, 18)
     end = barrel(T, P, M, 1.24, 2.19, 2.13, 0.089, 0.063)
     return {'to': [0.48, 0], 'mr': end, 'mz': 2.13}
@@ -1057,26 +1087,49 @@ def kv2(hr, tr, fac):
     # Серийный КВ-2 с большой пониженной башней, экспонат ЦМВС.
     P, cast, M, weld = kv_chassis(hr)
     T = Builder(tr, K)
-    zb, shoulder, roof = 1.64, 2.94, 3.18
+    zb, shoulder, roof = 1.64, 3.025, 3.18
     foot = [(1.13, 0.69), (0.91, 1.10), (-1.28, 1.10), (-1.40, 0.94)]
-    top = [(0.92, 0.62), (0.77, 1.02), (-1.25, 1.03), (-1.37, 0.91)]
+    top = [(0.96, 0.63), (0.79, 1.045), (-1.25, 1.051), (-1.37, 0.92)]
     turret_seat(T, P, M, zb, zb + 0.14, 0.89)
     T.hull('tall_welded_turret', [(x, s * y, z) for s in (-1, 1)
-                                 for outline, z in ((foot, zb + 0.105), (foot, shoulder), (top, roof))
+                                 for outline, z in ((foot, zb + 0.105), (foot, shoulder), (top, roof - 0.024))
                                  for x, y in outline], P, 0.019)
+    T.hull('separate_roof_plate', [(x, s * y, z) for s in (-1, 1)
+                                   for z in (roof - 0.034, roof)
+                                   for x, y in top], P, 0.010)
     for s in (-1, 1):
-        kit_weld(T, weld, (0.77, s * 1.02, roof), (-1.25, s * 1.03, roof))
+        for a, b in zip(top, top[1:]):
+            kit_weld(T, weld, (a[0], s * a[1], roof - 0.027), (b[0], s * b[1], roof - 0.027))
+        kit_weld(T, weld, (0.914, s * 1.099, 1.77), (0.914, s * 1.099, 3.015))
         kit_weld(T, weld, (-1.278, s * 1.097, 1.78), (-1.278, s * 1.097, 2.93))
-        T.tube('side_vision_housing', (-0.17, s * 1.09, 2.48), (-0.17, s * 1.18, 2.48),
-               0.10, 0.082, cast, 14)
-    T.box('rear_door_reveal', -1.416, -1.389, -0.58, 0.57, 1.89, 2.83, M['dark'], 0.023)
-    T.box('rear_door', -1.453, -1.406, -0.55, 0.54, 1.926, 2.80, P, 0.019)
+        T.tube('side_port_rim', (-0.17, s * 1.092, 2.48), (-0.17, s * 1.122, 2.48),
+               0.114, 0.11, P, 20)
+        T.tube('side_port_plug', (-0.17, s * 1.119, 2.48), (-0.17, s * 1.154, 2.48),
+               0.084, 0.076, cast, 18)
+        T.hull('side_visor_brow', [(x, s * y, z) for x in (-0.31, -0.03)
+                                  for y, z in ((1.096, 2.655), (1.174, 2.655),
+                                               (1.156, 2.702), (1.096, 2.727))],
+               P, 0.009)
+        T.box('side_visor_shadow', -0.27, -0.07, s * 1.118, s * 1.150, 2.642, 2.665, M['dark'], 0.004)
+    door = [(-0.56, 1.94), (0.51, 1.94), (0.56, 2.00), (0.56, 2.81),
+            (-0.56, 2.81)]
+    T.hull('rear_door_frame', [(x, y * 1.07, z + (z - 2.38) * 0.06)
+                              for x in (-1.433, -1.391) for y, z in door], M['dark'], 0.012)
+    T.hull('rear_door', [(x, y, z) for x in (-1.460, -1.416) for y, z in door], P, 0.012)
     for z in (2.08, 2.64):
-        T.tube('rear_door_hinge', (-1.477, 0.565, z - 0.083), (-1.477, 0.565, z + 0.083),
-               0.046, 0.046, cast, 12)
-    T.tube('rear_door_handle', (-1.473, -0.39, 2.47), (-1.473, -0.17, 2.47), 0.021, 0.021, M['steel'], 8)
-    hatch(T, P, -0.72, 0.39, roof, 0.32, 0.05, name='roof_hatch')
-    T.tube('roof_vent', (-0.75, -0.37, roof), (-0.75, -0.37, roof + 0.07), 0.15, 0.13, cast, 22)
+        T.box('rear_hinge_foot', -1.47, -1.41, 0.47, 0.675, z - 0.057, z + 0.057, P, 0.015)
+        T.tube('rear_door_hinge', (-1.489, 0.572, z - 0.086), (-1.489, 0.572, z + 0.086),
+               0.042, 0.042, cast, 12, bevel=0.006)
+    grip = [(-1.455, -0.410, 2.47), (-1.505, -0.389, 2.47),
+            (-1.505, -0.188, 2.47), (-1.455, -0.167, 2.47)]
+    for a, b in zip(grip, grip[1:]):
+        T.tube('rear_door_handle', a, b, 0.019, 0.019, M['steel'], 8)
+    T.tube('rear_cover', (-1.452, 0.05, 2.46), (-1.48, 0.05, 2.46), 0.102, 0.085, cast, 18)
+    kv_hatch(T, P, M, -0.67, 0.39, roof, 0.31)
+    T.tube('vent_mount', (-0.75, -0.37, roof), (-0.75, -0.37, roof + 0.031),
+           0.165, 0.165, P, 24)
+    T.tube('roof_vent', (-0.75, -0.37, roof + 0.027), (-0.75, -0.37, roof + 0.093),
+           0.147, 0.119, cast, 22, bevel=0.010)
     kit_periscope(T, P, M, 0.40, -0.43, roof)
     T.hull('broad_mantlet', [(x - d, y, z) for y, d in
                             ((-0.71, 0.13), (-0.55, 0), (0.55, 0), (0.71, 0.13))
