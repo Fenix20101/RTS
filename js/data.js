@@ -56,6 +56,7 @@ const BASE = {
   medic:  { cls: 'inf', name: 'Военный санитар', hp: 40, speed: 1.0, vision: 9, radius: 4, weapons: ['rifle'], short: 'Сан', supply: 80, medic: true },
   t34_1941: { cls: 'veh', hp: 330, speed: 1.5, vision: 9, turn: 0.75, turretTurn: 0.5, size: [27, 16], short: 'Т-34', onlyFaction: 'ussr' },
   pz2_f: { cls: 'veh', hp: 170, speed: 1.14, vision: 9, turn: 1.05, turretTurn: 0.39, size: [20, 10], short: 'Pz.II', onlyFaction: 'ger', tankTier: 'light', rosterLabel: 'Лёгкий танк (ранний)' },
+  pz3_l: { cls: 'veh', hp: 270, speed: 1.15, vision: 9, turn: 0.82, turretTurn: 0.46, size: [24, 13], short: 'Pz.III', onlyFaction: 'ger', tankTier: 'medium', rosterLabel: 'Средний танк (III L)' },
   pz4_f1: { cls: 'veh', hp: 285, speed: 1.03, vision: 9, turn: 0.75, turretTurn: 0.45, size: [26, 13], short: 'Pz.IV F1', onlyFaction: 'ger', tankTier: 'medium', rosterLabel: 'Средний танк (F1)' },
 };
 
@@ -83,6 +84,7 @@ const FACTION_UNITS = {
     light:  { name: 'Pz.II «Luchs»', ammo: 320, coaxAmmo: 1000, speed: 1.5, turn: 1.1, accel: 0.55, turretTurn: 0.35, armor: { f: 30, s: 20, r: 15 }, gun: makeGun('20-мм KwK 38', { snd: 'kwk38', range: 8, reload: 1.6, dmg: 16, pen: 28, burst: 4, gap: 0.22, softDmg: 14, softSplash: 0.4 }) },
     medium: { name: 'Pz.IV Ausf.H', ammo: 122, coaxAmmo: 2700, speed: 1.0, turn: 0.7, accel: 0.35, turretTurn: 0.45, armor: { f: 80, s: 30, r: 20 }, gun: makeGun('75-мм KwK 40', { snd: 'kwk40', range: 10.5, reload: 3.8, dmg: 110, pen: 105 }) },
     pz2_f: { name: 'Pz.II Ausf. F', ammo: 180, coaxAmmo: 900, accel: 0.48, armor: { f: 30, s: 16, r: 14 }, gun: makeGun('20-мм KwK 30', { snd: 'kwk38', range: 7.5, reload: 1.8, dmg: 15, pen: 24, burst: 3, gap: 0.25, softDmg: 13, softSplash: 0.35 }) },
+    pz3_l: { name: 'Pz.III Ausf. L', ammo: 72, coaxAmmo: 1800, accel: 0.40, armor: { f: 48, s: 28, r: 20 }, gun: makeGun('50-мм KwK 39', { snd: 'm6', range: 9.2, reload: 2.8, dmg: 67, pen: 67, softDmg: 30, softSplash: 0.65 }) },
     pz4_f1: { name: 'Pz.IV Ausf. F1', ammo: 80, coaxAmmo: 2000, accel: 0.37, armor: { f: 50, s: 30, r: 20 }, gun: makeGun('75-мм KwK 37', { snd: 'kwk40', range: 8.5, reload: 3.6, dmg: 78, pen: 52, softDmg: 53, softSplash: 1.25 }) },
     heavy:  { name: 'Tiger I', ammo: 94, coaxAmmo: 5100, speed: 0.85, turn: 0.5, accel: 0.22, turretTurn: 0.3, hp: 520, armor: { f: 100, s: 80, r: 80 }, gun: makeGun('88-мм KwK 36', { snd: 'kwk36', range: 11.5, reload: 5.5, dmg: 170, pen: 140, acc: 0.68 }) },
     atgun:  { name: 'PaK 40', armor: { f: 10, s: 0, r: 0 }, gun: makeGun('75-мм PaK 40', { snd: 'pak40', range: 11, reload: 3.5, dmg: 120, pen: 115, acc: 0.65 }) },
@@ -142,7 +144,7 @@ function weaponCopy(key, faction) {
 // Точки выхода спаренных пулемётов на спрайтах, относительно оси башни.
 // Координаты в игровых единицах: вперёд, вправо, вверх.
 const TANK_COAX_MUZZLES = {
-  ger:  { light: [5.53, 0.62, 8.09], medium: [4.95, 1.11, 9.37], heavy: [5.97, 1.55, 10.17], pz2_f: [4.29, 0.84, 7.65], pz4_f1: [4.95, 1.11, 9.37] },
+  ger:  { light: [5.53, 0.62, 8.09], medium: [4.95, 1.11, 9.37], heavy: [5.97, 1.55, 10.17], pz2_f: [4.29, 0.84, 7.65], pz3_l: [5.17, 1.19, 8.75], pz4_f1: [4.95, 1.11, 8.8] },
   usa:  { light: [4.20, 0.80, 8.22], medium: [4.55, 1.50, 10.12], heavy: [5.78, 1.77, 9.81] },
   ussr: { light: [3.49, 1.06, 7.07], medium: [5.79, 1.15, 8.75], heavy: [6.85, 1.77, 9.64], t34_1941: [5.36, 1.15, 9.06] },
 };

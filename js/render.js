@@ -2007,7 +2007,7 @@ const R = {
     const toward = Math.cos(ta) + Math.sin(ta) > 0;
     const drawBarrel = () => {
       this.prism(ctx, brl, bz - bw / 2, bz + bw / 2, [70, 70, 64], steel);
-      if ((heavy || (tier === 'medium' && u.type !== 'pz4_f1')) && !wreck) {
+      if ((heavy || (tier === 'medium' && u.type !== 'pz4_f1' && u.type !== 'pz3_l')) && !wreck) {
         const mb = this.rectL(TF, bx0 + barrel - 3, -bw * 0.8, bx0 + barrel, bw * 0.8);
         this.prism(ctx, mb, bz - bw * 0.8, bz + bw * 0.8, [70, 70, 64], steel);
       }
