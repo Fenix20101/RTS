@@ -41,7 +41,7 @@ const MENU = {
       const base = BASE[t];
       const p = FACTION_UNITS[this.player][t]?.name || base.name || '—';
       const e = FACTION_UNITS[this.enemy][t]?.name || base.name || '—';
-      return `<tr><td>${{ rifle: 'Стрелок', smg: 'Автоматчик', mg: 'Пулемётчик', at: 'Противотанкист', sniper: 'Снайпер', light: 'Лёгкий танк', medium: 'Средний танк', t34_1941: 'Средний танк (ранний)', heavy: 'Тяжёлый танк', atgun: 'ПТ-пушка', howitzer: 'Гаубица', truck: 'Снабжение' }[t] || base.name}</td><td>${p}</td><td>${e}</td></tr>`;
+      return `<tr><td>${base.rosterLabel || { rifle: 'Стрелок', smg: 'Автоматчик', mg: 'Пулемётчик', at: 'Противотанкист', sniper: 'Снайпер', light: 'Лёгкий танк', medium: 'Средний танк', t34_1941: 'Средний танк (ранний)', heavy: 'Тяжёлый танк', atgun: 'ПТ-пушка', howitzer: 'Гаубица', truck: 'Снабжение' }[t] || base.name}</td><td>${p}</td><td>${e}</td></tr>`;
     }).join('');
     document.getElementById('roster').innerHTML = `<tr><th></th><th>${FACTIONS[this.player].name}</th><th>${FACTIONS[this.enemy].name}</th></tr>` + roster;
   },

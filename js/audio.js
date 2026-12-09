@@ -66,7 +66,7 @@ const AUDIO = {
 
   vehicleStart(unit) {
     if (!this.ctx || this.ctx.state !== 'running' || this.muted) return;
-    const profile = VEHICLE_STARTS[unit.faction]?.[unit.tpl.truck ? 'truck' : unit.type];
+    const profile = VEHICLE_STARTS[unit.faction]?.[unit.tpl.truck ? 'truck' : (unit.tpl.tankTier || unit.type)];
     if (!profile) return;
     const [name, rate] = profile;
     const buffer = this.vehicleRecordings.get(name);

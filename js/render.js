@@ -1922,7 +1922,8 @@ const R = {
     ctx.drawImage(img, fr[0], fr[1], fr[2], fr[3], ix - fr[4] / S, iy - fr[5] / S, fr[2] / S, fr[3] / S);
   },
   drawTankSprite(ctx, u, f, wreck, sp) {
-    const heavy = u.type === 'heavy', light = u.type === 'light';
+    const tier = u.tpl.tankTier || u.type;
+    const heavy = tier === 'heavy', light = tier === 'light';
     const img = wreck ? ASSETS.wreckImg(sp) : sp.img;
     this.blit(ctx, img, sp.h[this.dirIdx(u.angle)], u.x, u.y);
     const ta = wreck ? u.tAngle + 0.35 : u.tAngle;
@@ -1940,7 +1941,8 @@ const R = {
     const sp = this.sprOf(u);
     if (sp) return this.drawTankSprite(ctx, u, f, wreck, sp);
     const [L, W] = u.size;
-    const heavy = u.type === 'heavy', light = u.type === 'light';
+    const tier = u.tpl.tankTier || u.type;
+    const heavy = tier === 'heavy', light = tier === 'light';
     const body = wreck ? WRECK_RGB : rgbOf(f.body), bodyTop = wreck ? [64, 60, 55] : rgbOf(f.light);
     const hT = heavy ? 6 : light ? 4.5 : 5.5;
     const hH = hT + (heavy ? 4.5 : light ? 3.5 : 4);
@@ -1984,7 +1986,7 @@ const R = {
     });
     // башня
     const ta = wreck ? u.tAngle + 0.35 : u.tAngle;
-    const toff = u.faction === 'ussr' && !light ? L * 0.08 : (u.faction === 'ger' && u.type === 'medium' ? -L * 0.02 : 0);
+    const toff = u.faction === 'ussr' && !light ? L * 0.08 : (u.faction === 'ger' && tier === 'medium' ? -L * 0.02 : 0);
     const tcx = u.x + Math.cos(u.angle) * toff, tcy = u.y + Math.sin(u.angle) * toff;
     const TF = this.frame(tcx, tcy, ta);
     const tl = L * (heavy ? 0.5 : 0.44), tW = W * (heavy ? 0.66 : 0.6);
@@ -1996,7 +1998,7 @@ const R = {
     }
     const recoil = u.recoil || 0;
     if (u.recoil) u.recoil = Math.max(0, u.recoil - 0.08);
-    const barrel = L * (heavy ? 0.8 : light ? 0.52 : 0.72);
+    const barrel = L * (u.type === 'pz4_f1' ? 0.35 : heavy ? 0.8 : light ? 0.52 : 0.72);
     const bw = heavy ? 2.8 : light ? 1.8 : 2.3;
     const bz = (hH + tH) / 2;
     const bx0 = tl * 0.35 - recoil * 3;
@@ -2005,7 +2007,7 @@ const R = {
     const toward = Math.cos(ta) + Math.sin(ta) > 0;
     const drawBarrel = () => {
       this.prism(ctx, brl, bz - bw / 2, bz + bw / 2, [70, 70, 64], steel);
-      if ((heavy || u.type === 'medium') && !wreck) {
+      if ((heavy || (tier === 'medium' && u.type !== 'pz4_f1')) && !wreck) {
         const mb = this.rectL(TF, bx0 + barrel - 3, -bw * 0.8, bx0 + barrel, bw * 0.8);
         this.prism(ctx, mb, bz - bw * 0.8, bz + bw * 0.8, [70, 70, 64], steel);
       }

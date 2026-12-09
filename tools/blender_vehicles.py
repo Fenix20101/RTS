@@ -239,9 +239,13 @@ def _ger_cross(B, M, x, y, z, r):
         B.box('cb2%d' % s, x - r * 0.18, x + r * 0.18, yy + t, yy + 2 * t, z - r * 0.82, z + r * 0.82, M['black'], 0)
 
 
-def pz4(hr, tr, fac):
-    P, M = german_tank_materials('pz4', '#a28b62',
-                                [('#606344', 0.21, 0.52), ('#76523b', 0.20, 0.57)])
+def pz4(hr, tr, fac, early=False):
+    if early:
+        # Ausf. F1, архивное фото Bundesarchiv Bild 146-1979Anh.-001-10.
+        P, M = german_tank_materials('pz4_f1', '#666761', None)
+    else:
+        P, M = german_tank_materials('pz4', '#a28b62',
+                                    [('#606344', 0.21, 0.52), ('#76523b', 0.20, 0.57)])
     B, T = Builder(hr, K), Builder(tr, K)
     yo, tw = 1.44, 0.4
     wheels = []
@@ -268,13 +272,14 @@ def pz4(hr, tr, fac):
     B.box('grl', -2.6, -1.4, -0.8, 0.8, 1.72, 1.75, M['dark'], 0.01)
     B.tube('muff', (-3.05, -0.9, 0.9), (-3.05, 0.4, 0.9), 0.15, 0.15, M['exhaust'], 20, bevel=0.011)
     B.beam('jack', (-1.2, 1.2, 1.07), (0.2, 1.2, 1.07), 0.18, 0.12, M['steel'], 0.01)
-    # экраны (Schürzen) на бортах, на кронштейнах
-    for s in (-1, 1):
-        for i in range(5):
-            x0 = -2.5 + i * 0.95
-            B.box('sch%d%d' % (s, i), x0, x0 + 0.92, s * 1.62, s * 1.645, 0.66, 1.62, P, 0.005)
-        B.box('schr%d' % s, -2.55, 2.25, s * 1.46, s * 1.64, 1.6, 1.64, P, 0.005)
-    _ger_cross(B, M, -0.3, 1.645, 1.15, 0.24)
+    if not early:
+        # Экраны поздней машины закрывают ходовую.
+        for s in (-1, 1):
+            for i in range(5):
+                x0 = -2.5 + i * 0.95
+                B.box('sch%d%d' % (s, i), x0, x0 + 0.92, s * 1.62, s * 1.645, 0.66, 1.62, P, 0.005)
+            B.box('schr%d' % s, -2.55, 2.25, s * 1.46, s * 1.64, 1.6, 1.64, P, 0.005)
+    _ger_cross(B, M, -0.3, 1.42 if early else 1.645, 1.38 if early else 1.15, 0.22 if early else 0.24)
     # ----- башня
     zb, zt = 1.72, 2.4
     turret_seat(T, P, M, zb, zb + 0.071, 0.83)
@@ -282,16 +287,81 @@ def pz4(hr, tr, fac):
     T.hull('tur', [(x, y, zb + 0.065) for x, y in base] + [(x * 0.93 - 0.02, y * 0.86, zt) for x, y in base], P, 0.02)
     T.hull('mant', [(x, y, z) for x in (0.83, 1.02) for y in (-0.42, 0.42) for z in (1.85, 2.28)], P, 0.04)
     cupola(T, P, M, -0.62, 0, zt, 0.34, 0.26, 6)
+    T.tube('coax', (1.02, 0.25, 2.12), (1.12, 0.25, 2.12), 0.03, 0.03, M['steel'], 8)
+    if early:
+        headlight(B, M, 2.60, 0.85, 1.14, 0.08)
+        for s in (-1, 1):
+            # Двустворчатые люки на открытом борту башни.
+            for x0, x1 in ((-0.60, -0.28), (-0.252, 0.08)):
+                T.hull('turret_hatch_leaf', [(x, s * y, z) for x in (x0, x1)
+                                            for y, z in ((0.89, 1.89), (0.916, 1.89),
+                                                         (0.814, 2.32), (0.838, 2.32))], P, 0.013)
+            B.box('intake', -2.54, -1.60, s * 0.45, s * 0.90, 1.719, 1.75, M['dark'], 0.009)
+            deck_louvres(B, P, -2.52, -1.60, *sorted((s * 0.46, s * 0.89)), 1.75, 8)
+        T.box('turret_stowage', -1.40, -0.88, -0.62, 0.62, 1.94, 2.34, P, 0.035)
+        kit_tools(B, M, -1.46, -1.26, 1.08, -1)
+        kit_hooks(T, M, [(0.42, -0.6), (0.42, 0.6)], zt)
+        B.box('visor_slot', 2.434, 2.448, -0.71, -0.44, 1.462, 1.49, M['dark'], 0.004)
+        end = barrel(T, P, M, 1.02, 0.93, 2.05, 0.116, 0.091)
+        return {'to': [0.1, 0], 'mr': end, 'mz': 2.05}
     for s in (-1, 1):   # экраны башни
         T.box('tsch%d' % s, -0.55, 0.65, s * 1.2, s * 1.22, 1.82, 2.48, P, 0.005)
         T.hull('tschr%d' % s, [(x, y, z) for (x, y) in ((-0.55, s * 1.21), (-1.25, s * 0.85), (-1.25, s * 0.83), (-0.55, s * 1.19)) for z in (1.82, 2.48)], P, 0.005)
         T.box('tschb%d' % s, -0.2, 0.2, s * 0.95, s * 1.2, 2.2, 2.24, P, 0.005)
         for j in range(3):
             T.tube('smk%d%d' % (s, j), (0.55, s * (0.8 + j * 0.08), 2.3), (0.66, s * (0.86 + j * 0.08), 2.4), 0.04, 0.04, P, 8)
-    T.tube('coax', (1.02, 0.25, 2.12), (1.12, 0.25, 2.12), 0.03, 0.03, M['steel'], 8)
     end = barrel(T, P, M, 1.02, 3.6, 2.05, 0.08, 0.062, 'double')
     det_pz4(B, T, P, M, fac)
     return {'to': [0.1, 0], 'mr': end, 'mz': 2.05}
+
+
+def pz4_f1(hr, tr, fac):
+    return pz4(hr, tr, fac, early=True)
+
+
+def pz2_f(hr, tr, fac):
+    # Ausf. F, экспонат The Tank Museum в Бовингтоне.
+    P, M = german_tank_materials('pz2_f', '#747369',
+                                [('#605745', 0.17, 0.56), ('#515650', 0.23, 0.61)])
+    B, T = Builder(hr, K), Builder(tr, K)
+    wheels = [(x, 0.274, 0) for x in (-1.25, -0.64, -0.03, 0.58, 1.19)]
+    rollers = [(x, 0.79, 0.115) for x in (-1.32, -0.58, 0.24, 1.02)]
+    running_gear(B, P, M, 1.085, 0.31, wheels, (1.86, 0.55, 0.27),
+                 (-1.90, 0.50, 0.25), rollers, ww=0.20, thk=0.051, pitch=0.135)
+    profile = [(-2.20, 0.85), (-1.96, 0.35), (1.71, 0.35), (2.24, 0.84),
+               (2.02, 1.05), (-1.86, 1.05)]
+    B.hull('lower_hull', [(x, y, z) for y in (-0.84, 0.84) for x, z in profile], P, 0.018)
+    deck = 1.47
+    profile = [(-2.24, 0.96), (1.82, 0.96), (1.42, deck), (-1.44, deck), (-2.03, 1.23)]
+    B.hull('upper_hull', [(x, y, z) for y in (-0.86, 0.86) for x, z in profile], P, 0.02)
+    for s in (-1, 1):
+        B.box('fender', -2.18, 2.14, s * 0.86, s * 1.11, 0.96, 0.996, P, 0.006)
+        B.hull('fender_tip', [(x, s * y, z) for y in (0.86, 1.10) for x, z in
+                              ((2.08, 0.963), (2.08, 0.995), (2.24, 0.84), (2.24, 0.81))], P, 0.006)
+        headlight(B, M, 1.91, s * 0.91, 1.055, 0.057)
+        kit_hooks(B, M, [(-0.88, s * 0.68), (1.20, s * 0.65)], deck)
+    for y, width in ((-0.36, 0.19), (0.39, 0.14)):
+        B.hull('angled_visor', [(x + dx, y + dy, z) for dx in (0, 0.053) for dy in (-width, width)
+                                for x, z in ((1.51, 1.37), (1.62, 1.23))], P, 0.014)
+    B.box('visor_slot', 1.594, 1.608, -0.49, -0.24, 1.285, 1.313, M['dark'], 0.005)
+    B.box('engine_grille', -1.42, -0.74, -0.66, 0.55, 1.432, 1.482, M['dark'], 0.008)
+    deck_louvres(B, P, -1.40, -0.76, -0.63, 0.50, 1.482, 7)
+    B.tube('muffler', (-2.25, -0.61, 0.87), (-2.25, 0.54, 0.87),
+           0.095, 0.095, M['exhaust'], 20, bevel=0.01)
+    kit_box(B, P, M, -1.88, -1.07, 0.84, 1.09, 1.0, 1.22)
+    kit_tools(B, M, -1.25, -0.99, 1.01, -1)
+    _ger_cross(B, M, -0.71, 0.86, 1.25, 0.153)
+    turret_seat(T, P, M, deck, deck + 0.06, 0.58)
+    turret_outline = [(0.62, -0.45), (0.62, 0.45), (0.32, 0.67), (-0.43, 0.67),
+                      (-0.76, 0.36), (-0.76, -0.36), (-0.43, -0.67), (0.32, -0.67)]
+    roof = 1.94
+    T.hull('turret', [(x, y, deck + 0.05) for x, y in turret_outline] +
+           [(x * 0.9, y * 0.84, roof) for x, y in turret_outline], P, 0.018)
+    T.box('rounded_mantlet', 0.56, 0.74, -0.40, 0.39, 1.58, 1.87, P, 0.049)
+    cupola(T, P, M, -0.29, -0.095, roof, 0.252, 0.19, 7)
+    T.tube('coax', (0.71, 0.19, 1.73), (0.97, 0.19, 1.73), 0.018, 0.017, M['steel'], 12)
+    end = barrel(T, P, M, 0.74, 0.98, 1.72, 0.031, 0.025, 'flash', M['steel'])
+    return {'to': [0.22, -0.11], 'mr': end, 'mz': 1.72}
 
 
 def luchs(hr, tr, fac):
@@ -1950,6 +2020,7 @@ def with_details(fn):
 
 VEHICLES = {
     'ger_light': ('tank', luchs), 'ger_medium': ('tank', pz4), 'ger_heavy': ('tank', tiger),
+    'ger_pz2_f': ('tank', pz2_f), 'ger_pz4_f1': ('tank', pz4_f1),
     'usa_light': ('tank', with_details(stuart)), 'usa_medium': ('tank', with_details(sherman)), 'usa_heavy': ('tank', with_details(pershing)),
     'ussr_light': ('tank', t70), 'ussr_medium': ('tank', with_details(t34)), 'ussr_heavy': ('tank', is2),
     'ussr_t34_1941': ('tank', t34_1941),
