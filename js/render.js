@@ -854,7 +854,7 @@ const R = {
     const t = G.map.get(u.tileX, u.tileY);
     const soft = TRACK_SOFT[t];
     if (!soft) return;
-    const tr = { x: u.x, y: u.y, a: u.angle, off: u.size[1] * 0.37, w: u.tpl.truck ? 1 : 0, t };
+    const tr = { x: u.x, y: u.y, a: u.angle, off: u.size[1] * 0.37, w: (u.tpl.truck || u.tpl.wheeled) ? 1 : 0, t };
     const arr = (G.tracks = G.tracks || []);
     arr.push(tr);
     if (arr.length > 20000) arr.splice(0, 2000);
@@ -865,7 +865,7 @@ const R = {
     const k = TRACK_SOFT[tr.t];
     ctx.save(); ctx.translate(tr.x, tr.y); ctx.rotate(tr.a);
     const off = tr.off;
-    if (tr.w) {   // колёса грузовика: две узкие колеи
+    if (tr.w) {   // колёса: две узкие колеи
       ctx.fillStyle = `rgba(${k[0]},${k[1]},${k[2]},${k[3] * 0.9})`;
       ctx.fillRect(-2.6, -off - 0.7, 5.3, 1.4); ctx.fillRect(-2.6, off - 0.7, 5.3, 1.4);
     } else {

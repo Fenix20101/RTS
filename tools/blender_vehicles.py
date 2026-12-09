@@ -1363,6 +1363,144 @@ def _wheel_pair(B, M, x, y_c, r, w, P, dual=False):
     B.tube('axle%d' % int(x * 10), (x, -y_c, r), (x, y_c, r), 0.06, 0.06, M['dark'], 10)
 
 
+def ba20_fender(B, P, x, side):
+    bm = bmesh.new()
+    sections = []
+    for i in range(19):
+        angle = math.radians(12 + i * 156 / 18)
+        section = []
+        for y, radius in ((0.60, 0.453), (0.945, 0.437), (0.945, 0.424), (0.60, 0.44)):
+            section.append(bm.verts.new(B.G(x + radius * math.cos(angle), side * y,
+                                            0.382 + radius * math.sin(angle))))
+        sections.append(section)
+    for start, end in zip(sections, sections[1:]):
+        for j in range(4):
+            k = (j + 1) % 4
+            bm.faces.new((start[j], start[k], end[k], end[j]))
+    bm.faces.new(sections[0])
+    bm.faces.new(sections[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    B._obj('pressed_fender', bm, P, smooth_angle=43)
+
+
+def ba20(hr, tr, fac):
+    # БА-20 поздней довоенной серии: коническая башня, наружные петли и поручневая антенна.
+    P = mat_paint('ba20_4bo', '#505a40', 0.63, 0.34, grime=0.24,
+                  armor=True, surface=(6.3, 0.16, 0.024))
+    rubber = mat_paint('ba20_tire', '#2a2a27', 0.89, 0.29, grime=0.25,
+                       armor=True, surface=(8.4, 0.17, 0.021))
+    hardware = mat_paint('ba20_fittings', '#42493b', 0.67, 0.25, metal=0.16, grime=0.20,
+                         armor=True, surface=(5.4, 0.19, 0.024))
+    M = mats()
+    M['rubber'] = rubber
+    B, T = Builder(hr, K), Builder(tr, K)
+    for x in (-1.24, 1.37):
+        _wheel_pair(B, M, x, 0.755, 0.382, 0.173, P)
+        for s in (-1, 1):
+            ba20_fender(B, P, x, s)
+            B.side_ring('rim_lip', x, s * 0.848, 0.382, 0.202, 0.231, hardware, s)
+            B.tube('hub_cap', (x, s * 0.841, 0.382), (x, s * 0.882, 0.382),
+                   0.094, 0.082, P, 20, bevel=0.005)
+            for i in range(5):
+                angle = math.tau * i / 5
+                bx, bz = x + 0.142 * math.cos(angle), 0.382 + 0.142 * math.sin(angle)
+                B.tube('hub_nut', (bx, s * 0.840, bz), (bx, s * 0.866, bz), 0.021, 0.019, M['steel'], 6)
+            for i in range(26):
+                angle = math.tau * i / 26
+                B.hull('tread', [(x + r * math.cos(a), s * y, 0.382 + r * math.sin(a))
+                                 for y, skew in ((0.700, -0.024), (0.810, 0.024))
+                                 for a in (angle + skew - 0.038, angle + skew + 0.038)
+                                 for r in (0.374, 0.387)], rubber, 0.002)
+
+    B.box('chassis', -1.95, 1.91, -0.45, 0.45, 0.34, 0.53, M['dark'], 0.024)
+    B.hull('armored_cabin', [(x, s * w, z) for s in (-1, 1) for x, w, z in
+                            ((0.66, 0.66, 0.45), (-1.82, 0.66, 0.45), (-2.03, 0.73, 0.76),
+                             (-1.99, 0.79, 0.88), (0.76, 0.79, 0.88), (0.78, 0.69, 1.22),
+                             (0.38, 0.59, 1.58), (-1.47, 0.59, 1.58))], P, 0.014)
+    B.hull('long_hood', [(x, s * w, z) for s in (-1, 1) for x, w, z in
+                        ((0.68, 0.59, 0.56), (0.68, 0.58, 1.19), (0.68, 0.49, 1.25),
+                         (2.05, 0.39, 0.57), (2.05, 0.37, 1.10), (2.03, 0.31, 1.15))], P, 0.019)
+    B.hull('radiator_shell', [(x, s * y, z) for s in (-1, 1) for x, y, z in
+                              ((2.032, 0.36, 0.57), (2.087, 0.36, 0.59),
+                               (2.084, 0.34, 1.095), (2.039, 0.31, 1.143))], P, 0.017)
+    B.box('radiator_recess', 2.079, 2.092, -0.281, 0.281, 0.662, 1.054, M['dark'], 0.012)
+    for i in range(6):
+        z = 0.686 + i * 0.062
+        B.hull('radiator_louvre', [(x, y, zz) for y in (-0.273, 0.273)
+                                   for x, zz in ((2.081, z), (2.109, z), (2.094, z + 0.040))],
+               hardware, 0.004)
+    B.box('front_bumper', 2.08, 2.166, -0.78, 0.78, 0.464, 0.545, hardware, 0.012)
+
+    def cabin_front(y, z, offset=0):
+        return (0.78 - (z - 1.22) * 1.111 + offset, y, z)
+
+    def cabin_side(s, x, z, offset=0):
+        return (x, s * (0.79 - (z - 0.88) * (0.20 / 0.70) + offset), z)
+
+    for s in (-1, 1):
+        B.tube('lamp_stalk', (1.67, s * 0.62, 0.718), (1.67, s * 0.62, 0.89), 0.031, 0.028, hardware, 10)
+        headlight(B, M, 1.77, s * 0.62, 0.963, 0.102)
+        B.box('running_board', -0.82, 0.96, s * 0.64, s * 0.916, 0.458, 0.50, hardware, 0.013)
+        for i in range(12):
+            x = -0.71 + i * 0.14
+            B.box('running_board_rib', x, x + 0.035, s * 0.795, s * 0.881, 0.495, 0.506, M['dark'], 0.003)
+        door = [(0.48, 0.93), (0.61, 1.31), (0.35, 1.53), (-0.59, 1.53), (-0.65, 0.94)]
+        B.hull('door_reveal', [cabin_side(s, x, z, h) for x, z in door for h in (0.004, 0.015)], M['dark'], 0.008)
+        B.hull('side_door', [cabin_side(s, x * 0.955, 1.22 + (z - 1.22) * 0.95, h)
+                            for x, z in door for h in (0.013, 0.038)], P, 0.009)
+        for z in (1.02, 1.35):
+            B.tube('external_hinge', cabin_side(s, -0.605, z - 0.045, 0.047),
+                   cabin_side(s, -0.605, z + 0.048, 0.047), 0.025, 0.025, hardware, 12)
+        B.tube('door_handle', cabin_side(s, 0.34, 1.207, 0.065),
+               cabin_side(s, 0.23, 1.207, 0.065), 0.014, 0.014, M['steel'], 8)
+        B.hull('door_visor', [cabin_side(s, x, z, h) for x in (-0.26, 0.13)
+                             for z, h in ((1.38, 0.036), (1.38, 0.075), (1.47, 0.050))], hardware, 0.006)
+        B.tube('door_vision_slit', cabin_side(s, -0.189, 1.40, 0.072),
+               cabin_side(s, 0.075, 1.40, 0.072), 0.010, 0.010, M['dark'], 8)
+        for dy in (0.02, 0.06):
+            B.tube('front_window_hinge', cabin_front(s * (0.21 - dy), 1.505, 0.043),
+                   cabin_front(s * (0.21 + dy), 1.505, 0.043), 0.020, 0.020, hardware, 8)
+        B.hull('front_visor', [cabin_front(s * y, z, h) for y in (0.063, 0.463)
+                              for z in (1.30, 1.53) for h in (0.010, 0.045)], P, 0.009)
+        B.tube('front_vision_slit', cabin_front(s * 0.126, 1.426, 0.047),
+               cabin_front(s * 0.394, 1.426, 0.047), 0.012, 0.012, M['dark'], 8)
+        for i in range(5):
+            x = 0.87 + i * 0.146
+            y = s * (0.575 - (x - 0.68) * 0.157)
+            B.box('bonnet_vent', x, x + 0.036, y - 0.012, y + 0.012, 0.91, 1.084, hardware, 0.004)
+        for x, y in ((0.32, 0.555), (-0.38, 0.592), (-1.39, 0.565)):
+            B.tube('antenna_insulator', (x, s * y, 1.57), (x, s * y, 1.665), 0.027, 0.022, M['dark'], 10)
+            B.tube('antenna_stay', (x, s * y, 1.648), (x, s * (y + 0.067), 1.751), 0.016, 0.016, hardware, 10)
+    rail = [(0.32, 0.622), (-0.37, 0.660), (-1.39, 0.632), (-1.55, 0.51),
+            (-1.55, -0.51), (-1.39, -0.632), (-0.37, -0.660), (0.32, -0.622)]
+    for (x0, y0), (x1, y1) in zip(rail, rail[1:]):
+        B.tube('frame_antenna', (x0, y0, 1.751), (x1, y1, 1.751), 0.018, 0.018, hardware, 10)
+
+    B.tube('spare_tire', (-1.996, 0, 0.94), (-2.165, 0, 0.94), 0.359, 0.359, rubber, 36, bevel=0.024)
+    B.tube('spare_wheel_center', (-2.158, 0, 0.94), (-2.182, 0, 0.94), 0.240, 0.216, P, 32, bevel=0.012)
+    B.tube('spare_hub', (-2.18, 0, 0.94), (-2.21, 0, 0.94), 0.104, 0.088, hardware, 18)
+    B.box('tail_lamp_housing', -2.046, -2.006, -0.671, -0.557, 0.804, 0.897, hardware, 0.010)
+    B.box('tail_lamp', -2.058, -2.042, -0.651, -0.577, 0.828, 0.873, M['red'], 0.006)
+
+    roof = 2.03
+    turret_seat(T, P, M, 1.58, 1.659, 0.415)
+    T.hull('conical_turret', [p for z, a, b in ((1.646, 0.463, 0.438), (1.948, 0.365, 0.348),
+                                                (1.992, 0.321, 0.314)) for p in T.ring(0, a, b, z, 32)],
+           P, 0.014, smooth_angle=38)
+    T.tube('turret_hatch_rim', (-0.085, 0.01, 1.989), (-0.085, 0.01, 2.004), 0.247, 0.247, M['dark'], 30)
+    T.hull('domed_hatch', [p for z, r in ((2.004, 0.235), (roof, 0.215), (2.068, 0.166), (2.092, 0.09))
+                          for p in T.ring(-0.085, r, r, z, 28)], P, 0.009, smooth_angle=42)
+    T.tube('turret_hatch_hinge', (-0.287, -0.092, 2.011), (-0.287, 0.092, 2.011),
+           0.024, 0.024, hardware, 10)
+    for s in (-1, 1):
+        T.box('turret_side_visor', -0.159, 0.087, s * 0.375, s * 0.412, 1.819, 1.864, hardware, 0.010)
+        T.box('turret_side_slit', -0.111, 0.039, s * 0.409, s * 0.419, 1.829, 1.845, M['dark'], 0.003)
+    T.tube('turret_front_casting', (0.386, 0, 1.805), (0.459, 0, 1.805),
+           0.104, 0.078, hardware, 22)
+    end = barrel(T, hardware, M, 0.448, 0.42, 1.805, 0.028, 0.021)
+    return {'to': [-0.60, 0], 'mr': end, 'mz': 1.805}
+
+
 def blitz_canvas(B, x0, x1, material):
     """Тент с плавным провисанием полотна между дугами."""
     profile = [(-1.095, 1.49), (-1.12, 1.91), (-1.10, 2.26), (-1.03, 2.43),
@@ -2294,6 +2432,7 @@ VEHICLES = {
     'ussr_light': ('tank', t70), 'ussr_medium': ('tank', with_details(t34)), 'ussr_heavy': ('tank', is2),
     'ussr_t34_1941': ('tank', t34_1941),
     'ussr_kv1': ('tank', kv1), 'ussr_kv2': ('tank', kv2),
+    'ussr_ba20': ('tank', ba20),
     'ger_truck': ('obj', opel_blitz), 'usa_truck': ('obj', gmc), 'ussr_truck': ('obj', zis5),
     'ger_atgun': ('obj', pak40), 'usa_atgun': ('obj', m1_57), 'ussr_atgun': ('obj', zis3),
     'ger_howitzer': ('obj', lefh18), 'usa_howitzer': ('obj', m2a1), 'ussr_howitzer': ('obj', m30),
