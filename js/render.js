@@ -1427,20 +1427,27 @@ const R = {
     if (outline) { this.poly(ctx, clip); ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 0.6; ctx.stroke(); }
   },
 
+  houseProfile(b) {
+    const barrack = b.style === 'barrack';
+    const tall = b.style === 'tall_izba';
+    return { barrack, tall, wallH: tall ? 32 : barrack ? 16 : 19, roofH: barrack ? 9 : 13 };
+  },
+
   drawHouseTex(ctx, b, hide) {
     const X0 = b.x * TILE + 2, Y0 = b.y * TILE + 2, X1 = (b.x + b.w) * TILE - 2, Y1 = (b.y + b.h) * TILE - 2;
-    const wallH = 19, roofH = 13, top = wallH + roofH;
+    const { wallH, roofH, barrack, tall } = this.houseProfile(b);
+    const top = wallH + roofH;
     const P = ASSETS.pat;
     const hv = hash2(b.x, b.y, 5);
-    const logs = !!P.logs;
-    const wallPat = logs ? P.logs : P.wall;
+    const logs = !barrack && !!P.logs;
+    const wallPat = logs ? P.logs : (P.planks || P.wall);
     const dmg = b.hp / b.maxHp;
     const dk = dmg < 0.5 ? 0.7 : 1;
-    const wallC = logs ? [255, 235, 210] : [250, 240, 222];
+    const wallC = hv < 0.3 ? [220, 213, 201] : hv < 0.78 ? [250, 231, 205] : [209, 195, 176];
     const wc = (k) => [wallC[0] * k * dk, wallC[1] * k * dk, wallC[2] * k * dk];
     const rc = rgbOf(b.roof);
-    const thatch = rc[0] < rc[1] + 30 && rc[0] < 150 && !!P.thatch; // тёмные/серые крыши — солома
-    const roofPat = thatch ? P.thatch : P.roof;
+    const thatch = !barrack && hv < 0.23 && !!P.thatch;
+    const roofPat = thatch ? P.thatch : (P.planks || P.roof);
     const roofT = thatch ? [235, 220, 190] : rc.map(c => Math.min(255, 90 + c * 1.5));
     const rk = (k) => [roofT[0] * k * dk, roofT[1] * k * dk, roofT[2] * k * dk];
     ctx.globalAlpha = hide ? 0.45 : 1;
@@ -1472,16 +1479,17 @@ const R = {
     }
     // окна и дверь
     const win = (pts, glass) => {
-      if (glass && logs) {
+      if (glass) {
         const [bl, br, tr, tl] = pts;
         const frame = [[bl[0] - 1, bl[1] + 1], [br[0] + 1, br[1] + 1],
                        [tr[0] + 1, tr[1] - 1], [tl[0] - 1, tl[1] - 1]];
         this.poly(ctx, frame);
-        ctx.fillStyle = hv < 0.36 ? '#81908a' : hv < 0.75 ? '#beb29a' : '#8f8067';
+        ctx.fillStyle = barrack ? '#8e7f69' : hv < 0.24 ? '#778d82' : hv < 0.75 ? '#d0c1a8' : '#8f8067';
         ctx.fill();
         ctx.strokeStyle = '#3c3128'; ctx.lineWidth = 0.5; ctx.stroke();
         ctx.strokeStyle = '#dfd1b3'; ctx.lineWidth = 1.0; ctx.beginPath();
         ctx.moveTo(tl[0] - 1.5, tl[1] - 1.1); ctx.lineTo(tr[0] + 1.5, tr[1] - 1.1); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bl[0] - 1.4, bl[1] + 1); ctx.lineTo(br[0] + 1.4, br[1] + 1); ctx.stroke();
       }
       this.poly(ctx, pts);
       if (glass) {
@@ -1491,7 +1499,7 @@ const R = {
       } else ctx.fillStyle = '#4a3020';
       ctx.fill();
       ctx.strokeStyle = logs ? '#d8d0b8' : '#5a4632'; ctx.lineWidth = 0.9; ctx.stroke();
-      if (glass && logs) {
+      if (glass) {
         ctx.lineWidth = 0.45;
         ctx.beginPath();
         ctx.moveTo((pts[0][0] + pts[3][0]) / 2, (pts[0][1] + pts[3][1]) / 2);
@@ -1499,20 +1507,25 @@ const R = {
         ctx.stroke();
       }
     };
-    const dx = X1 - 9;
-    for (let x = X0 + 6; x + 6 < dx - 2; x += 14) {
-      win([ISO(x, Y1, 7), ISO(x + 6, Y1, 7), ISO(x + 6, Y1, 14), ISO(x, Y1, 14)], true);
-      const a = ISO(x + 3, Y1, 7), c = ISO(x + 3, Y1, 14); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke();
-    }
-    for (let y = Y0 + 6; y + 6 < Y1 - 2; y += 14) {
-      win([ISO(X1, y, 7), ISO(X1, y + 6, 7), ISO(X1, y + 6, 14), ISO(X1, y, 14)], true);
-      const a = ISO(X1, y + 3, 7), c = ISO(X1, y + 3, 14); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...c); ctx.stroke();
+    const dx = X1 - 10;
+    const windows = (point, length, reserve, floor) => {
+      const count = Math.max(0, Math.floor((length - reserve - 5) / (barrack ? 12 : 15)));
+      const step = (length - reserve) / (count + 1);
+      for (let i = 1; i <= count; i++) {
+        const u = i * step;
+        win([point(u - 3, floor), point(u + 3, floor), point(u + 3, floor + 7), point(u - 3, floor + 7)], true);
+        ctx.beginPath(); ctx.moveTo(...point(u, floor)); ctx.lineTo(...point(u, floor + 7)); ctx.stroke();
+      }
+    };
+    for (const floor of tall ? [6, 21] : [6]) {
+      windows((u, z) => ISO(X0 + u, Y1, z), X1 - X0, 13, floor);
+      windows((u, z) => ISO(X1, Y0 + u, z), Y1 - Y0, 0, floor);
     }
     this.prism(ctx, [[dx - 1, Y1], [dx + 7, Y1], [dx + 7, Y1 + 3], [dx - 1, Y1 + 3]],
                0, 1.3, [67, 55, 43], [100, 84, 65]);
     win([ISO(dx, Y1, 0), ISO(dx + 6, Y1, 0), ISO(dx + 6, Y1, 11), ISO(dx, Y1, 11)], false);
     // крыша
-    const o = 2;
+    const o = barrack ? 2 : 3.2;
     if (b.ridgeH) {
       const Ym = (Y0 + Y1) / 2;
       const gt = ISO(X1, Ym, top);
@@ -1537,13 +1550,26 @@ const R = {
       ctx.strokeStyle = 'rgba(30,20,15,0.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(...r0); ctx.lineTo(...r1); ctx.stroke();
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; this.poly(ctx, [ISO(X1, Y1, wallH), ISO(X1, Y0, wallH), ISO(X1, Y0, wallH - 3), ISO(X1, Y1, wallH - 3)]); ctx.fill();
     }
-    // труба
-    const cx = X0 + (X1 - X0) * 0.7, cy = Y0 + (Y1 - Y0) * 0.35;
-    this.prism(ctx, [[cx, cy], [cx + 4, cy], [cx + 4, cy + 4], [cx, cy + 4]], wallH + 6, top + 4, [87, 67, 55], [130, 105, 88]);
-    this.prism(ctx, [[cx - 0.4, cy - 0.4], [cx + 4.4, cy - 0.4], [cx + 4.4, cy + 4.4], [cx - 0.4, cy + 4.4]],
-               top + 3.5, top + 4.5, [73, 64, 57], [101, 90, 77]);
+    // Печные трубы с кирпичными швами и тёмным устьем.
+    for (const offset of barrack ? [0.26, 0.71] : [0.68]) {
+      const cx = X0 + (X1 - X0) * offset, cy = Y0 + (Y1 - Y0) * 0.38;
+      const cap = top + 5;
+      const chimney = [[cx, cy], [cx + 3.6, cy], [cx + 3.6, cy + 3.6], [cx, cy + 3.6]];
+      const across = b.ridgeH ? Math.abs((cy - Y0) / (Y1 - Y0) - 0.5) : Math.abs(offset - 0.5);
+      const base = top - across * 2 * roofH - 0.5;
+      this.prism(ctx, chimney, base, cap, [128, 99, 81], [116, 77, 61]);
+      ctx.strokeStyle = 'rgba(217,184,158,0.44)'; ctx.lineWidth = 0.28;
+      for (let z = cap - 1.2; z > base + 0.4; z -= 1.3) {
+        ctx.beginPath(); ctx.moveTo(...ISO(cx, cy + 3.6, z)); ctx.lineTo(...ISO(cx + 3.6, cy + 3.6, z));
+        ctx.lineTo(...ISO(cx + 3.6, cy, z)); ctx.stroke();
+      }
+      this.prism(ctx, [[cx + 0.7, cy + 0.7], [cx + 2.9, cy + 0.7],
+                       [cx + 2.9, cy + 2.9], [cx + 0.7, cy + 2.9]], cap, cap + 0.02,
+                 [39, 32, 27], [39, 32, 27], 1, false);
+    }
     ctx.globalAlpha = 1;
   },
+
 
   drawFortification(ctx, p, x, y) {
     const stage = this.houseDamageStage(p);
@@ -1695,9 +1721,10 @@ const R = {
     }
 
     // Пролом на освещённом скате или на скате над ближней стеной.
+    const { wallH, roofH } = this.houseProfile(b);
     const roof = (u, v) => b.ridgeH
-      ? ISO(x + w * u, y + h * (0.5 + v * 0.5), 32 - 13 * v)
-      : ISO(x + w * (0.5 + v * 0.5), y + h * u, 32 - 13 * v);
+      ? ISO(x + w * u, y + h * (0.5 + v * 0.5), wallH + roofH - (roofH + 1) * v)
+      : ISO(x + w * (0.5 + v * 0.5), y + h * u, wallH + roofH - (roofH + 1) * v);
     const left = stage === 1 ? 0.29 : 0.12;
     const right = stage === 1 ? 0.49 : 0.70;
     const near = stage === 1 ? 0.69 : 0.94;
@@ -1736,7 +1763,9 @@ const R = {
       // дом рисуется один раз в отдельный холст и дальше выводится картинкой
       if (!b._spr || b._sprKey !== key) {
         const X0 = b.x * TILE, Y0 = b.y * TILE, X1 = (b.x + b.w) * TILE, Y1 = (b.y + b.h) * TILE;
-        const pts = [ISO(X0, Y0, 40), ISO(X1, Y0, 40), ISO(X0, Y1, 40), ISO(X1, Y1, 0), ISO(X0, Y1, 0), ISO(X1, Y0, 0)];
+        const { wallH, roofH } = this.houseProfile(b);
+        const height = wallH + roofH + 8;
+        const pts = [ISO(X0, Y0, height), ISO(X1, Y0, height), ISO(X0, Y1, height), ISO(X1, Y1, 0), ISO(X0, Y1, 0), ISO(X1, Y0, 0)];
         const mx = Math.min(...pts.map(p => p[0])) - 4, my = Math.min(...pts.map(p => p[1])) - 4;
         const Mx = Math.max(...pts.map(p => p[0])) + 4, My = Math.max(...pts.map(p => p[1])) + 4;
         const S = Math.min(4, 2.5 * this.dpr);
@@ -1753,12 +1782,17 @@ const R = {
       ctx.drawImage(b._spr, x, y, w, h);
       ctx.globalAlpha = 1;
       const X0 = b.x * TILE + 2, Y0 = b.y * TILE + 2, X1 = (b.x + b.w) * TILE - 2, Y1 = (b.y + b.h) * TILE - 2;
-      if (key && Math.random() < 0.05) spawnParticle('smoke', (X0 + X1) / 2, (Y0 + Y1) / 2, { z: 32, vz: 12, size: 4, life: 2 });
-      else if (hash2(b.x, b.y, 5) > 0.7 && Math.random() < 0.012) spawnParticle('smoke', X0 + (X1 - X0) * 0.7 + 2, Y0 + (Y1 - Y0) * 0.35 + 2, { z: 37, vz: 8, size: 2.5, life: 3 });
+      if (key && Math.random() < 0.05) spawnParticle('smoke', (X0 + X1) / 2, (Y0 + Y1) / 2, { z: this.houseProfile(b).wallH + 10, vz: 12, size: 4, life: 2 });
+      else if (hash2(b.x, b.y, 5) > 0.7 && Math.random() < 0.012) {
+        const { wallH, roofH, barrack } = this.houseProfile(b);
+        spawnParticle('smoke', X0 + (X1 - X0) * (barrack ? 0.71 : 0.68) + 1.8,
+          Y0 + (Y1 - Y0) * 0.38 + 1.8, { z: wallH + roofH + 5, vz: 8, size: 2.5, life: 3 });
+      }
       return;
     }
     const X0 = b.x * TILE + 2, Y0 = b.y * TILE + 2, X1 = (b.x + b.w) * TILE - 2, Y1 = (b.y + b.h) * TILE - 2;
-    const wallH = 19, roofH = 13, top = wallH + roofH;
+    const { wallH, roofH } = this.houseProfile(b);
+    const top = wallH + roofH;
     const a = hide ? 0.45 : 1;
     const dmg = b.hp / b.maxHp;
     const wall = dmg < 0.5 ? [150, 140, 120] : [204, 192, 164];

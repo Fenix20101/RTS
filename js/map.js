@@ -396,9 +396,11 @@ class GameMap {
       this.fieldVar[this.idx(x, y)] = garden ? 4 : 0;
       if (this.terrPre) this.terrPre[this.idx(x, y)] = this.get(x, y);
     }
-    const houseWidth = hash2(yard.x, yard.y, this.seed + 4) < 0.3 ? 2 : 3;
+    const form = hash2(yard.x, yard.y, this.seed + 57);
+    const style = form < 0.13 ? 'barrack' : form < 0.29 ? 'tall_izba' : 'izba';
+    const houseWidth = style === 'barrack' ? 4 : hash2(yard.x, yard.y, this.seed + 4) < 0.3 ? 2 : 3;
     const front = this.yardTile(yard, width - houseWidth, 1), back = this.yardTile(yard, width - 1, 2);
-    this.addHouse(Math.min(front[0], back[0]), Math.min(front[1], back[1]), dx ? 2 : houseWidth, dx ? houseWidth : 2);
+    this.addHouse(Math.min(front[0], back[0]), Math.min(front[1], back[1]), dx ? 2 : houseWidth, dx ? houseWidth : 2, style);
     for (const [u, v, bush] of [[1, 0, true], [width - 2, 0, true], [1, 2, false]]) {
       const [x, y] = this.yardTile(yard, u, v);
       this.yardPlants.push({ x, y, bush });
@@ -406,6 +408,10 @@ class GameMap {
     if (hash2(yard.x, yard.y, this.seed + 41) < 0.55) {
       const [x, y] = this.yardTile(yard, width - 2, 3);
       this.addProp('woodpile', (x + 0.5) * TILE, (y + 0.5) * TILE, true);
+    }
+    if (style !== 'barrack' && form > 0.38) {
+      const [x, y] = this.yardTile(yard, width - 3, depth - 4);
+      this.addProp('shed', (x + 0.5) * TILE, (y + 0.5) * TILE, false);
     }
     const fence = (u, v, sideU, sideV) => {
       const [x, y] = this.yardTile(yard, u, v);
@@ -452,10 +458,11 @@ class GameMap {
     return true;
   }
 
-  addHouse(x, y, w, h) {
+  addHouse(x, y, w, h, style = 'izba') {
     const hp = 260 + w * h * 30;
-    const palette = ['#8c3b2e', '#7a4a32', '#6e6e6e', '#94523a', '#5f4636', '#7d2f25'];
-    this.addBuilding({ x, y, w, h, hp, name: 'Изба', capacity: 6,
+    const palette = ['#766a60', '#7c6751', '#797d76', '#8d7964', '#625a4f', '#805f4b'];
+    const name = style === 'barrack' ? 'Барак' : style === 'tall_izba' ? 'Двухэтажная изба' : 'Изба';
+    this.addBuilding({ x, y, w, h, hp, name, style, capacity: 6,
       roof: palette[Math.floor(this.rng() * palette.length)], ridgeH: w >= h });
   }
 
