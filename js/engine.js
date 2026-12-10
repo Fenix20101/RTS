@@ -912,6 +912,17 @@ class Unit {
     }
   }
 
+  firingOpening(px, py) {
+    let nearest = null, best = Infinity;
+    for (const opening of buildingOpenings(this.inside)) {
+      const dx = px - opening.x, dy = py - opening.y;
+      if (dx * opening.nx + dy * opening.ny <= 1) continue;
+      const distance = dx * dx + dy * dy;
+      if (distance < best) { nearest = opening; best = distance; }
+    }
+    return nearest;
+  }
+
   scanTargets(moveOnly) {
     const o = this.order;
     const forced = o && o.type === 'attack' ? o.target : null;
@@ -924,7 +935,7 @@ class Unit {
       if (!e.deployed || e.side !== enemySide || !e.visibleTo[this.side]) continue;
       if (Math.abs(e.x - this.x) > maxR || Math.abs(e.y - this.y) > maxR) continue;
       const d = dist(e, this);
-      if (d <= maxR) cands.push([e, d]);
+      if (d <= maxR && (!this.garrisoned || this.firingOpening(e.x, e.y))) cands.push([e, d]);
     }
     for (const w of this.weapons) {
       w.point = null;
@@ -976,6 +987,8 @@ class Unit {
   fire(w, tgt, px, py) {
     const d = w.def;
     if ((!this.deployed && !this.garrisoned) || this.needsCrew || !this.canUse(w)) return;
+    const opening = this.garrisoned ? this.firingOpening(px, py) : null;
+    if (this.garrisoned && !opening) { w.target = null; return; }
     if (w.ammo !== null) w.ammo--;
     if (d.burst) {
       if (w.burst <= 0) w.burst = d.burst;
@@ -988,13 +1001,11 @@ class Unit {
     const muzzleLen = this.cls === 'inf' ? 7 : (this.size[0] * (this.hasTurret ? 0.75 : 0.7));
     let mx = this.x + Math.cos(ang) * muzzleLen, my = this.y + Math.sin(ang) * muzzleLen;
     let mz = this.muzzleZ();
-    if (this.garrisoned) {
-      const dx = Math.cos(ang), dy = Math.sin(ang);
-      const b = this.inside;
-      const edge = Math.min(b.w * TILE / (2 * Math.abs(dx)), b.h * TILE / (2 * Math.abs(dy)));
-      mx = this.x + dx * (edge + 1);
-      my = this.y + dy * (edge + 1);
-      mz = b.kind === 'pillbox' ? 7 : b.kind === 'log_bunker' ? 5.5 : 12;
+    if (opening) {
+      mx = opening.x + opening.nx;
+      my = opening.y + opening.ny;
+      mz = opening.bottom + opening.height / 2;
+      ang = Math.atan2(py - my, px - mx);
     }
     if (this.hasTurret && d.type === 'bullet') {
       const sp = typeof ASSETS !== 'undefined' && ASSETS.units && ASSETS.units[this.faction + '_' + this.type];

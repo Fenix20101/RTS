@@ -1262,9 +1262,15 @@ const R = {
         ctx.fillStyle = '#b7cc8e';
         ctx.fillRect(x - 12, y - 37, 24 * Math.max(0, b.hp / b.maxHp), 2);
         if (!occupied) return;
-        ctx.fillStyle = '#d7e9bc';
-        ctx.font = 'bold 10px sans-serif';
-        ctx.fillText(String(b.passengers.length), x, y - 28);
+        const top = b.kind ? 13 : this.houseProfile(b).wallH + this.houseProfile(b).roofH;
+        const left = this.groundPoint(b.x * TILE, (b.y + b.h) * TILE)[0];
+        b.passengers.forEach((unit, i) => {
+          const bx = left - 17, by = y - top - 8 + i * 5;
+          ctx.fillStyle = '#261f19';
+          ctx.fillRect(bx, by, 15, 4);
+          ctx.fillStyle = unit.hp > unit.maxHp * 0.35 ? '#8fd354' : '#dc694e';
+          ctx.fillRect(bx + 1, by + 1, 13 * clamp(unit.hp / unit.maxHp, 0, 1), 2);
+        });
       });
     }
     const A = ASSETS.units;
@@ -1433,9 +1439,14 @@ const R = {
     return { barrack, tall, wallH: tall ? 32 : barrack ? 16 : 19, roofH: barrack ? 9 : 13 };
   },
 
+  openingQuad({ x, y, nx, ny, bottom, height }) {
+    const point = (side, z) => ISO(x + ny * side, y + nx * side, z);
+    return [point(-3, bottom), point(3, bottom), point(3, bottom + height), point(-3, bottom + height)];
+  },
+
   drawHouseTex(ctx, b, hide) {
     const X0 = b.x * TILE + 2, Y0 = b.y * TILE + 2, X1 = (b.x + b.w) * TILE - 2, Y1 = (b.y + b.h) * TILE - 2;
-    const { wallH, roofH, barrack, tall } = this.houseProfile(b);
+    const { wallH, roofH, barrack } = this.houseProfile(b);
     const top = wallH + roofH;
     const P = ASSETS.pat;
     const hv = hash2(b.x, b.y, 5);
@@ -1507,23 +1518,14 @@ const R = {
         ctx.stroke();
       }
     };
-    const dx = X1 - 10;
-    const windows = (point, length, reserve, floor) => {
-      const count = Math.max(0, Math.floor((length - reserve - 5) / (barrack ? 12 : 15)));
-      const step = (length - reserve) / (count + 1);
-      for (let i = 1; i <= count; i++) {
-        const u = i * step;
-        win([point(u - 3, floor), point(u + 3, floor), point(u + 3, floor + 7), point(u - 3, floor + 7)], true);
-        ctx.beginPath(); ctx.moveTo(...point(u, floor)); ctx.lineTo(...point(u, floor + 7)); ctx.stroke();
+    for (const opening of buildingOpenings(b)) {
+      if (opening.nx < 0 || opening.ny < 0) continue;
+      if (opening.door) {
+        const { x, y } = opening;
+        this.prism(ctx, [[x - 4, y], [x + 4, y], [x + 4, y + 3], [x - 4, y + 3]], 0, 1.3, [67, 55, 43], [100, 84, 65]);
       }
-    };
-    for (const floor of tall ? [6, 21] : [6]) {
-      windows((u, z) => ISO(X0 + u, Y1, z), X1 - X0, 13, floor);
-      windows((u, z) => ISO(X1, Y0 + u, z), Y1 - Y0, 0, floor);
+      win(this.openingQuad(opening), !opening.door);
     }
-    this.prism(ctx, [[dx - 1, Y1], [dx + 7, Y1], [dx + 7, Y1 + 3], [dx - 1, Y1 + 3]],
-               0, 1.3, [67, 55, 43], [100, 84, 65]);
-    win([ISO(dx, Y1, 0), ISO(dx + 6, Y1, 0), ISO(dx + 6, Y1, 11), ISO(dx, Y1, 11)], false);
     // крыша
     const o = barrack ? 2 : 3.2;
     if (b.ridgeH) {
@@ -1803,12 +1805,11 @@ const R = {
     // окна
     ctx.fillStyle = 'rgba(40,48,58,0.9)';
     const win = (pA, pB, pC, pD) => { ctx.beginPath(); ctx.moveTo(...pA); ctx.lineTo(...pB); ctx.lineTo(...pC); ctx.lineTo(...pD); ctx.closePath(); ctx.fill(); };
-    for (let x = X0 + 6; x + 6 < X1 - 2; x += 14) win(ISO(x, Y1, 7), ISO(x + 6, Y1, 7), ISO(x + 6, Y1, 14), ISO(x, Y1, 14));
-    for (let y = Y0 + 6; y + 6 < Y1 - 2; y += 14) win(ISO(X1, y, 7), ISO(X1, y + 6, 7), ISO(X1, y + 6, 14), ISO(X1, y, 14));
-    // дверь
-    ctx.fillStyle = 'rgba(70,45,28,0.95)';
-    const dx = X0 + (X1 - X0) * 0.5 + 2;
-    win(ISO(dx, Y1, 0), ISO(dx + 6, Y1, 0), ISO(dx + 6, Y1, 11), ISO(dx, Y1, 11));
+    for (const opening of buildingOpenings(b)) {
+      if (opening.nx < 0 || opening.ny < 0) continue;
+      ctx.fillStyle = opening.door ? 'rgba(70,45,28,0.95)' : 'rgba(40,48,58,0.9)';
+      win(...this.openingQuad(opening));
+    }
     // крыша
     const fill = (pts, k) => { ctx.fillStyle = rgbStr(roof, k); this.poly(ctx, pts); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 0.6; ctx.stroke(); };
     const lines = (p0, p1, q0, q1, n) => {

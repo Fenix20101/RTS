@@ -584,3 +584,31 @@ class GameMap {
     return false;
   }
 }
+
+// World-space openings shared by the façade renderer and garrison weapons.
+function buildingOpenings(b) {
+  if (b.kind) {
+    const angle = b.facing * Math.PI / 4;
+    const nx = Math.cos(angle), ny = Math.sin(angle);
+    return [{ x: (b.x + b.w / 2) * TILE + nx * 9.24,
+      y: (b.y + b.h / 2) * TILE + ny * 9.24, nx, ny,
+      bottom: 4.8, height: b.kind === 'log_bunker' ? 0.9 : 2.9 }];
+  }
+  const x0 = b.x * TILE + 2, x1 = (b.x + b.w) * TILE - 2;
+  const y0 = b.y * TILE + 2, y1 = (b.y + b.h) * TILE - 2;
+  const openings = [{ x: x1 - 7, y: y1, nx: 0, ny: 1, bottom: 0, height: 11, door: true }];
+  const spacing = b.style === 'barrack' ? 12 : 15;
+  for (const bottom of b.style === 'tall_izba' ? [6, 21] : [6]) {
+    for (const [x, y, nx, ny, length, reserve] of [
+      [x0, y1, 0, 1, x1 - x0, 13], [x1, y0, 1, 0, y1 - y0, 0],
+      [x0, y0, 0, -1, x1 - x0, 0], [x0, y0, -1, 0, y1 - y0, 0],
+    ]) {
+      const count = Math.max(0, Math.floor((length - reserve - 5) / spacing));
+      for (let i = 1; i <= count; i++) {
+        const offset = i * (length - reserve) / (count + 1);
+        openings.push({ x: x + Math.abs(ny) * offset, y: y + Math.abs(nx) * offset, nx, ny, bottom, height: 7 });
+      }
+    }
+  }
+  return openings;
+}
