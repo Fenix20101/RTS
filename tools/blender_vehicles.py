@@ -1538,6 +1538,32 @@ def blitz_canvas(B, x0, x1, material):
     B._obj('folded_canvas', bm, material, smooth_angle=29)
 
 
+def halftrack_cab_detail(B, paint_inside, seat, M):
+    B.box('dashboard', 0.58, 0.73, -0.66, 0.66, 1.31, 1.51, paint_inside, 0.016)
+    B.box('instrument_cluster', 0.553, 0.583, -0.58, -0.16, 1.36, 1.49, M['dark'], 0.009)
+    for y, radius in ((-0.48, 0.044), (-0.36, 0.033), (-0.26, 0.032)):
+        B.tube('gauge_bezel', (0.532, y, 1.425), (0.561, y, 1.425),
+               radius, radius, M['steel'], 12)
+        B.tube('gauge_face', (0.526, y, 1.425), (0.533, y, 1.425),
+               radius * 0.79, radius * 0.79, M['dark'], 12)
+    center = Vector((0.39, -0.39, 1.52))
+    B.tube('steering_column', (0.66, -0.39, 1.32), center, 0.027, 0.024, M['steel'], 10)
+    incline = Vector((0.57, 0, 0.82))
+    across = Vector((0, 1, 0))
+    rim = [center + 0.197 * (math.cos(a) * across + math.sin(a) * incline)
+           for a in (i * math.tau / 18 for i in range(18))]
+    for first, last in zip(rim, rim[1:] + rim[:1]):
+        B.tube('steering_rim', first, last, 0.021, 0.021, M['dark'], 8)
+    for i in (0, 6, 12):
+        B.tube('steering_spoke', center, rim[i], 0.017, 0.014, M['steel'], 8)
+    for s in (-1, 1):
+        B.box('crew_seat_frame', 0.14, 0.47, s * 0.24, s * 0.55, 0.86, 1.055, paint_inside, 0.015)
+        B.box('crew_seat', 0.105, 0.49, s * 0.21, s * 0.58, 1.045, 1.13, seat, 0.032)
+        B.hull('crew_seat_back', [(x + thickness, s * y, z) for y in (0.205, 0.585)
+                                  for x, z in ((0.115, 1.10), (0.04, 1.51))
+                                  for thickness in (-0.042, 0.028)], seat, 0.025)
+
+
 def halftrack_251(root, late):
     # Ausf. C: экспонат NMHC. Ausf. D: машина 1943 года из Museu do Caramulo.
     if late:
@@ -1552,6 +1578,7 @@ def halftrack_251(root, late):
     paint_inside = mat_paint('halftrack_interior_d' if late else 'halftrack_interior_c',
                              '#777567' if late else '#545b55', rough=0.76, dust=0.20, grime=0.26)
     seat = mat_paint('halftrack_seat', '#585144', rough=0.9, dust=0.25, grime=0.28)
+    floor = mat_paint('halftrack_footwell', '#4b4c42', rough=0.85, dust=0.32, grime=0.29)
     _wheel_pair(B, M, 1.94, 0.89, 0.475, 0.225, P)
     wheels = [(-2.31 + i * 0.47, 0.305, 0.025 if i % 2 == 0 else 0.15) for i in range(6)]
     running_gear(B, P, M, 1.105, 0.28, wheels, (0.50, 0.62, 0.32),
@@ -1569,10 +1596,22 @@ def halftrack_251(root, late):
                                     for dz in (-0.033, 0.0)], P, 0.006)
         headlight(B, M, 2.14, s * 0.92, 1.19, 0.078)
         B.box('lamp_foot', 2.085, 2.19, s * 0.87, s * 0.97, 1.027, 1.16, P, 0.008)
+        B.tube('lamp_rim', (2.182, s * 0.92, 1.19), (2.187, s * 0.92, 1.19),
+               0.09, 0.086, P, 20, bevel=0.004)
+        B.side_ring('front_wheel_trim', 1.94, s * 1.013, 0.475, 0.282, 0.324, M['steel'], s)
+        for i in range(8):
+            angle = i * math.tau / 8
+            x, z = 1.94 + 0.196 * math.cos(angle), 0.475 + 0.196 * math.sin(angle)
+            B.tube('front_wheel_nut', (x, s * 1.016, z), (x, s * 1.033, z),
+                   0.024, 0.022, P, 6)
     B.hull('underbody', [(x, y, z) for y in (-0.75, 0.75)
                          for x, z in ((tail_low, 0.69), (-2.69, 0.43), (2.08, 0.43),
                                       (2.42, 0.81), (0.41, 0.84), (tail_low, 0.84))], P, 0.019)
-    B.box('troop_floor', tail_low + 0.02, 0.94, -0.82, 0.82, 0.78, 0.86, paint_inside, 0.009)
+    B.box('troop_floor', tail_low + 0.02, 0.94, -0.82, 0.82, 0.78, 0.86, floor, 0.009)
+    for i in range(8):
+        x = -2.58 + i * 0.337
+        B.box('floor_grip_strip', x, x + 0.033, -0.39, 0.39, 0.854, 0.874, paint_inside, 0.004)
+    halftrack_cab_detail(B, paint_inside, seat, M)
     for s in (-1, 1):
         lower = [(tail_low, 0.72, 0.79), (0.71, 0.73, 0.82), (0.77, 1.04, 1.21),
                  (tail_middle, 1.04, 1.20)]
@@ -1585,12 +1624,21 @@ def halftrack_251(root, late):
                0.018, 0.018, P, 9)
         B.box('bench_seat', -2.53, -0.10, s * 0.46, s * 0.78, 1.08, 1.17, seat, 0.025)
         B.box('bench_back', -2.53, -0.12, s * 0.74, s * 0.80, 1.18, 1.42, seat, 0.022)
+        for x in (-2.05, -1.50, -0.95, -0.40):
+            B.box('bench_seam', x, x + 0.018, s * 0.485, s * 0.76, 1.164, 1.174, floor, 0.003)
+        B.hull('side_visor_cover', [(x, s * (y + lip), z) for x in (0.46, 0.76)
+                                     for y, z in ((0.855, 1.625), (0.801, 1.74))
+                                     for lip in (0.010, 0.043)], P, 0.010)
+        B.tube('side_visor_shadow', (0.496, s * 0.886, 1.635), (0.731, s * 0.886, 1.635),
+               0.015, 0.015, M['dark'], 9)
         for x in (-2.31, -1.38, -0.40):
             B.box('bench_foot', x - 0.045, x + 0.045, s * 0.52, s * 0.70, 0.85, 1.1, paint_inside, 0.009)
         if late:
             B.box('side_stowage', -2.65, 0.23, s * 0.92, s * 1.10, 0.98, 1.19, P, 0.015)
             for x in (-2.02, -1.36, -0.70, -0.06):
                 B.box('stowage_latch', x - 0.035, x + 0.035, s * 1.099, s * 1.119, 1.104, 1.16, M['steel'], 0.005)
+            B.tube('stowage_lid_edge', (-2.57, s * 1.103, 1.173), (0.18, s * 1.103, 1.173),
+                   0.012, 0.012, M['dark'], 8)
         else:
             for x in (-1.68, -1.05):
                 y0, y1 = sorted((s * 0.85, s * 1.11))
@@ -1602,6 +1650,17 @@ def halftrack_251(root, late):
     nose = [(0.92, 0.69, 1.76), (0.90, 0.84, 0.87), (2.78, 0.47, 0.93),
             (2.68, 0.48, 1.17), (2.37, 0.50, 1.35), (1.25, 0.58, 1.58)]
     B.hull('armoured_bonnet', [(x, s * y, z) for s in (-1, 1) for x, y, z in nose], P, 0.017)
+    for s in (-1, 1):
+        B.hull('bonnet_service_cover', [(x, s * y, z + lip) for lip in (0, 0.022)
+                                        for x, y, z in ((1.38, 0.019, 1.59), (1.38, 0.425, 1.59),
+                                                         (2.18, 0.365, 1.422), (2.18, 0.019, 1.422))],
+               P, 0.008)
+        for x, z in ((1.53, 1.583), (1.97, 1.49)):
+            B.tube('bonnet_hinge', (x - 0.062, s * 0.052, z), (x + 0.062, s * 0.052, z - 0.027),
+                   0.018, 0.017, P, 10)
+        B.beam('front_bumper_bracket', (2.39, s * 0.46, 0.66), (2.75, s * 0.52, 0.75),
+               0.092, 0.075, P, 0.009)
+    B.box('front_tow_crossmember', 2.71, 2.78, -0.62, 0.62, 0.746, 0.815, P, 0.013)
     B.hull('front_cab_plate', [(x, y, z) for y in (-0.715, 0.715)
                                for x, z in ((0.59, 1.48), (1.02, 1.48), (0.84, 1.91), (0.61, 1.91))],
            P, 0.012)
@@ -1610,13 +1669,24 @@ def halftrack_251(root, late):
                                for dx in (0.032, 0.063) for dy in (-0.22, 0.22)], P, 0.011)
         B.tube('visor_shadow', (0.978, y - 0.145, 1.686), (0.978, y + 0.145, 1.686),
                0.016, 0.016, M['dark'], 8)
+    door_middle = tail_middle
+    if late:
+        door_middle = tail_low + (tail_top - tail_low) * (1.20 - 0.84) / (1.87 - 0.84)
+    aft = [(tail_low, 0.61, 0.84), (door_middle, 0.95, 1.20), (tail_top, 0.72, 1.87)]
+    door_panels = (aft,) if late else (aft[:2], aft[1:])
     for s in (-1, 1):
-        aft = [(tail_low, 0.61, 0.84), (tail_middle, 0.95, 1.20), (tail_top, 0.72, 1.87)]
-        for lower, upper in zip(aft, aft[1:]):
-            B.hull('rear_door', [(x + skin, s * y, z) for x, half, z in (lower, upper)
+        for outline in door_panels:
+            B.hull('rear_door', [(x + skin, s * y, z) for x, half, z in outline
                                   for skin in (-0.016, 0.017) for y in (0.015, half)], P, 0.006)
-        B.tube('door_hinge', (tail_middle - 0.02, s * 0.72, 1.18),
-               (tail_middle - 0.02, s * 0.72, 1.30), 0.028, 0.028, P, 10)
+        for z, y in ((1.28, 0.815), (1.66, 0.70)):
+            x = door_middle + (tail_top - door_middle) * (z - 1.20) / 0.67
+            B.box('rear_hinge_leaf', x - 0.040, x + 0.015, s * (y - 0.045), s * (y + 0.052), z - 0.041, z + 0.036,
+                  P, 0.011)
+            B.tube('door_hinge', (x - 0.041, s * y, z - 0.065),
+                   (x - 0.011, s * y, z + 0.065), 0.022, 0.022, M['steel'], 10)
+        grip_x = door_middle + (tail_top - door_middle) * 0.38 - 0.053
+        B.tube('rear_door_grip', (grip_x, s * 0.145, 1.445), (grip_x, s * 0.31, 1.445),
+               0.024, 0.024, M['steel'], 10)
         B.box('tail_light', tail_middle - 0.041, tail_middle - 0.01,
               s * 0.77, s * 0.85, 1.13, 1.19, M['red'], 0.009)
     kit_tools(B, M, -0.61, -1.025, 1.24, -1)
