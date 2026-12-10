@@ -119,11 +119,24 @@ class GameMap {
     this.fenceH = new Uint8Array(N); this.fenceV = new Uint8Array(N); this.wireT = new Uint8Array(N);
     for (const p of this.props || []) {
       if (!p.alive || p.broken) continue;
+      if ((p.k === 'fence_x' || p.k === 'fence_y') && this.fenceTooClose(p)) {
+        p.alive = false;
+        continue;
+      }
       const i = p.ty * this.W + p.tx;
       if (p.k === 'fence_x') this.fenceH[Math.round(p.y / TILE) * this.W + p.tx] = 1;
       else if (p.k === 'fence_y') this.fenceV[p.ty * this.W + Math.round(p.x / TILE)] = 1;
       else if (p.k === 'wire_x' || p.k === 'wire_y') this.wireT[i] = 1;
     }
+  }
+  fenceTooClose(p) {
+    const horizontal = p.k === 'fence_x';
+    const x = p.x / TILE, y = p.y / TILE;
+    const halfX = horizontal ? 0.5 : 0;
+    const halfY = horizontal ? 0 : 0.5;
+    return this.buildings.some(b => !b.destroyed &&
+      x + halfX > b.x - 1 && x - halfX < b.x + b.w + 1 &&
+      y + halfY > b.y - 1 && y - halfY < b.y + b.h + 1);
   }
   passablePx(px, py, cls) { return this.passable(Math.floor(px / TILE), Math.floor(py / TILE), cls); }
 
