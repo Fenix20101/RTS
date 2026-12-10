@@ -854,7 +854,8 @@ const R = {
     const t = G.map.get(u.tileX, u.tileY);
     const soft = TRACK_SOFT[t];
     if (!soft) return;
-    const tr = { x: u.x, y: u.y, a: u.angle, off: u.size[1] * 0.37, w: (u.tpl.truck || u.tpl.wheeled) ? 1 : 0, t };
+    const wheeled = !u.tpl.halftrack && (u.tpl.truck || u.tpl.wheeled);
+    const tr = { x: u.x, y: u.y, a: u.angle, off: u.size[1] * 0.37, w: wheeled ? 1 : 0, t };
     const arr = (G.tracks = G.tracks || []);
     arr.push(tr);
     if (arr.length > 20000) arr.splice(0, 2000);
@@ -2026,7 +2027,7 @@ const R = {
   },
 
   drawTruck(ctx, u, f, wreck) {
-    const sp = this.sprOf({ faction: u.faction, type: 'truck' });
+    const sp = this.sprOf(u) || this.sprOf({ faction: u.faction, type: 'truck' });
     if (sp) {
       this.blit(ctx, wreck ? ASSETS.wreckImg(sp) : sp.img, sp.h[this.dirIdx(u.angle)], u.x, u.y);
       if (!wreck) this.drawBars(ctx, u, 18);
@@ -2106,7 +2107,7 @@ const R = {
     const f = FACTIONS[w.faction];
     this.fine = true;
     if (w.cls === 'gun') this.drawGun(ctx, fake, f, true);
-    else if ((w.type === 'truck' || w.type === 'transport')) this.drawTruck(ctx, fake, f, true);
+    else if (BASE[w.type]?.truck) this.drawTruck(ctx, fake, f, true);
     else this.drawTank(ctx, fake, f, true);
     this.fine = false;
   },

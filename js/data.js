@@ -39,6 +39,12 @@ const WEAPONS = {
   atbundle:{ name: 'Противотанковая граната', type: 'ap', range: 1.7, reload: 8, dmg: 140, pen: 70, acc: 0.8, ammo: 1, speed: 100, softDmg: 30, splash: 0.8, thrown: true, antitank: true },
 };
 
+const HALFTRACK = {
+  cls: 'veh', hp: 158, speed: 1.53, vision: 8, turn: 1, accel: 0.48,
+  size: [26, 10], short: 'БТР', capacity: 10, truck: true, transport: true,
+  halftrack: true, onlyFaction: 'ger',
+};
+
 // базовые классы юнитов
 const BASE = {
   rifle:  { cls: 'inf', hp: 40, speed: 1.0, vision: 9,  radius: 4, weapons: ['rifle', 'frag', 'atbundle'], short: 'Стр' },
@@ -61,6 +67,8 @@ const BASE = {
   pz2_f: { cls: 'veh', hp: 170, speed: 1.14, vision: 9, turn: 1.05, turretTurn: 0.39, size: [20, 10], short: 'Pz.II', onlyFaction: 'ger', tankTier: 'light', rosterLabel: 'Лёгкий танк (ранний)' },
   pz3_l: { cls: 'veh', hp: 270, speed: 1.15, vision: 9, turn: 0.82, turretTurn: 0.46, size: [24, 13], short: 'Pz.III', onlyFaction: 'ger', tankTier: 'medium', rosterLabel: 'Средний танк (III L)' },
   pz4_f1: { cls: 'veh', hp: 285, speed: 1.03, vision: 9, turn: 0.75, turretTurn: 0.45, size: [26, 13], short: 'Pz.IV F1', onlyFaction: 'ger', tankTier: 'medium', rosterLabel: 'Средний танк (F1)' },
+  halftrack_1941: { ...HALFTRACK, rosterLabel: 'Бронетранспортёр (1941)' },
+  halftrack_1943: { ...HALFTRACK, rosterLabel: 'Бронетранспортёр (1943)' },
 };
 
 // пушки техники: генерируются в makeGun
@@ -89,6 +97,8 @@ const FACTION_UNITS = {
     pz2_f: { name: 'Pz.II Ausf. F', ammo: 180, coaxAmmo: 900, accel: 0.48, armor: { f: 30, s: 16, r: 14 }, gun: makeGun('20-мм KwK 30', { snd: 'kwk38', range: 7.5, reload: 1.8, dmg: 15, pen: 24, burst: 3, gap: 0.25, softDmg: 13, softSplash: 0.35 }) },
     pz3_l: { name: 'Pz.III Ausf. L', ammo: 72, coaxAmmo: 1800, accel: 0.40, armor: { f: 48, s: 28, r: 20 }, gun: makeGun('50-мм KwK 39', { snd: 'm6', range: 9.2, reload: 2.8, dmg: 67, pen: 67, softDmg: 30, softSplash: 0.65 }) },
     pz4_f1: { name: 'Pz.IV Ausf. F1', ammo: 80, coaxAmmo: 2000, accel: 0.37, armor: { f: 50, s: 30, r: 20 }, gun: makeGun('75-мм KwK 37', { snd: 'kwk40', range: 8.5, reload: 3.6, dmg: 78, pen: 52, softDmg: 53, softSplash: 1.25 }) },
+    halftrack_1941: { name: 'Sd.Kfz. 251/1 Ausf. C', armor: { f: 14, s: 8, r: 8 } },
+    halftrack_1943: { name: 'Sd.Kfz. 251/1 Ausf. D', armor: { f: 14, s: 8, r: 8 } },
     heavy:  { name: 'Tiger I', ammo: 94, coaxAmmo: 5100, speed: 0.85, turn: 0.5, accel: 0.22, turretTurn: 0.3, hp: 520, armor: { f: 100, s: 80, r: 80 }, gun: makeGun('88-мм KwK 36', { snd: 'kwk36', range: 11.5, reload: 5.5, dmg: 170, pen: 140, acc: 0.68 }) },
     atgun:  { name: 'PaK 40', armor: { f: 10, s: 0, r: 0 }, gun: makeGun('75-мм PaK 40', { snd: 'pak40', range: 11, reload: 3.5, dmg: 120, pen: 115, acc: 0.65 }) },
     howitzer:{name: 'leFH 18', armor: { f: 6, s: 0, r: 0 }, gun: makeHowitzer('105-мм leFH 18', { snd: 'lefh18', dmg: 130, splash: 2.0 }) },
@@ -160,8 +170,8 @@ function unitTemplate(type, faction) {
   const b = BASE[type];
   const f = FACTION_UNITS[faction][type] || {};
   const t = Object.assign({ type, faction }, b, f);
-  if (t.transport) t.name = FACTION_UNITS[faction].truck.name + ' · транспорт';
-  t.armor = (t.transport ? FACTION_UNITS[faction].truck.armor : f.armor) || { f: 0, s: 0, r: 0 };
+  if (t.transport && !t.name) t.name = FACTION_UNITS[faction].truck.name + ' · транспорт';
+  t.armor = f.armor || (t.transport && FACTION_UNITS[faction].truck.armor) || { f: 0, s: 0, r: 0 };
   const ws = [];
   if (t.gun) ws.push({ ...t.gun, ammo: t.ammo });
   const wkeys = f.weapons || b.weapons || [];

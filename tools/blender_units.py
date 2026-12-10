@@ -919,7 +919,8 @@ def models():
            ('ussr_kv1', 'tank', 'ussr', None), ('ussr_kv2', 'tank', 'ussr', None),
            ('ussr_ba20', 'tank', 'ussr', None),
            ('ger_pz2_f', 'tank', 'ger', None), ('ger_pz3_l', 'tank', 'ger', None),
-           ('ger_pz4_f1', 'tank', 'ger', None)]
+           ('ger_pz4_f1', 'tank', 'ger', None),
+           ('ger_halftrack_1941', 'truck', 'ger', None), ('ger_halftrack_1943', 'truck', 'ger', None)]
     for fac in ('ger', 'usa', 'ussr'):
         for t in ('light', 'medium', 'heavy'):
             out.append((fac + '_' + t, 'tank', fac, t))

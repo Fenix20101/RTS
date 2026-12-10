@@ -1538,6 +1538,99 @@ def blitz_canvas(B, x0, x1, material):
     B._obj('folded_canvas', bm, material, smooth_angle=29)
 
 
+def halftrack_251(root, late):
+    # Ausf. C: экспонат NMHC. Ausf. D: машина 1943 года из Museu do Caramulo.
+    if late:
+        P, M = german_tank_materials('halftrack_d', '#a28c62',
+                                    [('#645e42', 0.21, 0.54), ('#785641', 0.19, 0.58)])
+        rear = (-3.10, -2.99, -2.72)
+    else:
+        P, M = german_tank_materials('halftrack_c', '#60635e', None)
+        rear = (-2.77, -2.99, -2.76)
+    B = Builder(root, K)
+    tail_low, tail_middle, tail_top = rear
+    paint_inside = mat_paint('halftrack_interior_d' if late else 'halftrack_interior_c',
+                             '#777567' if late else '#545b55', rough=0.76, dust=0.20, grime=0.26)
+    seat = mat_paint('halftrack_seat', '#585144', rough=0.9, dust=0.25, grime=0.28)
+    _wheel_pair(B, M, 1.94, 0.89, 0.475, 0.225, P)
+    wheels = [(-2.31 + i * 0.47, 0.305, 0.025 if i % 2 == 0 else 0.15) for i in range(6)]
+    running_gear(B, P, M, 1.105, 0.28, wheels, (0.50, 0.62, 0.32),
+                 (-2.66, 0.53, 0.25), [], ww=0.125, thk=0.055, pitch=0.113)
+    for s in (-1, 1):
+        shelf = [(-2.69, 0.92), (0.58, 0.98), (0.88, 1.08)]
+        B.hull('track_guard', [(x, s * y, z + dz) for y in (0.81, 1.12)
+                               for x, z in shelf for dz in (0.0, 0.032)], P, 0.006)
+        for i in range(12):
+            a = math.radians(22 + i * 136 / 12)
+            b = a + math.radians(136 / 12)
+            B.hull('front_fender', [(1.94 + 0.65 * math.cos(angle), s * y,
+                                    0.48 + 0.60 * math.sin(angle) + dz)
+                                    for angle in (a, b) for y in (0.61, 1.125)
+                                    for dz in (-0.033, 0.0)], P, 0.006)
+        headlight(B, M, 2.14, s * 0.92, 1.19, 0.078)
+        B.box('lamp_foot', 2.085, 2.19, s * 0.87, s * 0.97, 1.027, 1.16, P, 0.008)
+    B.hull('underbody', [(x, y, z) for y in (-0.75, 0.75)
+                         for x, z in ((tail_low, 0.69), (-2.69, 0.43), (2.08, 0.43),
+                                      (2.42, 0.81), (0.41, 0.84), (tail_low, 0.84))], P, 0.019)
+    B.box('troop_floor', tail_low + 0.02, 0.94, -0.82, 0.82, 0.78, 0.86, paint_inside, 0.009)
+    for s in (-1, 1):
+        lower = [(tail_low, 0.72, 0.79), (0.71, 0.73, 0.82), (0.77, 1.04, 1.21),
+                 (tail_middle, 1.04, 1.20)]
+        upper = [(tail_middle, 1.04, 1.20), (0.77, 1.04, 1.21),
+                 (0.89, 0.73, 1.88), (tail_top, 0.73, 1.87)]
+        for name, outline in (('lower_side', lower), ('open_upper_side', upper)):
+            B.hull(name, [(x, s * (y - inset), z) for x, y, z in outline for inset in (0, 0.038)],
+                   P, 0.009)
+        B.tube('side_rim', (tail_top, s * 0.727, 1.87), (0.92, s * 0.727, 1.88),
+               0.018, 0.018, P, 9)
+        B.box('bench_seat', -2.53, -0.10, s * 0.46, s * 0.78, 1.08, 1.17, seat, 0.025)
+        B.box('bench_back', -2.53, -0.12, s * 0.74, s * 0.80, 1.18, 1.42, seat, 0.022)
+        for x in (-2.31, -1.38, -0.40):
+            B.box('bench_foot', x - 0.045, x + 0.045, s * 0.52, s * 0.70, 0.85, 1.1, paint_inside, 0.009)
+        if late:
+            B.box('side_stowage', -2.65, 0.23, s * 0.92, s * 1.10, 0.98, 1.19, P, 0.015)
+            for x in (-2.02, -1.36, -0.70, -0.06):
+                B.box('stowage_latch', x - 0.035, x + 0.035, s * 1.099, s * 1.119, 1.104, 1.16, M['steel'], 0.005)
+        else:
+            for x in (-1.68, -1.05):
+                y0, y1 = sorted((s * 0.85, s * 1.11))
+                kit_box(B, P, M, x - 0.28, x + 0.27, y0, y1, 0.995, 1.26)
+            B.hull('bonnet_air_cowl', [(x, s * y, z) for x, y, z in
+                                      ((0.95, 0.66, 1.16), (1.73, 0.56, 1.16), (1.74, 0.65, 1.34),
+                                       (1.04, 0.79, 1.35), (1.01, 0.66, 1.52), (1.61, 0.54, 1.43))],
+                   P, 0.017)
+    nose = [(0.92, 0.69, 1.76), (0.90, 0.84, 0.87), (2.78, 0.47, 0.93),
+            (2.68, 0.48, 1.17), (2.37, 0.50, 1.35), (1.25, 0.58, 1.58)]
+    B.hull('armoured_bonnet', [(x, s * y, z) for s in (-1, 1) for x, y, z in nose], P, 0.017)
+    B.hull('front_cab_plate', [(x, y, z) for y in (-0.715, 0.715)
+                               for x, z in ((0.59, 1.48), (1.02, 1.48), (0.84, 1.91), (0.61, 1.91))],
+           P, 0.012)
+    for y in (-0.37, 0.37):
+        B.hull('visor_cover', [(x + dx, y + dy, z) for x, z in ((0.94, 1.66), (0.87, 1.814))
+                               for dx in (0.032, 0.063) for dy in (-0.22, 0.22)], P, 0.011)
+        B.tube('visor_shadow', (0.978, y - 0.145, 1.686), (0.978, y + 0.145, 1.686),
+               0.016, 0.016, M['dark'], 8)
+    for s in (-1, 1):
+        aft = [(tail_low, 0.61, 0.84), (tail_middle, 0.95, 1.20), (tail_top, 0.72, 1.87)]
+        for lower, upper in zip(aft, aft[1:]):
+            B.hull('rear_door', [(x + skin, s * y, z) for x, half, z in (lower, upper)
+                                  for skin in (-0.016, 0.017) for y in (0.015, half)], P, 0.006)
+        B.tube('door_hinge', (tail_middle - 0.02, s * 0.72, 1.18),
+               (tail_middle - 0.02, s * 0.72, 1.30), 0.028, 0.028, P, 10)
+        B.box('tail_light', tail_middle - 0.041, tail_middle - 0.01,
+              s * 0.77, s * 0.85, 1.13, 1.19, M['red'], 0.009)
+    kit_tools(B, M, -0.61, -1.025, 1.24, -1)
+    kit_antenna(B, M, 0.22, 0.70, 1.89, 1.12)
+
+
+def halftrack_251_c(root, fac):
+    halftrack_251(root, late=False)
+
+
+def halftrack_251_d(root, fac):
+    halftrack_251(root, late=True)
+
+
 def opel_blitz(root, fac):
     # Opel Blitz 3,6-36 S с цельнометаллической кабиной и тентованной платформой.
     P = mat_paint('blitz_cab', '#686b63', rough=0.56, dust=0.24, grime=0.18,
@@ -2448,6 +2541,7 @@ VEHICLES = {
     'ussr_kv1': ('tank', kv1), 'ussr_kv2': ('tank', kv2),
     'ussr_ba20': ('tank', ba20),
     'ger_truck': ('obj', opel_blitz), 'usa_truck': ('obj', gmc), 'ussr_truck': ('obj', zis5),
+    'ger_halftrack_1941': ('obj', halftrack_251_c), 'ger_halftrack_1943': ('obj', halftrack_251_d),
     'ger_atgun': ('obj', pak40), 'usa_atgun': ('obj', m1_57), 'ussr_atgun': ('obj', zis3),
     'ger_howitzer': ('obj', lefh18), 'usa_howitzer': ('obj', m2a1), 'ussr_howitzer': ('obj', m30),
 }
