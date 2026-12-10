@@ -42,6 +42,8 @@ class GameMap {
   constructor(W, H, seed) {
     this.W = W; this.H = H; this.seed = seed;
     this.terr = new Uint8Array(W * H);
+    this.wreckTiles = new Uint8Array(W * H);
+    this.wreckRevision = 0;
     this.bld = new Int16Array(W * H).fill(-1);
     this.deco = new Uint8Array(W * H);   // 1 = мешки с песком
     this.fieldDir = new Uint8Array(W * H);
@@ -69,7 +71,21 @@ class GameMap {
   costCls(cls) { return cls === 'inf' ? MOVE_COST.inf : MOVE_COST.veh; }
   cost(x, y, cls) {
     if (!this.inb(x, y)) return 0;
-    return this.costCls(cls)[this.terr[y * this.W + x]];
+    const i = this.idx(x, y);
+    return this.wreckTiles[i] ? 0 : this.costCls(cls)[this.terr[i]];
+  }
+  blockWreck(wreck) {
+    const [length, width] = wreck.size;
+    const c = Math.cos(wreck.angle), s = Math.sin(wreck.angle);
+    for (const forward of [-length * 0.4, 0, length * 0.4]) {
+      for (const across of [-width * 0.4, 0, width * 0.4]) {
+        const x = Math.floor((wreck.x + c * forward - s * across) / TILE);
+        const y = Math.floor((wreck.y + s * forward + c * across) / TILE);
+        if (this.inb(x, y)) this.wreckTiles[this.idx(x, y)] = 1;
+      }
+    }
+    this.wreckRevision++;
+    this.infantrySpawnArea = null;
   }
   passable(x, y, cls) {
     if (cls === 'inf' && this.wireT && this.inb(x, y) && this.wireT[y * this.W + x]) return false;   // колючая проволока

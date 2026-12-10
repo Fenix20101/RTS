@@ -71,7 +71,6 @@ const PF = {
   },
   find(sx, sy, tx, ty, cls) {
     const m = this.map, W = m.W;
-    const costs = m.costCls(cls);
     const veh = cls !== 'inf';
     const tgt = m.nearestPassable(tx, ty, cls, 20);
     if (!tgt) return null;
@@ -106,11 +105,11 @@ const PF = {
         const nx = cx + DX[k], ny = cy + DY[k];
         if (nx < 0 || ny < 0 || nx >= W || ny >= m.H) continue;
         const n = ny * W + nx;
-        const c = costs[m.terr[n]];
+        const c = m.cost(nx, ny, cls);
         if (!c) continue;
         if (!veh && (m.wireT[n] || !m.infStepOK(cx, cy, nx, ny))) continue;
         if (k >= 4) {
-          if (!costs[m.terr[cy * W + nx]] || !costs[m.terr[ny * W + cx]]) continue;
+          if (!m.cost(nx, cy, cls) || !m.cost(cx, ny, cls)) continue;
         }
         const extra = (veh && this.nearObs[n] ? 1.0 : 0) + (this.penal && this.penal.has(n) ? 6 : 0);
         const ng = this.g[cur] + (k >= 4 ? 1.4142 : 1) * (c + extra);
@@ -154,7 +153,7 @@ const PF = {
         const qx = Math.floor(px + nx * o), qy = Math.floor(py + ny * o);
         if (!m.inb(qx, qy)) return false;
         const qi = qy * W + qx;
-        const c = costs[m.terr[qi]];
+        const c = m.cost(qx, qy, cls);
         if (!c || c > maxC) return false;
         if (veh && !obsEnds && this.nearObs[qi] && o === 0) return false;
       }
@@ -351,6 +350,7 @@ class Unit {
   // ---------- приказы ----------
   setPath(x, y) {
     const m = G.map;
+    this.pathWreckRevision = m.wreckRevision;
     const p = PF.find(this.tileX, this.tileY, Math.floor(x / TILE), Math.floor(y / TILE), this.cls);
     this.path = p && p.length ? p : null;
     if (this.path) {
@@ -406,6 +406,7 @@ class Unit {
           const end = path?.[path.length - 1];
           if (end && Math.floor(end.x / TILE) === x && Math.floor(end.y / TILE) === y) {
             this.path = path;
+            this.pathWreckRevision = G.map.wreckRevision;
             this.pathI = 0;
             this.stuckT = 0;
             this.stuckRef = { x: this.x, y: this.y };
@@ -674,6 +675,10 @@ class Unit {
   }
 
   moveStep(dt) {
+    if (this.path && this.pathWreckRevision !== G.map.wreckRevision) {
+      const end = this.path[this.path.length - 1];
+      this.setPath(this.order?.x ?? end.x, this.order?.y ?? end.y);
+    }
     if (this.dodge && !this.path) { this.dodgeStep(dt); return; }
     if (!this.path || this.pathI >= this.path.length) { this.moving = false; this.curSpd = 0; this.idleTurret(dt); return; }
     // пехота в режиме атаки с ходу останавливается при наличии цели
@@ -731,7 +736,11 @@ class Unit {
       nx += Math.cos(this.angle) * step; ny += Math.sin(this.angle) * step;
     }
     const inf = this.cls === 'inf', ox = Math.floor(this.x / TILE), oy = Math.floor(this.y / TILE);
-    const can = (px, py) => m.passablePx(px, py, this.cls) && (!inf || m.infStepOK(ox, oy, Math.floor(px / TILE), Math.floor(py / TILE)));
+    const can = (px, py) => {
+      const x = Math.floor(px / TILE), y = Math.floor(py / TILE);
+      const leavingWreck = x === ox && y === oy && m.wreckTiles[m.idx(ox, oy)];
+      return (leavingWreck || m.passable(x, y, this.cls)) && (!inf || m.infStepOK(ox, oy, x, y));
+    };
     if (can(nx, ny)) { this.x = nx; this.y = ny; }
     else if (can(nx, this.y)) { this.x = nx; this.curSpd *= 0.7; }
     else if (can(this.x, ny)) { this.y = ny; this.curSpd *= 0.7; }
@@ -1234,6 +1243,7 @@ function killUnit(u, attacker, how) {
     R.decalCorpse(u);
   } else {
     G.wrecks.push({ x: u.x, y: u.y, angle: u.angle, tAngle: u.tAngle, type: u.type, faction: u.faction, size: u.size, burn: u.cls === 'veh' ? rand(45, 75) : 6, cls: u.cls, smokeT: 0 });
+    G.map.blockWreck(G.wrecks[G.wrecks.length - 1]);
     explosionFX(u.x, u.y, u.cls === 'veh' ? 1.4 : 0.9, true);
     AUDIO.play('explode', u.x, u.y);
   }

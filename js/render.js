@@ -838,6 +838,15 @@ const R = {
 
   processDirty() {
     const m = G.map;
+    const corpses = G.corpses || [];
+    const expired = corpses.filter(c => c.expires <= G.time);
+    if (expired.length) {
+      G.corpses = corpses.filter(c => c.expires > G.time);
+      for (const c of expired) {
+        this.paintRegion(c.tx - 1, c.ty - 1, 3, 3);
+        this.invalidateRelief(c.x, c.y, TILE);
+      }
+    }
     while (m.dirtyRects.length) {
       const [x, y, w, h] = m.dirtyRects.pop();
       this.removeTreesIn(x, y, w, h);
@@ -891,10 +900,9 @@ const R = {
     ctx.fillStyle = 'rgba(92,10,6,0.55)';
     ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.7, (x * 7 + y) % 3, 0, 7); ctx.fill();
   },
-  // трупы не исчезают: хранятся в списке и заново рисуются при перерисовке земли
   decalCorpse(u) {
     this.invalidateRelief(u.x, u.y, TILE);
-    const c = { x: u.x, y: u.y, a: u.angle + rand(-1, 1), faction: u.faction, type: u.type, tx: u.tileX, ty: u.tileY };
+    const c = { x: u.x, y: u.y, a: u.angle + rand(-1, 1), faction: u.faction, type: u.type, tx: u.tileX, ty: u.tileY, expires: G.time + 60 };
     (G.corpses = G.corpses || []).push(c);
     this.paintCorpse(this.tctx, c);
   },
