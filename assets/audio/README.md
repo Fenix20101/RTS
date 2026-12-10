@@ -2,11 +2,14 @@
 
 В игре записи сочетаются с синтезированными импульсами и отражениями. Для большинства моделей используются настроенные по семейству оружия реконструкции. Звуки снайперов Германии и СССР основаны на Kar98k и винтовке Мосина соответственно. Для снайпера США выбран Springfield M1903.
 
-Фрагменты переведены в моно, обрезаны до одного выстрела и обработаны по уровню. Все четыре источника опубликованы на условиях [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Фрагменты переведены в моно, обрезаны и обработаны по уровню. Источники этого раздела опубликованы на условиях [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 | Файл | Запись | Использование |
 | --- | --- | --- |
-| `garand.wav` | [Rifle Shot (M1 Garand), Rijam](https://freesound.org/people/Rijam/sounds/385785/) | Выстрел M1 Garand |
+| `garand.wav` | [GUNRif_M1 GARAND GUNSHOT_MP, MPierluissi](https://freesound.org/people/MPierluissi/sounds/460851/) | Начальная часть выстрела M1 Garand, записанного в тире |
+| `smg-attack.wav` | [mp40 12 shots, eCo77](https://freesound.org/s/257874/) | Основной хлопок для ПП. Остальные слои настроены под MP 40, «Томпсон» и ППШ |
+| `auto-attack.wav` | [Rifle Shooting, qubodup](https://freesound.org/people/qubodup/sounds/238916/) | Фактура выстрела MG 42, M1919 и ДП-27 из записи другого автоматического оружия |
+| `rifle-bolt.wav` | [Mosin Nagant Bolt Action Cycle, Zott820](https://freesound.org/people/Zott820/sounds/370345/) | Тихая механика затвора у винтовки Мосина, Kar98k и Springfield |
 | `rifle.wav` | [Sniper Shot, LeMudCrab](https://freesound.org/people/LeMudCrab/sounds/163460/) | Фактура выстрела винтовки. Модель в источнике не указана |
 | `cannon.wav` | [Tank Shots, qubodup](https://freesound.org/people/qubodup/sounds/239135/) | Фактура танковой и противотанковой пушки |
 | `howitzer.wav` | [Howitzer Artillery Gun Shot Sound Effect 02, qubodup](https://freesound.org/people/qubodup/sounds/161342/) | Фактура гаубичного выстрела |

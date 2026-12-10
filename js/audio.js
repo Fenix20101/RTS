@@ -31,7 +31,7 @@ const AUDIO = {
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      for (const name of new Set(Object.values(SHOT_PROFILES).map(profile => profile.recording))) {
+      for (const name of new Set(Object.values(SHOT_PROFILES).flatMap(profile => [profile.recording, profile.mechanism]))) {
         if (name) this.loadShotRecording(name);
       }
       const vehicleClips = new Set(Object.values(VEHICLE_STARTS)
@@ -61,7 +61,7 @@ const AUDIO = {
     if (!buffer) return;
     this.shotRecordings.set(name, buffer);
     for (const [id, profile] of Object.entries(SHOT_PROFILES)) {
-      if (profile.recording === name) this.shotBanks.delete(id);
+      if (profile.recording === name || profile.mechanism === name) this.shotBanks.delete(id);
     }
   },
 
@@ -110,7 +110,8 @@ const AUDIO = {
     }
     const index = bank.index;
     const buffer = bank.buffers[index] ??= renderShot(
-      this.ctx, profile, (index + 1) * 11213, this.shotRecordings.get(profile.recording)
+      this.ctx, profile, (index + 1) * 11213,
+      this.shotRecordings.get(profile.recording), this.shotRecordings.get(profile.mechanism)
     );
     bank.index = (index + 1) % 3;
 
@@ -120,7 +121,7 @@ const AUDIO = {
     source.playbackRate.value = 0.97 + Math.random() * 0.06;
     const filter = c.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 14000 / (1 + (distance / 12) ** 2);
+    filter.frequency.value = 14000 / (1 + (distance / (profile.infantry ? 9 : 12)) ** 2);
     filter.Q.value = 0.55;
     const position = R.toScreen(x, y, z);
     const pan = c.createStereoPanner();
