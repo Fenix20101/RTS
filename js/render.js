@@ -1451,19 +1451,20 @@ const R = {
     const P = ASSETS.pat;
     const hv = hash2(b.x, b.y, 5);
     const logs = !barrack && !!P.logs;
-    const wallPat = logs ? P.logs : (P.planks || P.wall);
+    const wallPat = logs ? (P.izba_logs || P.logs) : (P.izba_siding || P.planks || P.wall);
     const dmg = b.hp / b.maxHp;
     const dk = dmg < 0.5 ? 0.7 : 1;
     const wallC = hv < 0.3 ? [220, 213, 201] : hv < 0.78 ? [250, 231, 205] : [209, 195, 176];
     const wc = (k) => [wallC[0] * k * dk, wallC[1] * k * dk, wallC[2] * k * dk];
     const rc = rgbOf(b.roof);
     const thatch = !barrack && hv < 0.23 && !!P.thatch;
-    const roofPat = thatch ? P.thatch : (P.planks || P.roof);
+    const roofPat = thatch ? (P.izba_straw || P.thatch) : (P.izba_boards || P.planks || P.roof);
+    const roofDensity = (thatch ? P.izba_straw : P.izba_boards) ? 0.095 : 0.3;
     const roofT = thatch ? [235, 220, 190] : rc.map(c => Math.min(255, 90 + c * 1.5));
     const rk = (k) => [roofT[0] * k * dk, roofT[1] * k * dk, roofT[2] * k * dk];
     ctx.globalAlpha = hide ? 0.45 : 1;
     const DX = [1, 0.5], DY = [-1, 0.5], DOWN = [0, 1];
-    const dens = logs ? 0.22 : 0.3;
+    const dens = (logs ? P.izba_logs : P.izba_siding) ? (logs ? 0.04 : 0.065) : logs ? 0.22 : 0.3;
     // южная стена (Y1) и восточная (X1)
     const sTop = ISO(X0, Y1, wallH);
     this.texPoly(ctx, wallPat, [ISO(X0, Y1, 0), ISO(X1, Y1, 0), ISO(X1, Y1, wallH), sTop], sTop, DX, DOWN, dens, wc(0.88));
@@ -1492,15 +1493,20 @@ const R = {
     const win = (pts, glass) => {
       if (glass) {
         const [bl, br, tr, tl] = pts;
-        const frame = [[bl[0] - 1, bl[1] + 1], [br[0] + 1, br[1] + 1],
-                       [tr[0] + 1, tr[1] - 1], [tl[0] - 1, tl[1] - 1]];
-        this.poly(ctx, frame);
+        const across = [(br[0] - bl[0]) / 6, (br[1] - bl[1]) / 6];
+        const along = ([x, y], u, z) => [x + across[0] * u, y + across[1] * u - z];
+        this.poly(ctx, [along(bl, -0.8, -0.7), along(br, 0.8, -0.7),
+                        along(tr, 0.8, 0.7), along(tl, -0.8, 0.7)]);
         ctx.fillStyle = barrack ? '#8e7f69' : hv < 0.24 ? '#778d82' : hv < 0.75 ? '#d0c1a8' : '#8f8067';
         ctx.fill();
         ctx.strokeStyle = '#3c3128'; ctx.lineWidth = 0.5; ctx.stroke();
-        ctx.strokeStyle = '#dfd1b3'; ctx.lineWidth = 1.0; ctx.beginPath();
-        ctx.moveTo(tl[0] - 1.5, tl[1] - 1.1); ctx.lineTo(tr[0] + 1.5, tr[1] - 1.1); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(bl[0] - 1.4, bl[1] + 1); ctx.lineTo(br[0] + 1.4, br[1] + 1); ctx.stroke();
+        ctx.strokeStyle = '#d7c8aa'; ctx.lineWidth = 0.9;
+        for (const [left, right, z] of [[tl, tr, 0.75], [bl, br, -0.65]]) {
+          ctx.beginPath();
+          ctx.moveTo(...along(left, -1.05, z));
+          ctx.lineTo(...along(right, 1.05, z));
+          ctx.stroke();
+        }
       }
       this.poly(ctx, pts);
       if (glass) {
@@ -1534,9 +1540,9 @@ const R = {
       this.texPoly(ctx, wallPat, [ISO(X1, Y1, wallH), ISO(X1, Y0, wallH), gt], gt, DY, DOWN, dens, wc(0.55));
       const sl = Math.hypot(Ym - Y0 + o, roofH + 1);
       const n0 = ISO(X0 - o, Y0 - o, wallH - 1), n1 = ISO(X1 + o, Y0 - o, wallH - 1), r0 = ISO(X0 - o, Ym, top), r1 = ISO(X1 + o, Ym, top);
-      this.texPoly(ctx, roofPat, [n0, n1, r1, r0], r0, DX, [(n0[0] - r0[0]) / sl, (n0[1] - r0[1]) / sl], 0.3, rk(0.62));
+      this.texPoly(ctx, roofPat, [n0, n1, r1, r0], r0, DX, [(n0[0] - r0[0]) / sl, (n0[1] - r0[1]) / sl], roofDensity, rk(0.62));
       const s0 = ISO(X0 - o, Y1 + o, wallH - 1), s1 = ISO(X1 + o, Y1 + o, wallH - 1);
-      this.texPoly(ctx, roofPat, [s0, s1, r1, r0], r0, DX, [(s0[0] - r0[0]) / sl, (s0[1] - r0[1]) / sl], 0.3, rk(0.98));
+      this.texPoly(ctx, roofPat, [s0, s1, r1, r0], r0, DX, [(s0[0] - r0[0]) / sl, (s0[1] - r0[1]) / sl], roofDensity, rk(0.98));
       ctx.strokeStyle = 'rgba(30,20,15,0.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(...r0); ctx.lineTo(...r1); ctx.stroke();
       // тень карниза на стене
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; this.poly(ctx, [ISO(X0, Y1, wallH), ISO(X1, Y1, wallH), ISO(X1, Y1, wallH - 3), ISO(X0, Y1, wallH - 3)]); ctx.fill();
@@ -1546,9 +1552,9 @@ const R = {
       this.texPoly(ctx, wallPat, [ISO(X0, Y1, wallH), ISO(X1, Y1, wallH), gt], gt, DX, DOWN, dens, wc(0.85));
       const sl = Math.hypot(Xm - X0 + o, roofH + 1);
       const w0 = ISO(X0 - o, Y0 - o, wallH - 1), w1 = ISO(X0 - o, Y1 + o, wallH - 1), r0 = ISO(Xm, Y0 - o, top), r1 = ISO(Xm, Y1 + o, top);
-      this.texPoly(ctx, roofPat, [w0, w1, r1, r0], r0, DY, [(w0[0] - r0[0]) / sl, (w0[1] - r0[1]) / sl], 0.3, rk(0.95));
+      this.texPoly(ctx, roofPat, [w0, w1, r1, r0], r0, DY, [(w0[0] - r0[0]) / sl, (w0[1] - r0[1]) / sl], roofDensity, rk(0.95));
       const e0 = ISO(X1 + o, Y0 - o, wallH - 1), e1 = ISO(X1 + o, Y1 + o, wallH - 1);
-      this.texPoly(ctx, roofPat, [e0, e1, r1, r0], r0, DY, [(e0[0] - r0[0]) / sl, (e0[1] - r0[1]) / sl], 0.3, rk(0.68));
+      this.texPoly(ctx, roofPat, [e0, e1, r1, r0], r0, DY, [(e0[0] - r0[0]) / sl, (e0[1] - r0[1]) / sl], roofDensity, rk(0.68));
       ctx.strokeStyle = 'rgba(30,20,15,0.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(...r0); ctx.lineTo(...r1); ctx.stroke();
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; this.poly(ctx, [ISO(X1, Y1, wallH), ISO(X1, Y0, wallH), ISO(X1, Y0, wallH - 3), ISO(X1, Y1, wallH - 3)]); ctx.fill();
     }

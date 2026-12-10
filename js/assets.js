@@ -8,7 +8,7 @@ const ASSETS = {
   pat: {},      // name -> CanvasPattern (для домов и т.п.)
   trees: null,  // атлас деревьев
   ok: false,
-  TEX: ['grass', 'field', 'forest', 'water', 'road', 'sand', 'rubble', 'planks', 'roof', 'wall', 'thatch', 'logs'],
+  TEX: ['grass', 'field', 'forest', 'water', 'road', 'sand', 'rubble', 'planks', 'roof', 'wall', 'thatch', 'logs', 'izba_logs', 'izba_boards', 'izba_straw', 'izba_siding'],
 
   loadImg(src) {
     return new Promise(res => {
