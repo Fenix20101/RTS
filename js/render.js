@@ -1256,16 +1256,16 @@ const R = {
         const occupied = b.passengers?.[0]?.side === 'player';
         const selected = UI.selectedBuilding === b && !G.selection.size;
         if (!occupied && !selected && b.hp >= b.maxHp) return;
-        const [x, y] = this.groundPoint(cx, cy);
+        const [x, y] = ISO(cx, cy);
         ctx.fillStyle = '#261f19';
         ctx.fillRect(x - 13, y - 38, 26, 4);
         ctx.fillStyle = '#b7cc8e';
         ctx.fillRect(x - 12, y - 37, 24 * Math.max(0, b.hp / b.maxHp), 2);
         if (!occupied) return;
-        const top = b.kind ? 13 : this.houseProfile(b).wallH + this.houseProfile(b).roofH;
-        const left = this.groundPoint(b.x * TILE, (b.y + b.h) * TILE)[0];
+        const wallH = b.kind ? 10 : this.houseProfile(b).wallH;
+        const [left, top] = ISO(b.x * TILE, (b.y + b.h) * TILE, wallH);
         b.passengers.forEach((unit, i) => {
-          const bx = left - 17, by = y - top - 8 + i * 5;
+          const bx = left - 17, by = top - 4 + i * 5;
           ctx.fillStyle = '#261f19';
           ctx.fillRect(bx, by, 15, 4);
           ctx.fillStyle = unit.hp > unit.maxHp * 0.35 ? '#8fd354' : '#dc694e';
@@ -1425,7 +1425,17 @@ const R = {
     this.poly(ctx, clip); ctx.clip();
     ctx.save();
     ctx.transform(du[0] * density, du[1] * density, dv[0] * density, dv[1] * density, o[0], o[1]);
-    ctx.fillStyle = pat; ctx.fillRect(-400, -400, 800, 800);
+    const det = (du[0] * dv[1] - du[1] * dv[0]) * density;
+    if (Math.abs(det) > 1e-8) {
+      const local = clip.map(([x, y]) => [
+        ((x - o[0]) * dv[1] - (y - o[1]) * dv[0]) / det,
+        ((y - o[1]) * du[0] - (x - o[0]) * du[1]) / det,
+      ]);
+      const xs = local.map(p => p[0]), ys = local.map(p => p[1]);
+      const left = Math.min(...xs), top = Math.min(...ys);
+      ctx.fillStyle = pat;
+      ctx.fillRect(left - 1, top - 1, Math.max(...xs) - left + 2, Math.max(...ys) - top + 2);
+    }
     ctx.restore();
     ctx.globalCompositeOperation = 'multiply';
     ctx.fillStyle = rgbStr(tint); ctx.fillRect(-1e5, -1e5, 2e5, 2e5);
