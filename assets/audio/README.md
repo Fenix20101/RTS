@@ -21,3 +21,14 @@
 | `engine-t34.wav` | [Taistelunäytös Lippujuhlan päivä 2014 18 T-34-85, MKFI](https://commons.wikimedia.org/wiki/File:Taistelun%C3%A4yt%C3%B6s_Lippujuhlan_p%C3%A4iv%C3%A4_2014_18_T-34-85.webm) | Общественное достояние | Т-34-85, аналог для ИС-2 |
 | `engine-sherman.wav` | [Sherman tank, rijden en manoeuvreren, Beeld en Geluid](https://commons.wikimedia.org/wiki/File:Sherman_tank,_rijden_en_manoeuvreren_-_SoundCloud_-_Beeld_en_Geluid.ogg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | M4A3 «Шерман», аналог для M5A1 и M26. Модификация записанного «Шермана» не указана |
 | `engine-cckw.wav` | [U.S. military trucks at the Vintage Race Days in Rastede, Jacek Rużyczka](https://commons.wikimedia.org/wiki/File:U.S._military_trucks_at_the_Vintage_Race_Days_in_Rastede.webm) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | GMC CCKW, аналог для Opel Blitz, ЗиС-5 и Т-70 |
+
+## Звуки окружения
+
+Полевые записи обрезаны, выровнены по громкости и зациклены с плавным переходом. Все источники этого раздела опубликованы под лицензией [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Файл | Запись и автор |
+| --- | --- |
+| `ambience-field.wav` | [Wind blowing in the countryside during spring, Félix Blume](https://freesound.org/people/felix.blume/sounds/215414/) |
+| `ambience-forest.wav` | [Woodland Atmos 04 03-06-2022, apintofmild](https://freesound.org/people/apintofmild/sounds/640184/) |
+| `ambience-village.wav` | [Chickens clucking and rooster with cockadoodledoo, evsecrets](https://freesound.org/people/evsecrets/sounds/346961/) |
+| `ambience-river.wav` | [River, stream, creek, sound of waves, moving water, kentspublicdomain](https://freesound.org/people/kentspublicdomain/sounds/325182/) |

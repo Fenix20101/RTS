@@ -41,6 +41,7 @@ const AUDIO = {
           if (buffer) this.vehicleRecordings.set(name, buffer);
         });
       }
+      AMBIENCE.init(this);
     } catch (e) { this.ctx = null; }
   },
   toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.45; return this.muted; },

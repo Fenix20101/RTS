@@ -114,6 +114,7 @@ function frame(now) {
     for (let i = 0; i < n; i++) step(total / n);
   }
   UI.update(dt);
+  AMBIENCE.update(now, G.map, AUDIO);
   R.draw();
   requestAnimationFrame(frame);
 }
