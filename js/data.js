@@ -116,6 +116,7 @@ const FACTION_UNITS = {
     atgun:  { name: '57-мм M1', armor: { f: 10, s: 0, r: 0 }, gun: makeGun('57-мм M1', { snd: 'm1_57', range: 10.5, reload: 2.8, dmg: 95, pen: 95, acc: 0.65 }) },
     howitzer:{name: 'M2A1 105-мм', armor: { f: 6, s: 0, r: 0 }, gun: makeHowitzer('105-мм M2A1', { snd: 'm2a1', dmg: 130, splash: 2.0, reload: 6.5 }) },
     truck:  { name: 'GMC CCKW', speed: 1.45, turn: 0.9, accel: 0.42, armor: { f: 5, s: 5, r: 5 } },
+    transport: { name: 'M3A1 Half-track', short: 'БТР', capacity: 10, size: [27, 10], halftrack: true, armor: { f: 13, s: 6, r: 6 } },
   },
   ussr: {
     rifle:  { name: 'Стрелок (Мосинка)' },

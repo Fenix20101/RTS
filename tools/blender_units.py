@@ -921,6 +921,7 @@ def models():
            ('ger_pz2_f', 'tank', 'ger', None), ('ger_pz3_l', 'tank', 'ger', None),
            ('ger_pz4_f1', 'tank', 'ger', None),
            ('ger_halftrack_1941', 'truck', 'ger', None), ('ger_halftrack_1943', 'truck', 'ger', None)]
+    out.append(('usa_transport', 'transport', 'usa', None))
     for fac in ('ger', 'usa', 'ussr'):
         for t in ('light', 'medium', 'heavy'):
             out.append((fac + '_' + t, 'tank', fac, t))
@@ -969,7 +970,7 @@ def main():
             print('DONE', name, round(time.time() - t0, 1), 's', flush=True)
             continue
         vk, fn = VEHICLES[name]
-        if vk == 'tank':
+        if vk in ('tank', 'transport'):
             S = 4.0
             sc = setup_scene(400, 320, 16)
         else:
@@ -986,11 +987,12 @@ def main():
             r = make_root('obj')
             m = fn(r, fac)
             render_set(sc, r, name + '_h', True)
-        if m:   # в игровых единицах
+        if m or S != 3.0:   # в игровых единицах
             out = {}
-            if vk == 'tank': out['scale'] = S
-            if 'to' in m: out['to'] = [round(v * K, 2) for v in m['to']]
-            out['mr'] = round(m['mr'] * K, 2); out['mz'] = round(m['mz'] * K, 2)
+            if S != 3.0: out['scale'] = S
+            if m:
+                if 'to' in m: out['to'] = [round(v * K, 2) for v in m['to']]
+                out['mr'] = round(m['mr'] * K, 2); out['mz'] = round(m['mz'] * K, 2)
             meta[name] = out
             json.dump(meta, open(meta_path, 'w'), indent=1)
         print('DONE', name, round(time.time() - t0, 1), 's', flush=True)

@@ -1718,6 +1718,160 @@ def opel_blitz(root, fac):
                0.022, 0.022, canvas, 8)
 
 
+def m3a1_track(B, paint, tread, side):
+    profile = ((-2.67, 1.02), (-2.43, 1.13), (-0.62, 1.13), (-0.41, 1.08),
+               (-0.25, 0.94), (-0.20, 0.75), (-0.26, 0.60), (-0.59, 0.20),
+               (-0.77, 0.084), (-0.96, 0.055), (-2.14, 0.055), (-2.33, 0.11),
+               (-2.48, 0.25), (-2.76, 0.67), (-2.79, 0.86))
+    inner, outer = 0.78, 1.09
+    bm = bmesh.new()
+    sections = []
+    for i, (x, z) in enumerate(profile):
+        tangent = (Vector(profile[(i + 1) % len(profile)]) - Vector(profile[i - 1])).normalized()
+        nx, nz = tangent.y, -tangent.x
+        sections.append([bm.verts.new(B.G(x + nx * inset, side * y, z + nz * inset))
+                         for y, inset in ((inner, 0), (outer, 0), (outer, 0.064), (inner, 0.064))])
+    for start, end in zip(sections, sections[1:] + sections[:1]):
+        for j in range(4):
+            k = (j + 1) % 4
+            bm.faces.new((start[j], start[k], end[k], end[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    B._obj('continuous_rubber_track', bm, tread, 0.012, 36)
+    for start, end in zip(profile, profile[1:] + profile[:1]):
+        span = Vector(end) - Vector(start)
+        count = max(1, round(span.length / 0.20))
+        normal = span.normalized()
+        for i in range(count):
+            x, z = Vector(start) + span * ((i + 0.5) / count) - Vector((normal.y, -normal.x)) * 0.012
+            B.beam('rubber_tread', (x - 0.029, side * (inner + 0.025), z - 0.011),
+                   (x + 0.029, side * (outer - 0.023), z - 0.011),
+                   0.043, 0.025, tread, 0.007)
+    for x, z, radius in ((-2.43, 0.77, 0.34), (-0.58, 0.77, 0.34),
+                         (-2.09, 0.30, 0.22), (-1.71, 0.28, 0.21),
+                         (-1.34, 0.28, 0.21), (-0.96, 0.30, 0.22)):
+        B.tube('track_wheel', (x, side * 0.79, z), (x, side * 1.041, z),
+               radius, radius, tread, 24)
+        B.tube('recessed_hub', (x, side * 1.041, z), (x, side * 1.059, z),
+               radius * 0.76, radius * 0.68, paint, 24, bevel=0.01)
+        B.tube('hub_cap', (x, side * 1.059, z), (x, side * 1.091, z),
+               radius * 0.28, radius * 0.23, paint, 16)
+    B.hull('bogie_carrier', [(x, side * y, z) for x, z in
+                            ((-2.10, 0.28), (-1.57, 0.58), (-0.92, 0.28), (-1.38, 0.68), (-1.71, 0.68))
+                            for y in (1.01, 1.069)], paint, 0.028)
+
+
+def m3a1_halftrack(root, fac):
+    # M3A1 позднего 1943 года, TM 9-2800 и архивные ракурсы TM 9-710.
+    # https://commons.wikimedia.org/wiki/File:M3A1_Halftrack.jpg
+    M = usa_tank_mats()
+    P = mat_paint('m3a1_olive_drab', '#53563d', 0.68, 0.29, grime=0.20,
+                  armor=True, surface=(5.4, 0.12, 0.024))
+    rubber = mat_paint('m3a1_rubber', '#332f27', 0.91, 0.24, grime=0.22)
+    seat = mat_paint('m3a1_seat_canvas', '#736c50', 0.91, 0.15, grime=0.20)
+    glass = mat_flat('m3a1_glass', lin('#364045'), 0.24, 0.14)
+    B = Builder(root, K)
+    _wheel_pair(B, M, 1.96, 0.82, 0.46, 0.23, P)
+    B.box('chassis', -2.94, 2.96, -0.58, 0.58, 0.62, 0.92, M['dark'], 0.025)
+    B.box('troop_floor', -2.91, 0.82, -0.96, 0.96, 1.07, 1.18, P, 0.018)
+    B.hull('tapered_bonnet', [(x, s * w, z) for s in (-1, 1) for x, w, z in
+                             ((1.03, 0.66, 1.52), (2.43, 0.49, 1.43), (2.56, 0.45, 1.39),
+                              (2.74, 0.43, 0.93), (1.03, 0.65, 0.89))], P, 0.026)
+    B.hull('radiator_back', [(x, y, z) for y in (-0.44, 0.44) for x, z in
+                             ((2.56, 1.40), (2.61, 1.40), (2.77, 0.90), (2.72, 0.90))],
+           M['dark'], 0.012)
+    for z in (0.97, 1.08, 1.19, 1.30, 1.40):
+        x = 2.77 - (z - 0.90) * 0.30
+        B.hull('radiator_louvre', [(x + dx, y, z + dz) for y in (-0.45, 0.45)
+                                  for dx, dz in ((0, 0.026), (0.05, 0.014), (0.05, -0.023), (0, -0.009))],
+               P, 0.007)
+    B.box('bonnet_hinge', 1.08, 2.45, -0.024, 0.024, 1.451, 1.478, P, 0.008)
+    B.box('front_bumper', 2.96, 3.13, -1.02, 1.02, 0.65, 0.81, P, 0.018)
+    B.tube('winch', (2.85, -0.32, 0.82), (2.85, 0.32, 0.82), 0.12, 0.12, M['steel'], 20)
+    B.box('dashboard', 0.89, 1.11, -0.72, 0.72, 1.32, 1.62, P, 0.021)
+    B.box('windscreen_header', 0.85, 0.93, -0.84, 0.84, 1.94, 2.01, P, 0.010)
+    for y in (-0.81, 0, 0.81):
+        B.tube('windscreen_post', (1.08, y, 1.55), (0.90, y, 1.97), 0.027, 0.027, P, 8)
+    fender = ((1.11, 0.74, 1.04), (1.40, 0.99, 1.07), (1.64, 1.15, 1.10),
+              (1.99, 1.18, 1.11), (2.23, 1.14, 1.08), (2.54, 1.00, 1.01), (2.72, 0.86, 0.90))
+    for side in (-1, 1):
+        m3a1_track(B, P, rubber, side)
+        ba20_fender(B, P, side, fender)
+        headlight(B, M, 2.48, side * 0.69, 1.24, 0.105)
+        B.tube('light_guard', (2.56, side * 0.57, 1.06), (2.56, side * 0.57, 1.38), 0.019, 0.019, P, 8)
+        B.tube('light_guard_top', (2.56, side * 0.57, 1.38), (2.56, side * 0.81, 1.37), 0.019, 0.019, P, 8)
+        for i in range(24):
+            a = i * math.tau / 24
+            x, z = 1.96 + 0.46 * math.cos(a), 0.46 * (1 + math.sin(a))
+            B.beam('front_tire_tread', (x - 0.020, side * 0.72, z - 0.012),
+                   (x + 0.020, side * 0.92, z - 0.012), 0.054, 0.042, rubber, 0.007)
+        for i in range(6):
+            a = i * math.tau / 6
+            x, z = 1.96 + 0.15 * math.cos(a), 0.46 + 0.15 * math.sin(a)
+            B.tube('front_wheel_lug', (x, side * 0.947, z), (x, side * 0.972, z),
+                   0.026, 0.021, M['steel'], 6)
+        B.hull('glass_pane', [(x + dx, side * y, z) for y in (0.042, 0.77) for x, z in
+                              ((1.071, 1.58), (0.907, 1.94)) for dx in (0, 0.009)], glass, 0.003)
+        B.hull('armored_cab_door', [(x, side * y, z) for y in (0.80, 0.847) for x, z in
+                                   ((0.29, 0.95), (0.96, 0.95), (1.10, 1.55), (0.33, 1.55))],
+               P, 0.019)
+        B.box('step', 0.25, 1.21, side * 0.74, side * 1.07, 0.74, 0.80, P, 0.017)
+        B.beam('cab_grab', (0.42, side * 0.868, 1.49), (0.63, side * 0.879, 1.50),
+               0.023, 0.030, M['steel'], 0.006)
+        B.box('troop_side_plate', -2.95, 0.29, side * 0.91, side * 0.975, 1.12, 1.95, P, 0.017)
+        B.box('lower_side_shelf', -2.89, 0.15, side * 0.95, side * 1.10, 1.13, 1.22, P, 0.013)
+        B.tube('side_rail', (-2.77, side * 1.025, 1.30), (-1.88, side * 1.025, 1.30), 0.028, 0.028, P, 10)
+        B.tube('side_rail', (-0.44, side * 1.025, 1.30), (-0.02, side * 1.025, 1.30), 0.028, 0.028, P, 10)
+        for i in range(5):
+            x = -2.61 + i * 0.49
+            B.box('bench_cushion', x - 0.216, x + 0.216, side * 0.46, side * 0.89, 1.38, 1.49, seat, 0.036)
+            B.box('bench_back', x - 0.218, x + 0.218, side * 0.825, side * 0.90, 1.49, 1.79, seat, 0.028)
+            B.tube('side_fastener', (x, side * 0.976, 1.82), (x, side * 0.993, 1.82),
+                   0.033, 0.025, P, 8)
+        _star(B, M, -1.18, side * 0.975, 1.52, 0.25, side, open_ring=True)
+        B.box('rear_plate', -2.99, -2.91, side * 0.37, side * 0.974, 1.11, 1.95, P, 0.016)
+        B.box('mudflap', -2.97, -2.91, side * 0.68, side * 1.08, 0.31, 0.70, rubber, 0.012)
+        B.box('rear_light', -3.015, -2.979, side * 0.72, side * 0.88, 1.19, 1.26,
+              M['red'] if side < 0 else M['dark'], 0.013)
+    B.box('rear_door', -3.010, -2.949, -0.35, 0.36, 1.12, 1.93, P, 0.017)
+    for z in (1.23, 1.56, 1.81):
+        B.tube('door_hinge', (-3.027, 0.35, z), (-3.027, 0.35, z + 0.095), 0.034, 0.034, P, 10)
+    B.beam('door_handle', (-3.045, -0.22, 1.59), (-3.045, -0.09, 1.63),
+           0.026, 0.031, M['steel'], 0.006)
+    B.box('rear_step', -3.12, -2.81, -0.39, 0.39, 0.83, 0.89, P, 0.018)
+    B.box('cab_seat', 0.30, 0.79, -0.73, 0.73, 1.19, 1.37, seat, 0.04)
+    B.box('cab_backrest', 0.30, 0.44, -0.74, 0.74, 1.34, 1.63, seat, 0.035)
+    B.box('stowed_pack', -2.58, -2.21, -0.36, 0.18, 1.16, 1.38, M['canvas_usa'], 0.047)
+    steering = [(0.75 + 0.088 * math.sin(i * math.tau / 18), -0.43 + 0.18 * math.cos(i * math.tau / 18),
+                 1.64 + 0.14 * math.sin(i * math.tau / 18)) for i in range(18)]
+    for start, end in zip(steering, steering[1:] + steering[:1]):
+        B.tube('steering_rim', start, end, 0.018, 0.018, M['dark'], 8)
+    B.tube('steering_column', (0.75, -0.43, 1.64), (1.01, -0.43, 1.44), 0.027, 0.029, M['steel'], 10)
+    for i in (0, 6, 12):
+        B.tube('steering_spoke', (0.75, -0.43, 1.64), steering[i], 0.017, 0.013, M['dark'], 8)
+    for y in (-0.29, -0.15, 0.15, 0.29):
+        B.box('floor_rib', -2.86, 0.30, y - 0.020, y + 0.020, 1.176, 1.198, P, 0.006)
+    # Кольцевая установка с открытым центром и смещением вправо.
+    ring_x, ring_y = 0.51, 0.42
+    for i in range(24):
+        a, b = i * math.tau / 24, (i + 1) * math.tau / 24
+        ends = [(ring_x + 0.53 * math.cos(angle), ring_y + 0.53 * math.sin(angle)) for angle in (a, b)]
+        B.tube('ring_lip', (*ends[0], 2.34), (*ends[1], 2.34), 0.048, 0.048, P, 8)
+    shield = bmesh.new()
+    panels = [[shield.verts.new(B.G(ring_x + r * math.cos(a), ring_y + r * math.sin(a), z))
+               for r, z in ((0.53, 2.10), (0.55, 2.10), (0.55, 2.34), (0.53, 2.34))]
+              for a in (i * math.tau / 36 for i in range(-6, 16))]
+    for left, right in zip(panels, panels[1:]):
+        for j in range(4):
+            k = (j + 1) % 4
+            shield.faces.new((left[j], left[k], right[k], right[j]))
+    shield.faces.new(panels[0])
+    shield.faces.new(panels[-1])
+    bmesh.ops.recalc_face_normals(shield, faces=shield.faces[:])
+    B._obj('curved_ring_shield', shield, P, 0.005, 43)
+    for x, y in ((0.88, 0.77), (0.89, 0.12), (0.04, 0.79)):
+        B.tube('ring_post', (x, y, 1.89), (x, y, 2.26), 0.036, 0.036, P, 10)
+
+
 def gmc_cargo_canvas(B, M, canvas):
     # Между поперечными дугами полотно немного провисает.
     arch = [(1.09 * math.cos(angle), 2.37 + 0.41 * math.sin(angle))
@@ -2541,6 +2695,7 @@ VEHICLES = {
     'ussr_kv1': ('tank', kv1), 'ussr_kv2': ('tank', kv2),
     'ussr_ba20': ('tank', ba20),
     'ger_truck': ('obj', opel_blitz), 'usa_truck': ('obj', gmc), 'ussr_truck': ('obj', zis5),
+    'usa_transport': ('transport', m3a1_halftrack),
     'ger_halftrack_1941': ('obj', halftrack_251_c), 'ger_halftrack_1943': ('obj', halftrack_251_d),
     'ger_atgun': ('obj', pak40), 'usa_atgun': ('obj', m1_57), 'ussr_atgun': ('obj', zis3),
     'ger_howitzer': ('obj', lefh18), 'usa_howitzer': ('obj', m2a1), 'ussr_howitzer': ('obj', m30),
