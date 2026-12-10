@@ -1537,8 +1537,25 @@ const R = {
     for (const opening of buildingOpenings(b)) {
       if (opening.nx < 0 || opening.ny < 0) continue;
       if (opening.door) {
-        const { x, y } = opening;
-        this.prism(ctx, [[x - 4, y], [x + 4, y], [x + 4, y + 3], [x - 4, y + 3]], 0, 1.3, [67, 55, 43], [100, 84, 65]);
+        const { x, y, nx, ny, height } = opening;
+        const point = (u, depth) => [x + ny * u + nx * depth, y - nx * u + ny * depth];
+        const step = (depth, rise) => this.prism(ctx,
+          [point(-4.2, 0), point(4.2, 0), point(4.2, depth), point(-4.2, depth)],
+          0, rise, [111, 92, 72], [85, 67, 51]);
+        step(4.6, 0.65);
+        step(2.6, 1.25);
+        const quad = this.openingQuad(opening);
+        const pat = P.izba_siding || P.planks;
+        if (pat) {
+          this.texPoly(ctx, pat, quad, quad[3], [ny + nx, (ny - nx) * 0.5], DOWN,
+                       P.izba_siding ? 0.032 : 0.15, wc(0.69));
+        } else {
+          win(quad, false);
+        }
+        const hardware = ISO(...point(1.7, 0.12), height * 0.46);
+        ctx.fillStyle = '#b1a089';
+        ctx.fillRect(hardware[0] - 0.42, hardware[1] - 0.25, 0.84, 0.50);
+        continue;
       }
       win(this.openingQuad(opening), !opening.door);
     }
