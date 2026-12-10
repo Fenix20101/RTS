@@ -168,10 +168,17 @@ const AUDIO = {
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
   },
 
+  shellImpact(shot, x, y, ricochet = false) {
+    const sound = SHOT_PROFILES[shot]?.autocannon
+      ? 'autocannon_impact'
+      : (ricochet ? 'ricochet' : 'explode_small');
+    this.play(sound, x, y);
+  },
+
   play(name, x, y, global) {
     if (!this.ctx || this.muted || name === 'none' || !name) return;
     const now = performance.now();
-    const gap = { explode: 70, explode_small: 50, ricochet: 120, whistle: 150, radio: 500 }[name] || 50;
+    const gap = { explode: 70, explode_small: 50, autocannon_impact: 60, ricochet: 120, whistle: 150, radio: 500 }[name] || 50;
     if (this.last[name] && now - this.last[name] < gap) return;
     const v = this.vol(x, y, global);
     if (v <= 0.02) return;
@@ -179,6 +186,10 @@ const AUDIO = {
     switch (name) {
       case 'explode': this.noiseShot(1.3, 'lowpass', 700, 0.6, 1.1 * v, 90); this.tone(55, 25, 0.6, 0.8 * v); break;
       case 'explode_small': this.noiseShot(0.5, 'lowpass', 1100, 0.6, 0.6 * v, 200); this.tone(90, 40, 0.2, 0.3 * v); break;
+      case 'autocannon_impact':
+        this.noiseShot(0.105, 'lowpass', 760, 0.64, 0.45 * v, 350);
+        this.noiseShot(0.048, 'bandpass', 2250, 0.76, 0.18 * v);
+        break;
       case 'ricochet': this.tone(1800 + Math.random() * 800, 3400, 0.18, 0.08 * v, 'triangle'); break;
       case 'whistle': this.tone(1700, 500, 0.9, 0.05 * v); break;
       case 'radio': this.noiseShot(0.25, 'bandpass', 2500, 2, 0.15); this.tone(900, 900, 0.12, 0.06, 'square'); break;

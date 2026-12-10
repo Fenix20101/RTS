@@ -94,7 +94,7 @@ const FACTION_UNITS = {
     sniper: { name: 'Снайпер' },
     light:  { name: 'Pz.II «Luchs»', ammo: 320, coaxAmmo: 1000, speed: 1.5, turn: 1.1, accel: 0.55, turretTurn: 0.35, armor: { f: 30, s: 20, r: 15 }, gun: makeGun('20-мм KwK 38', { snd: 'kwk38', range: 8, reload: 1.6, dmg: 16, pen: 28, burst: 4, gap: 0.22, softDmg: 14, softSplash: 0.4 }) },
     medium: { name: 'Pz.IV Ausf.H', ammo: 122, coaxAmmo: 2700, speed: 1.0, turn: 0.7, accel: 0.35, turretTurn: 0.45, armor: { f: 80, s: 30, r: 20 }, gun: makeGun('75-мм KwK 40', { snd: 'kwk40', range: 10.5, reload: 3.8, dmg: 110, pen: 105 }) },
-    pz2_f: { name: 'Pz.II Ausf. F', ammo: 180, coaxAmmo: 900, accel: 0.48, armor: { f: 30, s: 16, r: 14 }, gun: makeGun('20-мм KwK 30', { snd: 'kwk38', range: 7.5, reload: 1.8, dmg: 15, pen: 24, burst: 3, gap: 0.25, softDmg: 13, softSplash: 0.35 }) },
+    pz2_f: { name: 'Pz.II Ausf. F', ammo: 180, coaxAmmo: 900, accel: 0.48, armor: { f: 30, s: 16, r: 14 }, gun: makeGun('20-мм KwK 30', { snd: 'kwk30', range: 7.5, reload: 1.8, dmg: 15, pen: 24, burst: 3, gap: 0.25, softDmg: 13, softSplash: 0.35 }) },
     pz3_l: { name: 'Pz.III Ausf. L', ammo: 72, coaxAmmo: 1800, accel: 0.40, armor: { f: 48, s: 28, r: 20 }, gun: makeGun('50-мм KwK 39', { snd: 'm6', range: 9.2, reload: 2.8, dmg: 67, pen: 67, softDmg: 30, softSplash: 0.65 }) },
     pz4_f1: { name: 'Pz.IV Ausf. F1', ammo: 80, coaxAmmo: 2000, accel: 0.37, armor: { f: 50, s: 30, r: 20 }, gun: makeGun('75-мм KwK 37', { snd: 'kwk40', range: 8.5, reload: 3.6, dmg: 78, pen: 52, softDmg: 53, softSplash: 1.25 }) },
     halftrack_1941: { name: 'Sd.Kfz. 251/1 Ausf. C', armor: { f: 14, s: 8, r: 8 } },

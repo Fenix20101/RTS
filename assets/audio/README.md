@@ -14,6 +14,8 @@
 | `cannon.wav` | [Tank Shots, qubodup](https://freesound.org/people/qubodup/sounds/239135/) | Фактура танковой и противотанковой пушки |
 | `howitzer.wav` | [Howitzer Artillery Gun Shot Sound Effect 02, qubodup](https://freesound.org/people/qubodup/sounds/161342/) | Фактура гаубичного выстрела |
 
+Два фрагмента `autocannon-a.wav` и `autocannon-b.wav` взяты из записи 25-мм автопушки LAV-25A2 как акустического аналога KwK 30 и KwK 38. Одиночные выстрелы вырезаны, переведены в моно и обработаны по уровню. Запись Jeremiah Naranjo, Корпус морской пехоты США, опубликована в общественном достоянии в США. [LAV-25A2 Firing 25mm HEI-T](https://commons.wikimedia.org/wiki/File:LAV-25A2_Firing_25mm_HEI-T.webm)
+
 ## Записи двигателей
 
 Для начала движения использованы короткие записи сохранившейся техники Второй мировой. Фрагменты обрезаны, переведены в моно, отфильтрованы и выровнены по громкости. У родственных игровых машин меняется высота звука.

@@ -1323,7 +1323,7 @@ function resolveAP(p) {
     if (penEff > armor * 0.8) applyDamage(t, d.dmg * 0.08, p.owner);
     metalImpactFX(p, 1, true);
     if (vis) addFloat(t.x, t.y, 'Рикошет', '#d8d8d8');
-    AUDIO.play('ricochet', t.x, t.y);
+    AUDIO.shellImpact(d.snd, t.x, t.y, true);
   }
 }
 
@@ -1437,7 +1437,7 @@ function impact(p) {
   // снаряд / ракета / граната
   if (p.soft) {
     explode(p.tx, p.ty, d.softSplash * TILE, d.softDmg, 10, p.owner, false);
-    AUDIO.play('explode_small', p.tx, p.ty);
+    AUDIO.shellImpact(d.snd, p.tx, p.ty);
     return;
   }
   if (p.hit && p.target && p.target.alive) {
@@ -1448,7 +1448,7 @@ function impact(p) {
     if (d.softSplash || d.splash) explode(p.tx, p.ty, (d.softSplash || d.splash) * TILE * 0.8, (d.softDmg || 20) * 0.7, 5, p.owner, false);
     else surfaceImpactFX(p.tx, p.ty, 0.85, Math.atan2(p.ty - p.sy, p.tx - p.sx));
   }
-  AUDIO.play('explode_small', p.tx, p.ty);
+  AUDIO.shellImpact(d.snd, p.tx, p.ty);
 }
 
 // ------------------------------------------------------------
