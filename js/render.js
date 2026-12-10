@@ -838,15 +838,6 @@ const R = {
 
   processDirty() {
     const m = G.map;
-    const corpses = G.corpses || [];
-    const expired = corpses.filter(c => c.expires <= G.time);
-    if (expired.length) {
-      G.corpses = corpses.filter(c => c.expires > G.time);
-      for (const c of expired) {
-        this.paintRegion(c.tx - 1, c.ty - 1, 3, 3);
-        this.invalidateRelief(c.x, c.y, TILE);
-      }
-    }
     while (m.dirtyRects.length) {
       const [x, y, w, h] = m.dirtyRects.pop();
       this.removeTreesIn(x, y, w, h);
@@ -902,7 +893,7 @@ const R = {
   },
   decalCorpse(u) {
     this.invalidateRelief(u.x, u.y, TILE);
-    const c = { x: u.x, y: u.y, a: u.angle + rand(-1, 1), faction: u.faction, type: u.type, tx: u.tileX, ty: u.tileY, expires: G.time + 60 };
+    const c = { x: u.x, y: u.y, a: u.angle + rand(-1, 1), faction: u.faction, type: u.type, tx: u.tileX, ty: u.tileY };
     (G.corpses = G.corpses || []).push(c);
     this.paintCorpse(this.tctx, c);
   },
