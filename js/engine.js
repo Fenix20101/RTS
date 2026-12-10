@@ -325,7 +325,9 @@ class Unit {
   get isTank() { return this.hasTurret; }
   mainWeapon() { return this.weapons[0]; }
   maxRange() { let r = 0; for (const w of this.weapons) if (this.canUse(w)) r = Math.max(r, w.def.range); return r * TILE; }
-  canUse(w) { return (!this.garrisoned || w.def.type === 'bullet') && (w.ammo === null || w.ammo > 0); }
+  canUse(w) {
+    return (!this.garrisoned || w.def.type === 'bullet' || w.def.fireFromBuilding) && (w.ammo === null || w.ammo > 0);
+  }
 
   terrainHere() { return G.map.get(this.tileX, this.tileY); }
   inCover() {

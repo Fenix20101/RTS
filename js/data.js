@@ -32,7 +32,7 @@ const WEAPONS = {
   sniper:  { name: 'Снайп. винтовка',type: 'bullet', range: 13,  reload: 4,   dmg: 60, pen: 4,  acc: 0.85, ammo: 40 },
   schreck: { name: 'Панцершрек',     type: 'ap', range: 5.5, reload: 6,   dmg: 160, pen: 150, acc: 0.65, ammo: 6, speed: 260, rocket: true, softDmg: 30, splash: 0.7, snd: 'panzerschreck' },
   bazooka: { name: 'Базука M9',      type: 'ap', range: 5,   reload: 5,   dmg: 140, pen: 110, acc: 0.62, ammo: 4, speed: 240, rocket: true, softDmg: 30, splash: 0.7, snd: 'bazooka_m9' },
-  ptrd:    { name: 'ПТРД',           type: 'ap', range: 8,   reload: 3.2, dmg: 45,  pen: 40,  acc: 0.7,  ammo: 96, speed: 900, softDmg: 30, snd: 'ptrd' },
+  ptrd:    { name: 'ПТРД',           type: 'ap', range: 8,   reload: 3.2, dmg: 45,  pen: 40,  acc: 0.7,  ammo: 96, speed: 900, softDmg: 30, snd: 'ptrd', fireFromBuilding: true },
   atgren:  { name: 'Граната РПГ-43', type: 'ap', range: 2.2, reload: 7,   dmg: 150, pen: 75,  acc: 0.75, ammo: 3, speed: 120, softDmg: 30, splash: 0.8, thrown: true, antitank: true },
   // ручные гранаты: осколочная — по пехоте в укрытии и залёгшей; противотанковая — вплотную к технике
   frag:    { name: 'Ручная граната',  type: 'frag', range: 3.2, minRange: 0.7, reload: 9, dmg: 65, pen: 4, splash: 0.7, acc: 0.6, ammo: 2, speed: 110, thrown: true },
