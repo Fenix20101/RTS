@@ -254,6 +254,14 @@ const VIS = {
       e.visibleTo[side] = seen;
     }
   },
+  targetVisible(side, target) {
+    const b = target.building;
+    if (!b) return target.visibleTo[side];
+    for (let y = b.y; y < b.y + b.h; y++) {
+      for (let x = b.x; x < b.x + b.w; x++) if (this.tileVisible(side, x, y)) return true;
+    }
+    return false;
+  },
   tileVisible(side, tx, ty) {
     if (!G.map.inb(tx, ty)) return false;
     return G.vis[side][ty * G.map.W + tx] === G.visGen[side];
@@ -485,8 +493,8 @@ class Unit {
       this.serviceStep(dt);
     } else if (o.type === 'attack') {
       const t = o.target;
-      if (!t.deployed) { this.order = null; this.path = null; return; }
-      const visible = t.visibleTo[this.side];
+      if (!t.deployed || t.side === this.side) { this.order = null; this.path = null; return; }
+      const visible = VIS.targetVisible(this.side, t);
       if (visible) { o.lx = t.x; o.ly = t.y; }
       const d = Math.hypot(o.lx - this.x, o.ly - this.y);
       const mw = this.bestWeaponFor(t);
@@ -829,6 +837,7 @@ class Unit {
   // ---------- бой ----------
   effectiveness(w, e) {
     const d = w.def;
+    if (e.building) return d.type === 'bullet' ? 0.3 : 1;
     if (d.type === 'bullet') {
       if (e.cls === 'inf') return 1;
       if (e.cls === 'gun') return 0.5;
@@ -876,7 +885,7 @@ class Unit {
       const tgt = w.target;
       let px, py;
       if (tgt) {
-        if (!tgt.deployed || !tgt.visibleTo[this.side]) { w.target = null; continue; }
+        if (!tgt.deployed || tgt.side === this.side || !VIS.targetVisible(this.side, tgt)) { w.target = null; continue; }
         px = tgt.x; py = tgt.y;
         const d = Math.hypot(px - this.x, py - this.y);
         if (d > w.def.range * TILE) { w.target = null; continue; }
@@ -939,6 +948,13 @@ class Unit {
       const d = dist(e, this);
       if (d <= maxR && (!this.garrisoned || this.firingOpening(e.x, e.y))) cands.push([e, d]);
     }
+    for (const b of G.map.buildings) {
+      const target = b.combatTarget;
+      if (!target.deployed || target.side !== enemySide) continue;
+      const d = dist(target, this);
+      if (d <= maxR && VIS.targetVisible(this.side, target) &&
+          (!this.garrisoned || this.firingOpening(target.x, target.y))) cands.push([target, d]);
+    }
     for (const w of this.weapons) {
       w.point = null;
       if (!this.canUse(w)) { w.target = null; continue; }
@@ -946,12 +962,12 @@ class Unit {
         const d = Math.hypot(groundPt.x - this.x, groundPt.y - this.y);
         if (d <= w.def.range * TILE) { w.target = null; w.point = { x: groundPt.x, y: groundPt.y }; continue; }
       }
-      if (forced && forced.visibleTo[this.side] && this.effectiveness(w, forced) > 0) {
+      if (forced?.deployed && forced.side === enemySide && VIS.targetVisible(this.side, forced) && this.effectiveness(w, forced) > 0) {
         const d = dist(forced, this);
         if (d <= w.def.range * TILE && !(w.def.minRange && d < w.def.minRange * TILE)) { w.target = forced; continue; }
       }
       // текущая цель ещё годна?
-      if (w.target && w.target.alive && w.target.visibleTo[this.side] && dist(w.target, this) <= w.def.range * TILE && Math.random() < 0.7) continue;
+      if (w.target && w.target.deployed && w.target.side === enemySide && VIS.targetVisible(this.side, w.target) && dist(w.target, this) <= w.def.range * TILE && Math.random() < 0.7) continue;
       let best = null, bs = 1e9;
       for (const [e, d] of cands) {
         if (d > w.def.range * TILE) continue;
@@ -1356,10 +1372,7 @@ function explode(x, y, radius, dmg, pen, attacker, big) {
     const b = m.bld[m.idx(tx, ty)];
     if (b >= 0 && !hitB.has(b)) {
       hitB.add(b);
-      if (m.damageBuilding(b, dmg * 0.8)) {
-        explosionFX((m.buildings[b].x + m.buildings[b].w / 2) * TILE, (m.buildings[b].y + m.buildings[b].h / 2) * TILE, 1.2, false);
-        PF.rebuildObs();
-      }
+      damageStructure(m.buildings[b], dmg * 0.8);
     }
   }
   explosionFX(x, y, big ? 1.45 : clamp(0.6 + radius / TILE * 0.28, 0.75, 1.25), false);
@@ -1405,8 +1418,27 @@ function updateProjectiles(dt) {
   }
 }
 
+function damageStructure(building, damage) {
+  if (G.map.damageBuilding(building.id, damage)) {
+    explosionFX(building.combatTarget.x, building.combatTarget.y, 1.2, false);
+    PF.rebuildObs();
+  }
+}
+
 function impact(p) {
   const d = p.w;
+  const building = G.map.buildingAt(p.tx, p.ty);
+  if (building && p.kind === 'bullet') {
+    damageStructure(building, d.dmg * (building.kind === 'pillbox' ? 0.03 : 0.12));
+    spawnParticle('dust', p.tx, p.ty, { size: 3, life: 0.28, vz: 12 });
+    return;
+  }
+  if (building && d.type === 'ap' && !p.soft) {
+    damageStructure(building, d.dmg * 0.8);
+    explosionFX(p.tx, p.ty, 0.65, false);
+    AUDIO.shellImpact(d.snd, p.tx, p.ty);
+    return;
+  }
   if (p.kind === 'arty') {
     explode(p.tx, p.ty, d.splash * TILE, d.dmg, d.pen, p.owner, true);
     AUDIO.play('explode', p.tx, p.ty);

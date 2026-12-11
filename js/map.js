@@ -482,7 +482,14 @@ class GameMap {
   addBuilding(b) {
     const { x, y, w, h, hp } = b;
     const id = this.buildings.length;
-    this.buildings.push({ ...b, id, maxHp: hp, destroyed: false });
+    const building = { ...b, id, maxHp: hp, destroyed: false };
+    building.combatTarget = {
+      building, cls: 'building', x: (x + w / 2) * TILE, y: (y + h / 2) * TILE,
+      get side() { return building.passengers?.[0]?.side; },
+      get deployed() { return !building.destroyed && !!this.side; },
+      get alive() { return this.deployed; },
+    };
+    this.buildings.push(building);
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
       this.set(xx, yy, T.HOUSE);
       this.bld[this.idx(xx, yy)] = id;

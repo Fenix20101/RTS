@@ -200,6 +200,9 @@ const UI = {
     const sel = this.selected();
     if (!sel.length) return;
     if (ctrl) { this.fireAt(sel, wx, wy); return; }
+    if (!target && building?.combatTarget.side === 'enemy' && VIS.targetVisible('player', building.combatTarget)) {
+      target = building.combatTarget;
+    }
     if (target && target.side === 'enemy') {
       let any = false;
       for (const u of sel) if (u.bestWeaponFor(target)) { u.orderAttack(target); any = true; }
