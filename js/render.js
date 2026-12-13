@@ -1735,21 +1735,46 @@ const R = {
     if (!stage) return;
     const x = b.x * TILE + 2, y = b.y * TILE + 2;
     const w = b.w * TILE - 4, h = b.h * TILE - 4;
-    const wood = !!ASSETS.pat.logs;
+    const plank = ASSETS.pat.izba_siding || ASSETS.pat.planks;
+    const seed = RNG(Math.floor(hash2(b.x, b.y, 31) * 0xffffffff));
+    const quad = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const surface = (points, color) => {
+      this.poly(ctx, points);
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
     if (stage === 3) {
-      for (let i = 0; i < 16; i++) {
-        const px = x + w * (0.08 + 0.8 * hash2(b.x, b.y, 31 + i));
-        const py = y + h * (0.08 + 0.8 * hash2(b.y, b.x, 61 + i));
-        const length = i % 3 ? 5 + i % 5 : 12;
-        const wide = i % 3 ? 2 : 3.5;
-        const footprint = i % 2
-          ? [[px, py], [px + length, py], [px + length, py + wide], [px, py + wide]]
-          : [[px, py], [px + wide, py], [px + wide, py + length], [px, py + length]];
-        this.prism(ctx, footprint, 0, 1 + i % 3, wood ? [106, 82, 59] : [130, 113, 100],
-                   [61, 49, 39], ctx.globalAlpha, false);
+      // Обугленный пол и уцелевшие нижние венцы у дальних стен.
+      const slab = quad(x + 1, y + 1, x + w - 1, y + h - 1);
+      const floor = slab.map(([px, py]) => ISO(px, py, 0.6));
+      this.prism(ctx, slab, 0, 0.6, [66, 53, 42], [64, 54, 46], 1, false);
+      if (plank) this.texPoly(ctx, plank, floor, floor[0], [1, 0.5], [-1, 0.5], 0.07, [99, 85, 71], false);
+      for (const [px, py, dx, dy] of [[x + 2, y + 1, 1, 0], [x + 1, y + 2, 0, 1]]) {
+        const run = dx ? w : h;
+        for (let z = 0; z < 5; z += 1.65) {
+          const length = run * (0.78 - z * 0.09);
+          this.prism(ctx, quad(px, py, px + dx * length + dy * 2, py + dy * length + dx * 2),
+                     z, z + 1.4, [95 + z * 4, 71 + z * 3, 51 + z * 2], [63, 47, 36], 1, false);
+        }
       }
-      this.prism(ctx, [[x+5,y+5], [x+10,y+5], [x+10,y+9], [x+5,y+9]], 0, 5,
-                 [128, 98, 79], [77, 58, 49], ctx.globalAlpha);
+      const bricks = Math.round((w + h) * 0.26);
+      const debris = Array.from({ length: bricks }, (_, i) => ({
+        px: x + 3 + seed() * (w - 7), py: y + 3 + seed() * (h - 7), masonry: i % 4 === 0,
+        angle: seed() * Math.PI, scale: seed(),
+      })).sort((a, b) => a.px + a.py - b.px - b.py);
+      for (const { px, py, masonry, angle, scale } of debris) {
+        const length = masonry ? 1.9 + scale : 3.2 + scale * 8;
+        const width = masonry ? 1.35 : 0.75 + scale;
+        const dx = Math.cos(angle), dy = Math.sin(angle);
+        const point = (u, v) => [px + u * dx - v * dy, py + u * dy + v * dx];
+        this.prism(ctx, [point(0, 0), point(length, 0), point(length * 0.86, width), point(0, width)],
+                   0.65, masonry ? 1.95 : 1.4 + scale, masonry ? [136, 88, 65] : [113, 91, 67],
+                   [66, 49, 39], 1, false);
+      }
+      const cx = x + w * 0.68, cy = y + h * 0.38;
+      this.prism(ctx, quad(cx, cy, cx + 4.7, cy + 4.7), 0.6, 4.1, [138, 106, 83], [107, 71, 54]);
+      this.prism(ctx, quad(cx + 0.7, cy + 0.3, cx + 4.5, cy + 4.1),
+                 4.1, 5.2, [113, 83, 65], [92, 63, 51], 1, false);
       return;
     }
 
@@ -1762,24 +1787,43 @@ const R = {
     const right = stage === 1 ? 0.49 : 0.70;
     const near = stage === 1 ? 0.69 : 0.94;
     const far = stage === 1 ? 0.43 : 0.19;
-    const hole = [roof(left, far + 0.12), roof(left + 0.07, far), roof(right, far + 0.07),
-                  roof(right - 0.035, near), roof(left + 0.04, near - 0.08)];
-    this.poly(ctx, hole);
-    ctx.fillStyle = '#211b17'; ctx.fill();
-    ctx.strokeStyle = '#755943'; ctx.lineWidth = 0.8; ctx.stroke();
+    const hole = [roof(left, far + 0.14), roof(left + 0.04, far + 0.09),
+                  roof(left + 0.08, far), roof(right - 0.08, far + 0.055),
+                  roof(right, far + 0.025), roof(right - 0.02, near - 0.16),
+                  roof(right + 0.018, near - 0.08), roof(right - 0.055, near),
+                  roof(left + 0.07, near - 0.053), roof(left + 0.038, near - 0.15)];
+    const cavity = ctx.createLinearGradient(0, Math.min(...hole.map(p => p[1])), 0, Math.max(...hole.map(p => p[1])));
+    cavity.addColorStop(0, '#15120f');
+    cavity.addColorStop(1, '#4b392b');
+    surface(hole, cavity);
+    ctx.strokeStyle = '#7b6047'; ctx.lineWidth = 0.65; ctx.stroke();
     ctx.save(); ctx.clip();
-    ctx.strokeStyle = '#9b7955'; ctx.lineWidth = 1.15;
-    for (let u = left + 0.05; u < right; u += 0.11) {
-      ctx.beginPath(); ctx.moveTo(...roof(u, far)); ctx.lineTo(...roof(u, near)); ctx.stroke();
+    for (let u = left + 0.035; u < right; u += 0.075) {
+      const snapped = near - (0.12 + seed() * 0.33);
+      surface([roof(u, far), roof(u + 0.018, far), roof(u + 0.012, snapped),
+               roof(u + 0.004, snapped + 0.065)], '#aa8761');
+      surface([roof(u, far), roof(u + 0.005, far), roof(u + 0.004, snapped + 0.065)], '#59422f');
     }
     ctx.restore();
+    for (let i = 0; i < (stage === 1 ? 6 : 13); i++) {
+      const u = left + seed() * (right - left);
+      const v = Math.min(0.98, near - 0.08 + seed() * 0.16);
+      surface([roof(u, v), roof(u + 0.024, v - 0.02), roof(u + 0.038, v + 0.023)],
+              i % 2 ? '#a28462' : '#564333');
+    }
     if (stage === 2) {
-      const gap = [ISO(x+w*0.52, y+h, 18), ISO(x+w*0.76, y+h, 18),
-                   ISO(x+w*0.73, y+h, 11), ISO(x+w*0.76, y+h, 4),
-                   ISO(x+w*0.56, y+h, 3), ISO(x+w*0.57, y+h, 10)];
-      this.poly(ctx, gap);
-      ctx.fillStyle = '#211b17'; ctx.fill();
-      ctx.strokeStyle = '#8a6a4d'; ctx.lineWidth = 0.85; ctx.stroke();
+      const wall = (u, z) => b.ridgeH ? ISO(x + w * u, y + h, z) : ISO(x + w, y + h * u, z);
+      const z = wallH - 2;
+      const gap = [wall(0.23,z), wall(0.33,z-2), wall(0.49,z), wall(0.53,z-5),
+                   wall(0.49,5), wall(0.39,3), wall(0.25,4), wall(0.27,8), wall(0.21,11)];
+      surface(gap, '#221c17');
+      ctx.strokeStyle = '#7b6047'; ctx.lineWidth = 0.85; ctx.stroke();
+      surface([wall(0.245,4), wall(0.31,7), wall(0.44,6), wall(0.50,4)], '#67513c');
+      for (let i = 0; i < 6; i++) {
+        const u = 0.27 + seed() * 0.21;
+        const height = 4 + seed() * 2.4;
+        surface([wall(u,height), wall(u+0.03,height+2), wall(u+0.053,height+0.4)], '#9a7956');
+      }
     }
   },
 
@@ -2180,7 +2224,7 @@ const R = {
   },
 
   drawWreck(ctx, w) {
-    const fake = { x: w.x, y: w.y, angle: w.angle, tAngle: w.tAngle, size: w.size, type: w.type, faction: w.faction, hp: 0, maxHp: 1, anim: 0 };
+    const fake = { ...w, tpl: BASE[w.type], hp: 0, maxHp: 1, anim: 0 };
     const f = FACTIONS[w.faction];
     this.fine = true;
     if (w.cls === 'gun') this.drawGun(ctx, fake, f, true);
