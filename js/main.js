@@ -17,6 +17,7 @@ const MENU = {
     }
     document.getElementById('btn-start').onclick = () => this.toBriefing();
     document.getElementById('btn-range').onclick = () => this.toBriefing(TRAINING_RANGE);
+    document.getElementById('btn-tank-battle').onclick = () => this.toBriefing(TANK_BATTLE);
     document.getElementById('btn-go').onclick = () => startGame();
     document.getElementById('btn-back').onclick = () => {
       document.getElementById('briefing').classList.add('hidden');
@@ -74,7 +75,7 @@ function startGame() {
     PF.rebuildObs();
     R.init(document.getElementById('game'));
     UI.initGame();
-    R.cam.z = 1.6;
+    R.cam.z = mission.zoom ?? 1.6;
     const [cx, cy] = mission.camera || [22, 76];
     R.centerOn(cx * TILE, cy * TILE);
     VIS.compute('player'); VIS.compute('enemy'); R.updateFog();

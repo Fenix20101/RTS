@@ -274,6 +274,111 @@ function updateCapturePoints(mission, dt) {
   }
 }
 
+const TANK_BATTLE = {
+  title: 'Танковое сражение «Широкое поле»',
+  playerFaction: 'ussr', enemyFaction: 'ger',
+  camera: [20, 52], zoom: 1.05,
+  startMessage: 'Разверните танки. Захватите любые две точки и удержите их 15 секунд.',
+  victoryText: 'Советская танковая группа победила в сражении.',
+  defeatText: 'Немецкая танковая группа победила в сражении.',
+
+  briefing() {
+    return '<p>Вы командуете советской танковой группой. У каждой стороны 36 танков: 12 лёгких, 18 средних и 6 тяжёлых, а также 3 грузовика снабжения.</p>' +
+      '<p>Захватите любые две из трёх точек и удерживайте их 15 секунд либо уничтожьте все танки противника. Противник может победить на тех же условиях.</p>';
+  },
+
+  createMap() {
+    const map = new GameMap(144, 104, 1943);
+    const fields = [[37, 37, 20, 10], [50, 64, 15, 11], [88, 30, 18, 12], [91, 61, 17, 9]];
+    for (const [left, top, width, height] of fields) {
+      for (let y = top; y < top + height; y++) for (let x = left; x < left + width; x++) {
+        map.set(x, y, T.FIELD);
+        map.fieldVar[map.idx(x, y)] = 1;
+      }
+    }
+    for (const [cx, cy] of [[43, 15], [95, 14], [39, 88], [101, 88], [63, 63], [86, 38]]) {
+      for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 8; x <= cx + 8; x++) {
+        const edge = (x - cx) ** 2 / 64 + (y - cy) ** 2 / 25;
+        if (edge < 0.75 + hash2(x, y, map.seed) * 0.25) map.set(x, y, T.FOREST);
+      }
+    }
+    map.roads = [[[0, 52], [144, 52]]];
+    for (const y of [27, 77]) map.roads.push([[22, 52], [43, y], [101, y], [122, 52]]);
+    // У каждой стороны есть поперечная дорога между стартовыми секторами.
+    for (const x of [22, 122]) map.roads.push([[x, 21], [x, 83]]);
+    map.terrPre = map.terr.slice();
+    for (const road of map.roads) map.drawRoad(road);
+    map.addHill({ x: 72, y: 27, rx: 12, ry: 9, height: 34 });
+    map.addHill({ x: 73, y: 77, rx: 15, ry: 8, height: 27 });
+    map.rebuildBlocks();
+    return map;
+  },
+
+  setup() {
+    this.flags = [
+      { id: 'A', name: 'Северная высота', x: 72, y: 27, r: 5, v: 0, owner: null },
+      { id: 'B', name: 'Центральная дорога', x: 72, y: 52, r: 5, v: 0, owner: null },
+      { id: 'C', name: 'Южная высота', x: 72, y: 77, r: 5, v: 0, owner: null },
+    ];
+    this.objectives = [{ text: 'Удержать две точки 15 секунд' }];
+    this.hold = { player: 0, enemy: 0 };
+    this.playerCountdown = null;
+    this.wings = this.flags.map(flag => ({ flag, tanks: [], truck: null }));
+    const types = ['light', 'light', 'light', 'light', 'medium', 'medium',
+      'medium', 'medium', 'medium', 'medium', 'heavy', 'heavy'];
+    for (const wing of this.wings) {
+      for (const side of ['player', 'enemy']) {
+        const west = side === 'player';
+        const angle = west ? 0 : W_ANG;
+        const tanks = types.map((type, i) => {
+          const x = 25 - Math.floor(i / 4) * 4;
+          const y = wing.flag.y + (i % 4) * 4 - 6;
+          return spawnUnit(type, side, west ? x : G.map.W - 1 - x, y, angle);
+        });
+        const truck = spawnUnit('truck', side, west ? 12 : G.map.W - 13, wing.flag.y, angle);
+        if (!west) { wing.tanks = tanks; wing.truck = truck; }
+      }
+    }
+  },
+
+  onCapture(flag) {
+    UI.msg('Захвачена точка «' + flag.name + '».', 'good', flag.x * TILE, flag.y * TILE);
+  },
+
+  update(dt) {
+    if (G.over) return;
+    for (let i = 0; i < this.wings.length; i++) {
+      const wing = this.wings[i];
+      if (wing.moving || G.time < 18 + i * 5) continue;
+      wing.moving = true;
+      const { x, y } = wing.flag;
+      wing.tanks.forEach((unit, j) => {
+        if (unit.alive) AI.setWave(unit, x - Math.floor(j / 4) * 2 + 3, y + j % 4 * 2 - 3);
+      });
+      if (wing.truck.alive) wing.truck.orderMove((x + 11) * TILE, (y + 3) * TILE, false);
+    }
+    updateCapturePoints(this, dt);
+    const hasTanks = side => G.units.some(u => u.alive && u.side === side && !u.tpl.truck);
+    if (!hasTanks('player')) { UI.endGame(false); return; }
+    if (!hasTanks('enemy')) { UI.endGame(true); return; }
+
+    for (const side of ['player', 'enemy']) {
+      const count = this.flags.filter(f => f.owner === side && !f.contested).length;
+      this.hold[side] = count >= 2 ? Math.min(15, this.hold[side] + dt) : 0;
+    }
+    const remaining = this.hold.player > 0 ? Math.ceil(15 - this.hold.player) : null;
+    if (remaining !== this.playerCountdown) {
+      this.playerCountdown = remaining;
+      this.objectives[0].done = remaining === 0;
+      this.objectives[0].text = remaining === null ? 'Удержать две точки 15 секунд' :
+        remaining === 0 ? 'Две точки удержаны' : 'Удерживайте две точки. Осталось ' + remaining + ' с';
+      UI.renderObjectives();
+    }
+    if (this.hold.player >= 15) UI.endGame(true);
+    else if (this.hold.enemy >= 15) UI.endGame(false);
+  },
+};
+
 function villageCampaign(config) {
   const { village, seed } = config;
   const [vx, vy] = village;
