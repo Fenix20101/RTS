@@ -110,6 +110,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   if (!G.paused) {
+    processGroupPaths();
     const total = dt * G.speed;
     const n = Math.ceil(total / 0.034);
     for (let i = 0; i < n; i++) step(total / n);
