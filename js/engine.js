@@ -497,7 +497,8 @@ class Unit {
       const visible = VIS.targetVisible(this.side, t);
       if (visible) { o.lx = t.x; o.ly = t.y; }
       const d = Math.hypot(o.lx - this.x, o.ly - this.y);
-      const mw = this.bestWeaponFor(t);
+      const mw = this.bestWeaponFor(t, this.cls !== 'inf');
+      if (this.cls === 'inf' && !mw) { this.path = null; return; }
       const range = mw ? mw.def.range * TILE * 0.92 : 3 * TILE;
       if (visible && d <= range && (!mw || !mw.def.minRange || d >= mw.def.minRange * TILE)) {
         this.path = null; // стоим и стреляем
@@ -518,19 +519,6 @@ class Unit {
       this.angle = normAng(this.angle + clamp(diff, -tt, tt));
       if (!this.hasTurret) this.tAngle = this.angle;
       if (Math.abs(diff) < 0.02) this.order = null;
-    } else if (o.type === 'assault') {
-      // подобраться к технике на бросок гранаты; последние метры — ползком
-      const t = o.target;
-      if (!t.alive || !t.visibleTo[this.side]) { this.order = null; this.path = null; this.crawl = false; return; }
-      const w = this.weapons.find(w => w.def.antitank && this.canUse(w));
-      if (!w) { this.order = null; this.path = null; this.crawl = false; return; }
-      const d = dist(t, this);
-      this.crawl = d < 4 * TILE;
-      if (d <= w.def.range * TILE * 0.85) { this.path = null; }
-      else {
-        o.repathT -= dt;
-        if (o.repathT <= 0 || !this.path) { o.repathT = 1.2; this.setPath(t.x, t.y); }
-      }
     } else if (o.type === 'fireground') {
       const w = this.weapons.find(w => w.def.main && this.canUse(w)) || this.weapons[0];
       if (!w) { this.order = null; return; }
@@ -567,23 +555,7 @@ class Unit {
     const underFire = G.time - this.lastHitT < 3 || this.suppression > 20;
     if (underFire) this.proneT = Math.max(this.proneT, 3);
     if (o && (o.type === 'move' || o.type === 'attack' || o.type === 'fireground' || o.type === 'face' || o.type === 'service' || o.type === 'board')) { this.crawl = false; return; }   // прямой приказ важнее
-    // 1. танк рядом и есть ПТ-граната — подползти и подорвать
-    const atw = this.weapons.find(w => w.def.antitank && w.def.thrown && this.canUse(w));
-    if (atw && !(o && o.type === 'assault')) {
-      const reach = (this.side === 'player' ? 5 : 6.5) * TILE;
-      let best = null, bd = reach;
-      for (const e of G.units) {
-        if (!e.deployed || e.cls !== 'veh' || e.side === this.side || !e.visibleTo[this.side]) continue;
-        if (Math.abs(e.x - this.x) > reach || Math.abs(e.y - this.y) > reach) continue;
-        if (this.effectiveness(atw, e) < 0.5) continue;
-        if (this.ai && this.ai.home && Math.hypot(e.x - this.ai.home.x, e.y - this.ai.home.y) > this.ai.leash + 5 * TILE) continue;
-        const d = dist(e, this);
-        if (d < bd) { bd = d; best = e; }
-      }
-      if (best) { this.order = { type: 'assault', target: best, repathT: 0, resume: o && o.type === 'amove' ? o : null }; return; }
-    }
-    if (o && o.type === 'assault') return;
-    // 2. под огнём на открытом месте — перебежать в ближайшее укрытие
+    // Под огнём на открытом месте — перебежать в ближайшее укрытие
     if (underFire && !this.stance && !this.inCover() && this.coverCD <= 0 && (!o || o.type === 'amove')) {
       const c = this.findCover(3);
       this.coverCD = c ? 9 : 4;
@@ -861,10 +833,10 @@ class Unit {
     }
     return 0;
   }
-  bestWeaponFor(t) {
+  bestWeaponFor(t, allowThrown = true) {
     let best = null, be = 0;
     for (const w of this.weapons) {
-      if (!this.canUse(w)) continue;
+      if ((!allowThrown && w.def.thrown) || !this.canUse(w)) continue;
       const e = this.effectiveness(w, t);
       if (e > be) { be = e; best = w; }
     }
