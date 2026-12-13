@@ -966,7 +966,7 @@ const R = {
   updateFog() {
     const m = G.map, d = this.fogImg.data, vis = G.vis.player, gen = G.visGen.player, ex = G.explored;
     for (let i = 0; i < m.W * m.H; i++) {
-      const a = vis[i] === gen ? 0 : (ex[i] ? 100 : 196);
+      const a = vis[i] === gen ? 0 : (ex[i] ? 100 : 138);
       d[i * 4] = 22; d[i * 4 + 1] = 20; d[i * 4 + 2] = 15; d[i * 4 + 3] = a;
     }
     this.fctx.putImageData(this.fogImg, 0, 0);
@@ -1240,13 +1240,11 @@ const R = {
     for (const t of this.trees) {
       if (t.dead || (t.tuft !== undefined && !grassOK)) continue;
       if (!this.inView(t.x, t.y, 50)) continue;
-      if (!G.explored[t.ty * m.W + t.tx]) continue;
       add(t.x, t.y, t.x + t.y - (t.fallen === undefined ? 0 : TILE), () => this.drawTree(ctx, t, occ[t.ty * m.W + t.tx]));
     }
     for (const b of m.buildings) {
       const cx = (b.x + b.w / 2) * TILE, cy = (b.y + b.h / 2) * TILE;
       if (!this.inView(cx, cy, 60)) continue;
-      if (!G.explored[Math.floor(cy / TILE) * m.W + Math.floor(cx / TILE)]) continue;
       let hide = false;
       for (let y = b.y; y < b.y + b.h + 1 && !hide; y++) for (let x = b.x; x < b.x + b.w + 1; x++) if (occ[y * m.W + x]) { hide = true; break; }
       add(cx, cy, cx + cy, () => {
@@ -1276,7 +1274,7 @@ const R = {
     const A = ASSETS.units;
     if (m.props) {
       for (const p of m.props) {
-        if (!p.alive || !this.inView(p.x, p.y, 40) || !G.explored[p.ty * m.W + p.tx]) continue;
+        if (!p.alive || !this.inView(p.x, p.y, 40)) continue;
         const sp = A?.['prop_' + p.k];
         if (!sp) continue;
         // поваленные заборы лежат на земле — рисуем раньше всего остального в этой точке
