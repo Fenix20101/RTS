@@ -752,7 +752,6 @@ const R = {
     const m = G.map, ctx = this.tctx;
     const x0 = tx0 * TILE, y0 = ty0 * TILE, x1 = (tx0 + tw) * TILE, y1 = (ty0 + th) * TILE;
     if (m.scrub) this.paintUndergrowth(ctx, tx0, ty0, tw, th);
-    for (const t of G.tracks || []) if (t.x > x0 - 8 && t.x < x1 + 8 && t.y > y0 - 8 && t.y < y1 + 8) this.paintTrack(ctx, t);
     if (G.craters && G.craters.length) {
       ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
       for (const c of G.craters) if (c[0] > x0 - 30 && c[0] < x1 + 30 && c[1] > y0 - 30 && c[1] < y1 + 30) this.paintCrater(ctx, c);
@@ -851,6 +850,7 @@ const R = {
   // следы гусениц и колёс: остаются только на мягком грунте (земляная дорога, трава, поле, берег);
   // на мосту, в руинах, на мощёном — нет. Хранятся и перерисовываются, не исчезают.
   decalTrack(u) {
+    if (u.side !== 'player' && !VIS.targetVisible('player', u)) return;
     const t = G.map.get(u.tileX, u.tileY);
     const soft = TRACK_SOFT[t];
     if (!soft) return;
@@ -859,8 +859,27 @@ const R = {
     const arr = (G.tracks = G.tracks || []);
     arr.push(tr);
     if (arr.length > 20000) arr.splice(0, 2000);
-    this.paintTrack(this.tctx, tr);
-    this.invalidateRelief(u.x, u.y, TILE);
+
+  },
+  drawVisibleTracks(ctx) {
+    const view = this.wview;
+    for (const track of G.tracks || []) {
+      const { x, y, off } = track;
+      if (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1) continue;
+      const radius = Math.hypot(2.7, off + 2.5);
+      let visible = true;
+      for (let ty = Math.floor((y - radius) / TILE); ty <= Math.floor((y + radius) / TILE) && visible; ty++) {
+        for (let tx = Math.floor((x - radius) / TILE); tx <= Math.floor((x + radius) / TILE); tx++) {
+          if (!VIS.tileVisible('player', tx, ty)) { visible = false; break; }
+        }
+      }
+      if (!visible) continue;
+      const height = G.map.heightAt(x, y);
+      ctx.save();
+      ctx.translate(-height, -height);
+      this.paintTrack(ctx, track);
+      ctx.restore();
+    }
   },
   paintTrack(ctx, tr) {
     const k = TRACK_SOFT[tr.t];
@@ -1126,6 +1145,7 @@ const R = {
       ctx.fillRect(wx0, wy0, wx1 - wx0, wy1 - wy0);
       ctx.restore();
     }
+    this.drawVisibleTracks(ctx);
     this.drawGroundMarks(ctx);
 
     // --- объекты (экранное изо-пространство) ---
@@ -1220,7 +1240,7 @@ const R = {
     const occ = this.occ; occ.fill(0);
     const units = [];
     for (const u of G.units) {
-      if (!u.deployed || !(u.side === 'player' || u.visibleTo.player)) continue;
+      if (!u.deployed || !VIS.targetVisible('player', u)) continue;
       if (!this.inView(u.x, u.y, 30)) continue;
       units.push(u);
       if (u.tpl.transport) {
@@ -1351,7 +1371,7 @@ const R = {
       }
     }
     const h = UI.hover;
-    if (h && h.alive && h.side === 'enemy' && h.visibleTo.player) {
+    if (h && h.alive && h.side === 'enemy' && VIS.targetVisible('player', h)) {
       const r = h.cls === 'inf' ? 7 : h.radius + 6;
       ctx.strokeStyle = '#ff5a40'; ctx.lineWidth = 1.6;
       ctx.beginPath(); this.groundArc(ctx, h.x, h.y, r); ctx.stroke();

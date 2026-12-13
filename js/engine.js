@@ -253,7 +253,8 @@ const VIS = {
   },
   targetVisible(side, target) {
     const b = target.building;
-    if (!b) return target.visibleTo[side];
+    if (!b) return target.deployed && (target.side === side ||
+      (target.visibleTo[side] && this.pxVisible(side, target.x, target.y)));
     for (let y = b.y; y < b.y + b.h; y++) {
       for (let x = b.x; x < b.x + b.w; x++) if (this.tileVisible(side, x, y)) return true;
     }
@@ -369,12 +370,18 @@ class Unit {
     this.pathI = 0; this.stuckT = 0; this.stuckRef = { x: this.x, y: this.y }; this.dodge = null;
     return !!this.path;
   }
-  orderMove(x, y, amove = false) {
+  orderMove(x, y, amove = false, deferPath = false) {
     if (this.needsCrew) return;
     this.order = { type: amove ? 'amove' : 'move', x, y };
     for (const w of this.weapons) { w.target = null; w.point = null; }
     this.repathN = 0;
-    this.setPath(x, y);
+    if (deferPath) {
+      this.path = null;
+      this.dodge = null;
+      groupPaths.set(this, this.order);
+    } else {
+      this.setPath(x, y);
+    }
   }
   orderBoard(host) {
     if (this.needsCrew) return false;
@@ -563,7 +570,7 @@ class Unit {
   findCover(r) {
     const m = G.map, W = m.W;
     let best = null, bs = 1e9;
-    const att = this.lastAttacker && this.lastAttacker.alive ? this.lastAttacker : null;
+    const att = this.lastAttacker && VIS.targetVisible(this.side, this.lastAttacker) ? this.lastAttacker : null;
     const dAtt0 = att ? dist(this, att) : 0;
     for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) {
       const x = this.tileX + ox, y = this.tileY + oy;
@@ -661,7 +668,7 @@ class Unit {
       this.setPath(this.order?.x ?? end.x, this.order?.y ?? end.y);
     }
     if (this.dodge && !this.path) { this.dodgeStep(dt); return; }
-    if (!this.path || this.pathI >= this.path.length) { this.moving = false; this.curSpd = 0; this.idleTurret(dt); return; }
+    if (!this.path || this.pathI >= this.path.length) { this.moving = false; this.curSpd = 0; return; }
     // пехота в режиме атаки с ходу останавливается при наличии цели
     if (this.order && this.order.type === 'amove' && this.weapons.some(w => w.target && w.target.alive)) {
       this.moving = false; this.curSpd = Math.max(0, (this.curSpd || 0) - (this.tpl.accel || 0.5) * TILE * 2 * dt); return;
@@ -765,15 +772,6 @@ class Unit {
           PF.penal = null;
         }
       }
-    }
-  }
-
-  idleTurret(dt) {
-    if (!this.hasTurret) return;
-    const busy = this.weapons.some(w => w.target || w.point);
-    if (!busy) {
-      const diff = normAng(this.angle - this.tAngle);
-      this.tAngle = normAng(this.tAngle + clamp(diff, -this.tpl.turretTurn * dt * 0.5, this.tpl.turretTurn * dt * 0.5));
     }
   }
 
@@ -918,7 +916,7 @@ class Unit {
     const maxR = this.maxRange();
     const cands = [];
     for (const e of G.units) {
-      if (!e.deployed || e.side !== enemySide || !e.visibleTo[this.side]) continue;
+      if (!e.deployed || e.side !== enemySide || !VIS.targetVisible(this.side, e)) continue;
       if (Math.abs(e.x - this.x) > maxR || Math.abs(e.y - this.y) > maxR) continue;
       const d = dist(e, this);
       if (d <= maxR && (!this.garrisoned || this.firingOpening(e.x, e.y))) cands.push([e, d]);
@@ -1677,10 +1675,25 @@ function formationTargets(units, x, y) {
   }
   return res;
 }
+const groupPaths = new Map();
+function processGroupPaths() {
+  const deadline = performance.now() + 4;
+  for (const [unit, order] of groupPaths) {
+    groupPaths.delete(unit);
+    if (!unit.deployed || unit.needsCrew || unit.order !== order) continue;
+    unit.setPath(order.x, order.y);
+    if (performance.now() >= deadline) break;
+  }
+}
+
 function commandMove(units, x, y, amove) {
   if (!units.length) return;
   const t = formationTargets(units, x, y);
-  for (const u of units) { const p = t.get(u); u.orderMove(p.x, p.y, amove); }
+  const deferPath = units.length > 1;
+  for (const u of units) {
+    const p = t.get(u);
+    u.orderMove(p.x, p.y, amove, deferPath);
+  }
 }
 
 function spawnUnit(type, side, tx, ty, angle, faction) {

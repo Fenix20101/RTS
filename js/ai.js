@@ -18,7 +18,7 @@ const AI = {
     return { x: ai.home.x + dx / d * ai.leash, y: ai.home.y + dy / d * ai.leash };
   },
   onHit(u, attacker) {
-    if (!attacker || !u.ai) return;
+    if (!attacker || !u.ai || !VIS.targetVisible(u.side, attacker)) return;
     const ax = attacker.x, ay = attacker.y;
     for (const v of G.units) {
       if (!v.alive || v.side !== 'enemy' || !v.ai) continue;
@@ -56,7 +56,7 @@ const AI = {
     let best = null, bd = 1e9;
     const reach = ai.leash + u.maxRange();
     for (const e of G.units) {
-      if (!e.alive || e.side !== 'player' || !e.visibleTo.enemy) continue;
+      if (!e.alive || e.side !== 'player' || !VIS.targetVisible(u.side, e)) continue;
       const dh = Math.hypot(e.x - ai.home.x, e.y - ai.home.y);
       if (dh > reach) continue;
       if (!u.bestWeaponFor(e)) continue;

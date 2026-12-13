@@ -84,7 +84,7 @@ const UI = {
     let best = null, bd = 1e9;
     for (const u of G.units) {
       if (!u.deployed) continue;
-      if (u.side === 'enemy' && !u.visibleTo.player) continue;
+      if (u.side === 'enemy' && !VIS.targetVisible('player', u)) continue;
       const p = R.toScreen(u.x, u.y, this.unitHeight(u));
       const r = ((u.cls === 'inf' ? 8 : u.radius * 1.1 + 6)) * R.cam.z + 3;
       const d = Math.hypot(p.x - sx, (p.y - sy) * 1.2);
@@ -413,7 +413,7 @@ const UI = {
     }
     for (const u of G.units) {
       if (!u.deployed) continue;
-      if (u.side === 'enemy' && !u.visibleTo.player) continue;
+      if (u.side === 'enemy' && !VIS.targetVisible('player', u)) continue;
       ctx.fillStyle = u.side === 'player' ? (G.selection.has(u) ? '#ffffff' : '#7dff5a') : '#ff4a3a';
       const s = u.cls === 'inf' ? 2 : 3;
       const [x, y] = this.miniPt(u.x / TILE, u.y / TILE);
@@ -449,7 +449,7 @@ const UI = {
     this.$('btn-stand').classList.toggle('active', inf.length > 0 && inf.every(u => u.stance === 'stand'));
     this.$('btn-face').disabled = !sel.some(u => u.cls !== 'inf');
     if (!sel.length) {
-      const u = this.inspect && this.inspect.deployed && this.inspect.visibleTo.player ? this.inspect : null;
+      const u = this.inspect && VIS.targetVisible('player', this.inspect) ? this.inspect : null;
       el.innerHTML = u ? this.unitCard(u) : building && !building.destroyed ? `<div class="cn">${building.name}</div><div class="row">Прочность <b>${Math.ceil(building.hp)} / ${building.maxHp}</b></div><div class="row">Гарнизон ${garrison} / ${building.capacity} · U — вывести бойцов</div>` : `<div class="hint">ЛКМ — выбрать / рамка, ПКМ — идти или атаковать.<br>A — атака с ходу, F — огонь по площади, S — стоп, H — не стрелять.<br>Ctrl/Alt+1…9 — назначить группу. F1 — справка.</div>`;
       if (u) this.drawPortraits(el);
       return;
