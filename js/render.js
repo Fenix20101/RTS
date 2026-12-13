@@ -1275,6 +1275,13 @@ const R = {
     if (m.props) {
       for (const p of m.props) {
         if (!p.alive || !this.inView(p.x, p.y, 40)) continue;
+        if (p.k === 'shed' && A?.buildingArt?.forts) {
+          add(p.x, p.y, p.x + p.y, () => {
+            const [sx, sy] = this.groundPoint(p.x, p.y);
+            this.drawBuildingArt(ctx, A.buildingArt.forts, 2, (p.tx + p.ty) % 2, sx, sy + 8, 24);
+          });
+          continue;
+        }
         const sp = A?.['prop_' + p.k];
         if (!sp) continue;
         // поваленные заборы лежат на земле — рисуем раньше всего остального в этой точке
@@ -1604,8 +1611,33 @@ const R = {
   },
 
 
+  drawBuildingArt(ctx, atlas, row, column, x, base, size, mirror = false) {
+    const cell = atlas.width / 4;
+    ctx.save();
+    ctx.translate(x, base);
+    if (mirror) ctx.scale(-1, 1);
+    ctx.drawImage(atlas, column * cell, row * cell, cell, cell, -size / 2, -size, size, size);
+    ctx.restore();
+  },
+
   drawFortification(ctx, p, x, y) {
     const stage = this.houseDamageStage(p);
+    const atlas = ASSETS.buildingArt?.forts;
+    if (atlas) {
+      const [sx, sy] = this.groundPoint(x, y);
+      const facing = p.facing ?? 0;
+      const row = p.k === 'log_bunker' ? 1 : 0;
+      if (stage === 2 || stage === 3) {
+        this.drawBuildingArt(ctx, atlas, 2, 2 + row, sx, sy + 10, 30);
+      }
+      if (stage < 3) {
+        ctx.save();
+        if (stage) ctx.filter = stage === 1 ? 'brightness(0.88)' : 'brightness(0.72) saturate(0.76)';
+        this.drawBuildingArt(ctx, atlas, row, Math.min(facing, 3), sx, sy + 8, 34, facing >= 6);
+        ctx.restore();
+      }
+      return;
+    }
     const key = `${p.k}:${p.facing}:${stage}`;
     this.fortificationSprites ??= new Map();
     let sprite = this.fortificationSprites.get(key);
@@ -1829,6 +1861,18 @@ const R = {
 
   drawHouse(ctx, b, hide) {
     const key = this.houseDamageStage(b);
+    const atlas = ASSETS.buildingArt?.houses;
+    if (atlas) {
+      const frontX = (b.x + b.w) * TILE - 2, frontY = (b.y + b.h) * TILE - 2;
+      const row = b.style === 'barrack' ? 2 : b.style === 'tall_izba' ? 1 : 0;
+      const [sx] = this.groundPoint((b.x + b.w / 2) * TILE, (b.y + b.h / 2) * TILE);
+      const [, base] = this.groundPoint(frontX, frontY);
+      ctx.save();
+      if (hide) ctx.globalAlpha *= 0.45;
+      this.drawBuildingArt(ctx, atlas, row, key, sx, base + 2, (b.w + b.h) * TILE, !b.ridgeH);
+      ctx.restore();
+      return;
+    }
     if (key === 3) {
       ctx.save();
       ctx.globalAlpha = hide ? 0.45 : 1;

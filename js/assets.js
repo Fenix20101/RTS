@@ -7,6 +7,7 @@ const ASSETS = {
   tex: {},      // name -> { img, w, h, d: Uint8ClampedArray } (пиксели для запекания земли)
   pat: {},      // name -> CanvasPattern (для домов и т.п.)
   flags: {},
+  buildingArt: {},
   trees: null,  // атлас деревьев
   ok: false,
   TEX: ['grass', 'field', 'forest', 'water', 'road', 'sand', 'rubble', 'planks', 'roof', 'wall', 'thatch', 'logs', 'izba_logs', 'izba_boards', 'izba_straw', 'izba_siding'],
@@ -63,6 +64,9 @@ const ASSETS = {
     }
     await Promise.all(Object.keys(FACTIONS).map(async id => {
       this.flags[id] = await this.loadImg('assets/flag_' + id + '.png');
+    }));
+    await Promise.all(['houses', 'forts'].map(async name => {
+      this.buildingArt[name] = await this.loadImg('assets/buildings_' + name + '.webp');
     }));
     this.ok = true;
   },
