@@ -28,7 +28,7 @@ const MENU = {
       const sel = this[side] === f.id;
       const dis = side === 'enemy' && f.id === this.player;
       return `<button class="fac ${sel ? 'sel' : ''}" ${dis ? 'disabled' : ''} data-side="${side}" data-f="${f.id}">
-        <span class="fflag fflag-${f.id}" style="background-color:${f.flag}"><i style="background:${f.flag2}"></i></span>${f.name}</button>`;
+        <img class="fflag" src="assets/flag_${f.id}.png" alt="">${f.name}</button>`;
     }).join('');
     document.getElementById('fac-player').innerHTML = mk('player');
     document.getElementById('fac-enemy').innerHTML = mk('enemy');

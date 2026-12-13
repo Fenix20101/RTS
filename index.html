@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Стальной рубеж — демо</title>
 <style>
+  .fflag { width: 30px; height: 20px; object-fit: fill; border: 1px solid #000; }
   :root { --panel: rgba(28,32,24,0.92); --edge: #5b6343; --text: #e4e0cc; --muted: #a7a58f; --acc: #d9b45a; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e0b; color: var(--text); font: 14px/1.4 "Segoe UI", Arial, sans-serif; user-select: none; }
@@ -26,13 +27,6 @@
   .facs { display: flex; gap: 10px; flex-wrap: wrap; }
   .fac { flex: 1; min-width: 150px; padding: 12px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
   .fac.sel { background: #5e5020; border-color: var(--acc); }
-  .fflag { width: 30px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #000; }
-  .fflag { position: relative; }
-  .fflag i { width: 10px; height: 10px; display: block; clip-path: polygon(50% 0, 62% 35%, 100% 38%, 71% 61%, 81% 100%, 50% 77%, 19% 100%, 29% 61%, 0 38%, 38% 35%); }
-  .fflag-ger i { clip-path: polygon(34% 0, 66% 0, 66% 34%, 100% 34%, 100% 66%, 66% 66%, 66% 100%, 34% 100%, 34% 66%, 0 66%, 0 34%, 34% 34%); }
-  .fflag-usa { background-image: repeating-linear-gradient(#b8463d 0 1.55px, #eee9db 1.55px 3.1px); }
-  .fflag-usa::before { content: ''; position: absolute; top: 0; left: 0; width: 13px; height: 11px; background: #2c3f7a; }
-  .fflag-usa i { position: absolute; top: 2px; left: 3px; width: 7px; height: 7px; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 6px; }
   td, th { padding: 3px 8px; border-bottom: 1px solid rgba(91,99,67,0.4); text-align: left; }
   th { color: var(--acc); font-weight: 600; }

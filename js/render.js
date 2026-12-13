@@ -1885,32 +1885,16 @@ const R = {
     ctx.beginPath(); ctx.moveTo(bx, by - 40); ctx.quadraticCurveTo(bx + 9, by - 42 + wave * 2, bx + 18, by - 40 + wave);
     ctx.lineTo(bx + 18, by - 29 + wave); ctx.quadraticCurveTo(bx + 9, by - 31 + wave * 2, bx, by - 29); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 0.5; ctx.stroke();
-    if (fac) {
+    const flag = fac && ASSETS.flags[fac.id];
+    if (flag) {
       ctx.save();
       ctx.clip();
-      if (fac.id === 'usa') {
-        ctx.fillStyle = '#b8463d';
-        ctx.fillRect(bx, by - 44, 20, 17);
-        ctx.fillStyle = '#eee9db';
-        for (let i = 0; i < 7; i++) ctx.fillRect(bx, by - 42 + i * 2, 20, 1);
-        ctx.fillStyle = fac.flag;
-        ctx.fillRect(bx, by - 42, 8, 8);
-      }
-      ctx.fillStyle = fac.flag2;
-      if (fac.mark === 'cross') {
-        ctx.fillRect(bx + 8, by - 38 + wave, 2, 7);
-        ctx.fillRect(bx + 6, by - 35.5 + wave, 6, 2);
-      } else {
-        const cx = bx + (fac.id === 'usa' ? 4 : 6), cy = by - 36 + wave * 0.4;
-        ctx.beginPath();
-        for (let i = 0; i < 10; i++) {
-          const a = i * Math.PI / 5 - Math.PI / 2;
-          const r = i % 2 ? 1.05 : 2.7;
-          const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath(); ctx.fill();
+      const columns = 18;
+      for (let i = 0; i < columns; i++) {
+        const u = (i + 0.5) / columns;
+        const dy = 4 * (wave - 1) * u * (1 - u) + wave * u;
+        ctx.drawImage(flag, i * flag.width / columns, 0, flag.width / columns, flag.height,
+                      bx + i, by - 40 + dy, 1, 11);
       }
       ctx.restore();
     }
