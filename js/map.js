@@ -109,8 +109,19 @@ class GameMap {
     if (ax === bx && ay === by) return true;
     if (Math.abs(bx - ax) > 1 || Math.abs(by - ay) > 1) return true;
     if (ax === bx || ay === by) return !this.fenceBetween(ax, ay, bx, by);
-    return (!this.fenceBetween(ax, ay, bx, ay) && !this.fenceBetween(bx, ay, bx, by)) ||
+    return (!this.fenceBetween(ax, ay, bx, ay) && !this.fenceBetween(bx, ay, bx, by)) &&
            (!this.fenceBetween(ax, ay, ax, by) && !this.fenceBetween(ax, by, bx, by));
+  }
+  infantryLineOK(x, y, endX, endY) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(endX - x, endY - y) / (TILE / 8)));
+    let ax = Math.floor(x / TILE), ay = Math.floor(y / TILE);
+    for (let i = 1; i <= steps; i++) {
+      const bx = Math.floor((x + (endX - x) * i / steps) / TILE);
+      const by = Math.floor((y + (endY - y) * i / steps) / TILE);
+      if (!this.passable(bx, by, 'inf') || !this.infStepOK(ax, ay, bx, by)) return false;
+      ax = bx; ay = by;
+    }
+    return true;
   }
   // заграждения для пехоты: целые заборы и проволока; сломанные танком — уже не мешают
   rebuildBlocks() {

@@ -137,16 +137,13 @@ const PF = {
     const off = cls === 'inf' ? 0.2 : 0.42;
     const veh = cls !== 'inf';
     const obsEnds = this.nearObs[a] || this.nearObs[b];
-    let ptx = Math.floor(ax), pty = Math.floor(ay);
-    for (let i = 0; i <= steps; i++) {
-      if (!veh) {
-        const t = i / steps;
-        const cx = Math.floor(ax + (bx - ax) * t), cy = Math.floor(ay + (by - ay) * t);
-        if (cx !== ptx || cy !== pty) {
-          if (!m.infStepOK(ptx, pty, cx, cy) || (m.inb(cx, cy) && m.wireT[cy * W + cx])) return false;
-          ptx = cx; pty = cy;
-        }
+    if (!veh) {
+      for (const o of [-off, 0, off]) {
+        if (!m.infantryLineOK((ax + nx * o) * TILE, (ay + ny * o) * TILE,
+          (bx + nx * o) * TILE, (by + ny * o) * TILE)) return false;
       }
+    }
+    for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
       for (const o of [-off, 0, off]) {
@@ -366,7 +363,8 @@ class Unit {
     if (this.path) {
       // точная точка назначения, если она проходима
       const last = this.path[this.path.length - 1];
-      if (m.passablePx(x, y, this.cls) && Math.hypot(last.x - x, last.y - y) < TILE * 1.5) { last.x = x; last.y = y; }
+      if (m.passablePx(x, y, this.cls) && Math.floor(last.x / TILE) === Math.floor(x / TILE) &&
+          Math.floor(last.y / TILE) === Math.floor(y / TILE)) { last.x = x; last.y = y; }
     }
     this.pathI = 0; this.stuckT = 0; this.stuckRef = { x: this.x, y: this.y }; this.dodge = null;
     return !!this.path;
@@ -625,7 +623,8 @@ class Unit {
       const a = desired + o * sd;
       if (blockedBy(a)) continue;
       const pr = this.radius + 6;
-      if (!G.map.passablePx(this.x + Math.cos(a) * pr, this.y + Math.sin(a) * pr, this.cls)) continue;
+      const x = this.x + Math.cos(a) * pr, y = this.y + Math.sin(a) * pr;
+      if (veh ? !G.map.passablePx(x, y, this.cls) : !G.map.infantryLineOK(this.x, this.y, x, y)) continue;
       this.avoidSide = sd; this.waitT = 0;
       return [a, veh ? 0.6 : 0.85];
     }
@@ -673,7 +672,11 @@ class Unit {
     const dx = wp.x - this.x, dy = wp.y - this.y;
     const d = Math.hypot(dx, dy);
     const last = this.pathI === this.path.length - 1;
-    const arrive = last ? 3 : (this.cls === 'inf' ? 7 : 12);
+    let arrive = last ? 3 : (this.cls === 'inf' ? 7 : 12);
+    if (!last && this.cls === 'inf' && d < arrive) {
+      const next = this.path[this.pathI + 1];
+      if (!m.infantryLineOK(this.x, this.y, next.x, next.y)) arrive = 1;
+    }
     if (d < arrive) {
       this.pathI++;
       if (this.pathI >= this.path.length) { this.path = null; this.moving = false; this.curSpd = 0; this.onArrive(); }
@@ -1632,8 +1635,8 @@ function separate(dt) {
       const nx = dx / d, ny = dy / d;
       const ux = u.x - nx * push * wu, uy = u.y - ny * push * wu;
       const vx = v.x + nx * push * wv, vy = v.y + ny * push * wv;
-      if (wu && m.passablePx(ux, uy, u.cls)) { u.x = ux; u.y = uy; }
-      if (wv && m.passablePx(vx, vy, v.cls)) { v.x = vx; v.y = vy; }
+      if (wu && (uV ? m.passablePx(ux, uy, u.cls) : m.infantryLineOK(u.x, u.y, ux, uy))) { u.x = ux; u.y = uy; }
+      if (wv && (vV ? m.passablePx(vx, vy, v.cls) : m.infantryLineOK(v.x, v.y, vx, vy))) { v.x = vx; v.y = vy; }
     });
   }
 }
