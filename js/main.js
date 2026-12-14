@@ -4,7 +4,8 @@
 // ============================================================
 
 const MENU = {
-  player: 'ussr', enemy: 'ger',
+  player: 'ussr', enemy: 'ger', panel: 'root',
+  pendingMissionKey: 'steelfront.nextMission',
   init() {
     this.render();
     document.getElementById('btn-load').onclick = () => this.loadGame();
@@ -14,22 +15,15 @@ const MENU = {
       const button = document.createElement('button');
       button.className = 'fac';
       button.textContent = name;
-      button.onclick = () => {
-        for (const item of campaigns.children) item.classList.toggle('sel', item === button);
-        const list = document.getElementById('campaign-missions');
-        list.replaceChildren();
-        const missions = CAMPAIGNS.filter(mission => mission.campaign === name);
-        missions.forEach((mission, index) => {
-          const entry = document.createElement('button');
-          entry.className = 'fac';
-          entry.textContent = (index + 1) + '. ' + mission.title.split(' · ').at(-1);
-          entry.onclick = () => this.toBriefing(mission);
-          list.appendChild(entry);
-        });
-        list.classList.remove('hidden');
-      };
+      button.onclick = () => this.toBriefing(CAMPAIGNS.find(mission => mission.campaign === name));
       campaigns.appendChild(button);
     }
+    document.getElementById('btn-new').onclick = () => this.showPanel('new');
+    document.getElementById('btn-campaigns').onclick = () => this.showPanel('campaigns');
+    document.getElementById('btn-singles').onclick = () => this.showPanel('singles');
+    document.querySelectorAll('[data-menu-back]').forEach(button => {
+      button.onclick = () => this.showPanel(button.dataset.menuBack);
+    });
     document.getElementById('btn-start').onclick = () => this.toBriefing();
     document.getElementById('btn-range').onclick = () => this.toBriefing(TRAINING_RANGE);
     document.getElementById('btn-tank-battle').onclick = () => this.toBriefing(TANK_BATTLE);
@@ -38,6 +32,32 @@ const MENU = {
       document.getElementById('briefing').classList.add('hidden');
       document.getElementById('menu').classList.remove('hidden');
     };
+    const pending = sessionStorage.getItem(this.pendingMissionKey);
+    if (pending) {
+      sessionStorage.removeItem(this.pendingMissionKey);
+      const mission = SAVES.missions().get(pending);
+      if (CAMPAIGNS.includes(mission)) {
+        this.showPanel('campaigns');
+        this.toBriefing(mission);
+      }
+    }
+  },
+  showPanel(panel) {
+    this.panel = panel;
+    for (const id of ['root', 'new', 'campaigns', 'singles']) {
+      document.getElementById('menu-' + id).classList.toggle('hidden', id !== panel);
+    }
+  },
+  nextCampaignMission(mission) {
+    if (!CAMPAIGNS.includes(mission)) return null;
+    const sequence = CAMPAIGNS.filter(entry => entry.campaign === mission.campaign);
+    return sequence[sequence.indexOf(mission) + 1] || null;
+  },
+  continueCampaign(mission) {
+    const key = [...SAVES.missions()].find(([, entry]) => entry === mission)?.[0];
+    if (!key) return;
+    sessionStorage.setItem(this.pendingMissionKey, key);
+    location.reload();
   },
   async refreshSave() {
     try {
@@ -88,7 +108,10 @@ const MENU = {
     G.sides.enemy.faction = mission.enemyFaction || this.enemy;
     document.getElementById('menu').classList.add('hidden');
     document.getElementById('briefing').classList.remove('hidden');
-    document.getElementById('brief-title').textContent = mission.title;
+    const sequence = CAMPAIGNS.filter(entry => entry.campaign === mission.campaign);
+    const index = sequence.indexOf(mission);
+    document.getElementById('brief-title').textContent = index >= 0
+      ? (index + 1) + ' / ' + sequence.length + ' · ' + mission.title : mission.title;
     document.getElementById('brief-text').innerHTML = mission.briefing();
   },
 };

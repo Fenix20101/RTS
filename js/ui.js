@@ -559,7 +559,12 @@ const UI = {
     G.over = true;
     const el = this.$('end');
     const t = Math.floor(G.time);
-    el.querySelector('h1').textContent = win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ';
+    const next = win ? MENU.nextCampaignMission(G.mission) : null;
+    const nextButton = this.$('btn-next-mission');
+    nextButton.classList.toggle('hidden', !next);
+    nextButton.onclick = next ? () => MENU.continueCampaign(next) : null;
+    el.querySelector('h1').textContent = win
+      ? (CAMPAIGNS.includes(G.mission) && !next ? 'КАМПАНИЯ ПРОЙДЕНА' : 'ПОБЕДА') : 'ПОРАЖЕНИЕ';
     el.querySelector('h1').className = win ? 'win' : 'lose';
     el.querySelector('.stats').innerHTML = `
       <div>Время операции: <b>${Math.floor(t / 60)} мин ${t % 60} с</b></div>

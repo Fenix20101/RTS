@@ -116,22 +116,35 @@
   <div class="box">
     <div class="logo">СТАЛЬНОЙ РУБЕЖ</div>
     <div class="sub">Тактическая стратегия · Вторая мировая · демо-версия</div>
-    <h3>Кампании</h3>
-    <div class="facs" id="campaigns"></div>
-    <div class="facs hidden" id="campaign-missions" style="margin-top:10px"></div>
-    <h3>Отдельные миссии</h3>
-    <h3>Ваша сторона</h3>
-    <div class="facs" id="fac-player"></div>
-    <h3>Противник</h3>
-    <div class="facs" id="fac-enemy"></div>
-    <h3>Техника и войска сторон</h3>
-    <table id="roster"></table>
-    <button class="big" id="btn-load" disabled>Загрузить игру</button>
-    <div id="load-status" role="status"></div>
-    <button class="big" id="btn-start">Демо-миссия «Переправа» ▶</button>
-    <button class="big" id="btn-range">Полигон ▶</button>
-    <button class="big" id="btn-tank-battle">Танковое сражение ▶</button>
-    <button class="big hidden" id="btn-quit" style="background:#3b4129;margin-left:8px">Выход</button>
+    <div id="menu-root">
+      <button class="big" id="btn-new">Новая игра</button>
+      <button class="big" id="btn-load" disabled>Загрузить игру</button>
+      <button class="big hidden" id="btn-quit">Выход</button>
+      <div id="load-status" role="status"></div>
+    </div>
+    <div id="menu-new" class="hidden">
+      <button class="big" id="btn-campaigns">Кампании</button>
+      <button class="big" id="btn-singles">Одиночные миссии</button>
+      <button class="fac" data-menu-back="root">Назад</button>
+    </div>
+    <div id="menu-campaigns" class="hidden">
+      <h3>Кампании</h3>
+      <div class="facs" id="campaigns"></div>
+      <button class="fac" data-menu-back="new">Назад</button>
+    </div>
+    <div id="menu-singles" class="hidden">
+      <h3>Одиночные миссии</h3>
+      <button class="big" id="btn-start">Переправа</button>
+      <button class="big" id="btn-range">Полигон</button>
+      <button class="big" id="btn-tank-battle">Танковый бой</button>
+      <h3>Ваша сторона</h3>
+      <div class="facs" id="fac-player"></div>
+      <h3>Противник</h3>
+      <div class="facs" id="fac-enemy"></div>
+      <h3>Техника и войска сторон</h3>
+      <table id="roster"></table>
+      <button class="fac" data-menu-back="new">Назад</button>
+    </div>
     <div class="sub" style="margin:12px 0 0;font-size:12px">F11 — полный экран</div>
   </div>
 </div>
@@ -143,7 +156,7 @@
     <div class="logo" style="font-size:28px" id="brief-title"></div>
     <div id="brief-text"></div>
     <button class="big" id="btn-go">В бой!</button>
-    <button class="big" id="btn-back">В главное меню</button>
+    <button class="big" id="btn-back">Назад</button>
   </div>
 </div>
 
@@ -214,6 +227,7 @@
   <div class="box" style="max-width:480px;text-align:center">
     <h1></h1>
     <div class="stats"></div>
+    <button class="big hidden" id="btn-next-mission">Следующая миссия</button>
     <button class="big" id="btn-restart">В главное меню</button>
   </div>
 </div>
