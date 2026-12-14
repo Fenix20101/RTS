@@ -56,6 +56,7 @@ const BASE = {
   medium: { cls: 'veh', hp: 330, speed: 2.5, vision: 9,  turn: 1.8, turretTurn: 1.5, size: [27, 16], ammo: 55, short: 'СТ' },
   heavy:  { cls: 'veh', hp: 500, speed: 1.7, vision: 9,  turn: 1.2, turretTurn: 0.9, size: [31, 19], ammo: 45, short: 'ТТ' },
   atgun:  { cls: 'gun', hp: 100, speed: 0.35, vision: 9, turn: 0.9, size: [20, 14], ammo: 60, short: 'ПТО', stealth: 7 },
+  mounted_mg: { cls: 'gun', hp: 65, speed: 0.48, vision: 9, turn: 1.6, size: [14, 9], ammo: 200, short: 'Ст.Пул', stealth: 7, rosterLabel: 'Станковый пулемёт' },
   howitzer:{cls: 'gun', hp: 120, speed: 0.25, vision: 7, turn: 0.6, size: [24, 16], ammo: 30, short: 'Габ' },
   truck:  { cls: 'veh', hp: 120, speed: 3.6, vision: 7,  turn: 2.2, size: [26, 12], short: 'Снб', supply: 600, truck: true },
   transport: { cls: 'veh', hp: 120, speed: 1.4, vision: 7, turn: 1, accel: 0.45, size: [26, 12], short: 'Тр', capacity: 6, truck: true, transport: true },
@@ -85,6 +86,10 @@ function makeHowitzer(name, o) {
   }, o);
 }
 
+function makeMountedMg(name, snd, muzzle) {
+  return { name, gun: { ...WEAPONS.mg, name, snd, muzzle, main: true } };
+}
+
 const FACTION_UNITS = {
   ger: {
     rifle:  { name: 'Стрелок (Kar98k)' },
@@ -101,6 +106,7 @@ const FACTION_UNITS = {
     halftrack_1943: { name: 'Sd.Kfz. 251/1 Ausf. D', armor: { f: 14, s: 8, r: 8 } },
     heavy:  { name: 'Tiger I', ammo: 94, coaxAmmo: 5100, speed: 0.85, turn: 0.5, accel: 0.22, turretTurn: 0.3, hp: 520, armor: { f: 100, s: 80, r: 80 }, gun: makeGun('88-мм KwK 36', { snd: 'kwk36', range: 11.5, reload: 5.5, dmg: 170, pen: 140, acc: 0.68 }) },
     atgun:  { name: 'PaK 40', armor: { f: 10, s: 0, r: 0 }, gun: makeGun('75-мм PaK 40', { snd: 'pak40', range: 11, reload: 3.5, dmg: 120, pen: 115, acc: 0.65 }) },
+    mounted_mg: makeMountedMg('MG 34 на станке', 'mg34', [11.34, 0, 8.22]),
     howitzer:{name: 'leFH 18', armor: { f: 6, s: 0, r: 0 }, gun: makeHowitzer('105-мм leFH 18', { snd: 'lefh18', dmg: 130, splash: 2.0 }) },
     truck:  { name: 'Opel Blitz', speed: 1.45, turn: 1.0, accel: 0.45, armor: { f: 5, s: 5, r: 5 } },
   },
@@ -114,6 +120,7 @@ const FACTION_UNITS = {
     medium: { name: 'M4A3 «Шерман»', ammo: 97, coaxAmmo: 4750, speed: 1.25, turn: 0.65, accel: 0.38, turretTurn: 0.42, armor: { f: 75, s: 38, r: 38 }, gun: makeGun('75-мм M3', { snd: 'm3_75', range: 10, reload: 3.2, dmg: 105, pen: 88 }) },
     heavy:  { name: 'M26 «Першинг»', ammo: 28, coaxAmmo: 5000, speed: 1.0, turn: 0.6, accel: 0.28, turretTurn: 0.4, armor: { f: 100, s: 76, r: 50 }, gun: makeGun('90-мм M3', { snd: 'm3_90', range: 11.5, reload: 5, dmg: 160, pen: 135, acc: 0.66 }) },
     atgun:  { name: '57-мм M1', armor: { f: 10, s: 0, r: 0 }, gun: makeGun('57-мм M1', { snd: 'm1_57', range: 10.5, reload: 2.8, dmg: 95, pen: 95, acc: 0.65 }) },
+    mounted_mg: makeMountedMg('Browning M1917A1', 'm1919', [11.52, 0, 8.18]),
     howitzer:{name: 'M2A1 105-мм', armor: { f: 6, s: 0, r: 0 }, gun: makeHowitzer('105-мм M2A1', { snd: 'm2a1', dmg: 130, splash: 2.0, reload: 6.5 }) },
     truck:  { name: 'GMC CCKW', speed: 1.45, turn: 0.9, accel: 0.42, armor: { f: 5, s: 5, r: 5 } },
     transport: { name: 'M3A1 Half-track', short: 'БТР', capacity: 10, size: [27, 10], halftrack: true, armor: { f: 13, s: 6, r: 6 } },
@@ -132,6 +139,7 @@ const FACTION_UNITS = {
     ba20: { name: 'БА-20', ammo: 650, accel: 0.65, armor: { f: 8, s: 5, r: 5 }, gun: { ...WEAPONS.coax, name: 'ДТ', snd: 'dt', main: true, muzzle: [3.84, 0, 7.98] } },
     heavy:  { name: 'ИС-2', ammo: 28, coaxAmmo: 2331, speed: 0.9, turn: 0.45, accel: 0.22, turretTurn: 0.3, hp: 540, armor: { f: 120, s: 90, r: 60 }, gun: makeGun('122-мм Д-25Т', { snd: 'd25t', range: 11.5, reload: 8, dmg: 210, pen: 145, acc: 0.6, softDmg: 70, softSplash: 1.5 }) },
     atgun:  { name: 'ЗиС-3', armor: { f: 10, s: 0, r: 0 }, gun: makeGun('76-мм ЗиС-3', { snd: 'zis3', range: 10.5, reload: 2.8, dmg: 100, pen: 88, acc: 0.65 }) },
+    mounted_mg: makeMountedMg('Максим М1910', 'dt', [11.52, 0, 7.76]),
     howitzer:{name: 'М-30 122-мм', armor: { f: 6, s: 0, r: 0 }, gun: makeHowitzer('122-мм М-30', { snd: 'm30', dmg: 165, splash: 2.4, reload: 8 }) },
     truck:  { name: 'ЗиС-5', speed: 1.35, turn: 0.9, accel: 0.4, armor: { f: 5, s: 5, r: 5 } },
   },
