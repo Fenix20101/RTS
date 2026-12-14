@@ -1314,7 +1314,7 @@ const R = {
         if (!p.alive || !this.inView(p.x, p.y, 40)) continue;
         if (p.k === 'shed' && A?.buildingArt?.forts) {
           add(p.x, p.y, p.x + p.y, () => {
-            const [sx, sy] = this.groundPoint(p.x, p.y);
+            const [sx, sy] = ISO(p.x, p.y);
             this.drawBuildingArt(ctx, A.buildingArt.forts, 2, (p.tx + p.ty) % 2, sx, sy + 8, 24);
           });
           continue;
@@ -1661,9 +1661,9 @@ const R = {
     const stage = this.houseDamageStage(p);
     const atlas = ASSETS.buildingArt?.forts;
     if (atlas) {
-      const [sx, sy] = this.groundPoint(x, y);
+      const [sx, sy] = ISO(x, y);
       const facing = p.facing ?? 0;
-      const row = p.k === 'log_bunker' ? 1 : 0;
+      const row = p.kind === 'log_bunker' ? 1 : 0;
       if (stage === 2 || stage === 3) {
         this.drawBuildingArt(ctx, atlas, 2, 2 + row, sx, sy + 10, 30);
       }
@@ -1675,7 +1675,7 @@ const R = {
       }
       return;
     }
-    const key = `${p.k}:${p.facing}:${stage}`;
+    const key = `${p.kind}:${p.facing}:${stage}`;
     this.fortificationSprites ??= new Map();
     let sprite = this.fortificationSprites.get(key);
     if (!sprite) {
@@ -1692,7 +1692,7 @@ const R = {
   },
 
   paintFortification(ctx, p, stage) {
-    const wood = p.k === 'log_bunker';
+    const wood = p.kind === 'log_bunker';
     const angle = p.facing * Math.PI / 4, c = Math.cos(angle), s = Math.sin(angle);
     const point = (f, l) => [f * c - l * s, f * s + l * c];
     const project = ([f, l, z]) => ISO(...point(f, l), z);
@@ -1902,8 +1902,8 @@ const R = {
     if (atlas) {
       const frontX = (b.x + b.w) * TILE - 2, frontY = (b.y + b.h) * TILE - 2;
       const row = b.style === 'barrack' ? 2 : b.style === 'tall_izba' ? 1 : 0;
-      const [sx] = this.groundPoint((b.x + b.w / 2) * TILE, (b.y + b.h / 2) * TILE);
-      const [, base] = this.groundPoint(frontX, frontY);
+      const [sx] = ISO((b.x + b.w / 2) * TILE, (b.y + b.h / 2) * TILE);
+      const [, base] = ISO(frontX, frontY);
       ctx.save();
       if (hide) ctx.globalAlpha *= 0.45;
       this.drawBuildingArt(ctx, atlas, row, key, sx, base + 2, (b.w + b.h) * TILE, !b.ridgeH);
