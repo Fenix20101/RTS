@@ -1183,6 +1183,18 @@ const R = {
       if (progress === 0) continue;
       const height = 88 * (1 - progress);
       const [x, y] = this.groundISO((drop.x + 0.5) * TILE, (drop.y + 0.5) * TILE, height);
+      const sprite = ASSETS.paratrooper;
+      if (sprite) {
+        const sway = Math.sin(progress * Math.PI * 3 + drop.start) * (1 - progress);
+        const size = 39;
+        const width = size * sprite.width / sprite.height;
+        ctx.save();
+        ctx.translate(x + sway * 3, y);
+        ctx.rotate(sway * 0.085);
+        ctx.drawImage(sprite, -width / 2, -size, width, size);
+        ctx.restore();
+        continue;
+      }
       ctx.save();
       ctx.fillStyle = '#d7d1af';
       ctx.strokeStyle = '#4d4938';
