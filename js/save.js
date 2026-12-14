@@ -4,7 +4,8 @@ const SAVES = {
   key: 'steelfront.save.v1',
   missions() {
     return new Map([['demo', MISSION], ['training', TRAINING_RANGE], ['tank-battle', TANK_BATTLE],
-      ...CAMPAIGNS.map(mission => ['campaign-' + mission.playerFaction, mission])]);
+      ...CAMPAIGNS.map(mission => ['campaign-' + mission.playerFaction +
+        (mission.operationId ? '-' + mission.operationId : ''), mission])]);
   },
 
   snapshot() {
@@ -78,7 +79,9 @@ const SAVES = {
     }
     game.map.rng = RNG(state.rng);
     for (const building of game.map.buildings) game.map.bindCombatTarget(building);
-    state.template = template;
+    state.template = CAMPAIGNS.includes(template) && !template.operationId
+      ? CAMPAIGNS.find(entry => entry.playerFaction === template.playerFaction && entry.title === game.mission.title) || template
+      : template;
     return state;
   },
 

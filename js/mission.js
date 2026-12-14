@@ -650,7 +650,7 @@ function campaignOperation(config) {
 
 CAMPAIGNS.push(
   campaignOperation({
-    campaign: 'СССР', playerFaction: 'ussr', seed: 2011, name: 'Высота над полем',
+    campaign: 'СССР', playerFaction: 'ussr', operationId: 'hill', seed: 2011, name: 'Высота над полем',
     points: [['Высота', 43, 15]], hill: [43, 15], woods: [[26, 13], [54, 30]],
     orders: 'Возьмите высоту пехотой и лёгкими танками. Через 12 секунд после захвата начнётся немецкая контратака. Удержите высоту и уничтожьте контратакующий отряд.',
     startMessage: 'Захватите высоту к северу от дороги.',
@@ -658,7 +658,7 @@ CAMPAIGNS.push(
     garrison: ['rifle', 'mg', 'at', 'light'], reserve: ['light', 'light', 'rifle', 'rifle'],
   }),
   campaignOperation({
-    campaign: 'СССР', playerFaction: 'ussr', seed: 2012, name: 'Две дороги',
+    campaign: 'СССР', playerFaction: 'ussr', operationId: 'roads', seed: 2012, name: 'Две дороги',
     points: [['Северный перекрёсток', 41, 12], ['Южный перекрёсток', 50, 35]], woods: [[31, 26], [57, 12], [37, 39]],
     orders: 'Возьмите оба перекрёстка и удерживайте их одновременно. Ударную группу составляют средние танки, пехота и артиллерия.',
     startMessage: 'Оба перекрёстка под контролем немецких гарнизонов.',
@@ -666,7 +666,7 @@ CAMPAIGNS.push(
     garrison: ['rifle', 'mg', 'atgun', 'light'],
   }),
   campaignOperation({
-    campaign: 'Союзники', playerFaction: 'usa', seed: 2021, name: 'Окраина',
+    campaign: 'Союзники', playerFaction: 'usa', operationId: 'outskirts', seed: 2021, name: 'Окраина',
     points: [['Деревня', 42, 24]], village: true, woods: [[27, 16], [54, 36]],
     orders: 'Американская пехота при поддержке танка должна взять деревню и отбить контратаку немецкого резерва. Резерв подойдёт через 12 секунд после захвата.',
     startMessage: 'Продвигайтесь к деревне по центральной дороге.',
@@ -674,7 +674,7 @@ CAMPAIGNS.push(
     garrison: ['rifle', 'rifle', 'mg', 'at'], reserve: ['light', 'rifle', 'rifle', 'mg'],
   }),
   campaignOperation({
-    campaign: 'Союзники', playerFaction: 'usa', seed: 2022, name: 'Лесной коридор',
+    campaign: 'Союзники', playerFaction: 'usa', operationId: 'forest', seed: 2022, name: 'Лесной коридор',
     points: [['Просека', 39, 24], ['Восточный пост', 56, 33]], woods: [[32, 16], [34, 33], [49, 16], [49, 39]],
     orders: 'Обеспечьте проход через лес. Захватите просеку и восточный пост и удерживайте обе точки одновременно.',
     startMessage: 'Просека ведёт к восточному посту.',
@@ -682,7 +682,7 @@ CAMPAIGNS.push(
     garrison: ['rifle', 'rifle', 'mg', 'at'],
   }),
   campaignOperation({
-    campaign: 'Германия', playerFaction: 'ger', seed: 2031, name: 'Южный рубеж',
+    campaign: 'Германия', playerFaction: 'ger', operationId: 'ridge', seed: 2031, name: 'Южный рубеж',
     points: [['Южная высота', 34, 34]], hill: [34, 34], woods: [[23, 24], [52, 33]],
     orders: 'Возьмите южную высоту танками и пехотой. Через 12 секунд после захвата подойдёт советский резерв. Удержите точку и отбейте контратаку.',
     startMessage: 'Южная высота находится за лесом.',
@@ -690,7 +690,7 @@ CAMPAIGNS.push(
     garrison: ['rifle', 'rifle', 'mg', 'atgun'], reserve: ['light', 'light', 'rifle', 'at'],
   }),
   campaignOperation({
-    campaign: 'Германия', playerFaction: 'ger', seed: 2032, name: 'Дорога к деревне',
+    campaign: 'Германия', playerFaction: 'ger', operationId: 'village', seed: 2032, name: 'Дорога к деревне',
     points: [['Деревня', 32, 24], ['Северный пост', 24, 13]], village: true, woods: [[40, 15], [44, 35], [16, 29]],
     orders: 'Ведите смешанную колонну с востока. Захватите советскую деревню и северный пост и удерживайте обе точки одновременно.',
     startMessage: 'Северный пост прикрывает дорогу к деревне.',
