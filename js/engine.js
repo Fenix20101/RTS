@@ -339,6 +339,8 @@ class Unit {
   inCover() {
     const m = G.map, tx = this.tileX, ty = this.tileY;
     const t = m.get(tx, ty);
+    const trench = m.trenches?.[m.idx(tx, ty)];
+    if (this.deployed && this.cls === 'inf' && !this.moving && trench?.occupant === this.id) return true;
     if (t === T.FOREST || t === T.RUBBLE) return true;
     if (typeof R !== 'undefined' && R.inCrater && R.inCrater(this.x, this.y)) return true;   // воронка — укрытие
     if (m.deco[m.idx(tx, ty)]) return true;
@@ -382,6 +384,30 @@ class Unit {
     } else {
       this.setPath(x, y);
     }
+  }
+  orderDig(x, y) {
+    this.stop();
+    this.order = { type: 'dig', x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, tx: x, ty: y, remaining: 12 };
+    if ((this.tileX !== x || this.tileY !== y) && !this.setPath(this.order.x, this.order.y)) this.stop();
+  }
+  digStep(dt) {
+    const o = this.order, m = G.map;
+    if (!m.canDig(o.tx, o.ty)) { this.stop(); return; }
+    if (this.tileX !== o.tx || this.tileY !== o.ty) {
+      if (!this.path) this.stop();
+      return;
+    }
+    this.path = null;
+    this.moving = false;
+    const i = m.idx(o.tx, o.ty);
+    const trenches = m.trenches ??= {};
+    if (!trenches[i]) {
+      o.remaining -= dt;
+      if (o.remaining > 0) return;
+      trenches[i] = { x: o.tx, y: o.ty, angle: this.angle };
+    }
+    trenches[i].occupant = this.id;
+    this.order = null;
   }
   orderBoard(host) {
     if (this.needsCrew) return false;
@@ -492,7 +518,9 @@ class Unit {
   handleOrder(dt) {
     const o = this.order;
     if (!o) return;
-    if (o.type === 'board') {
+    if (o.type === 'dig') {
+      this.digStep(dt);
+    } else if (o.type === 'board') {
       this.boardStep(dt);
     } else if (o.type === 'service') {
       this.serviceStep(dt);
@@ -559,7 +587,7 @@ class Unit {
     const o = this.order;
     const underFire = G.time - this.lastHitT < 3 || this.suppression > 20;
     if (underFire) this.proneT = Math.max(this.proneT, 3);
-    if (o && (o.type === 'move' || o.type === 'attack' || o.type === 'fireground' || o.type === 'face' || o.type === 'service' || o.type === 'board')) { this.crawl = false; return; }   // прямой приказ важнее
+    if (o && (o.type === 'move' || o.type === 'attack' || o.type === 'fireground' || o.type === 'face' || o.type === 'service' || o.type === 'board' || o.type === 'dig')) { this.crawl = false; return; }   // прямой приказ важнее
     // Под огнём на открытом месте — перебежать в ближайшее укрытие
     if (underFire && !this.stance && !this.inCover() && this.coverCD <= 0 && (!o || o.type === 'amove')) {
       const c = this.findCover(3);
@@ -846,7 +874,7 @@ class Unit {
 
   combat(dt) {
     const o = this.order;
-    const moveOnly = o && o.type === 'move';
+    const moveOnly = o && (o.type === 'move' || o.type === 'dig');
     const canFireNow = !(this.cls === 'inf' && this.moving) && !(this.cls === 'gun' && this.moving);
     this.scanT -= dt;
     if (this.scanT <= 0) {
@@ -855,6 +883,7 @@ class Unit {
     }
     for (const w of this.weapons) {
       if (w.cd > 0) w.cd -= dt * this.crewEfficiency;
+      if (o?.type === 'dig') continue;
       const tgt = w.target;
       let px, py;
       if (tgt) {

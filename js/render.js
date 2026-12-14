@@ -1151,6 +1151,7 @@ const R = {
       ctx.restore();
     }
     this.drawVisibleTracks(ctx);
+    this.drawTrenches(ctx);
     this.drawGroundMarks(ctx);
 
     // --- объекты (экранное изо-пространство) ---
@@ -1358,6 +1359,29 @@ const R = {
       const p = this.groundPoint(x + Math.cos(a) * radius, y + Math.sin(a) * radius);
       if (i === 0) ctx.moveTo(...p);
       else ctx.lineTo(...p);
+    }
+  },
+  drawTrenches(ctx) {
+    const m = G.map, trenches = m.trenches || {};
+    for (const trench of Object.values(trenches)) {
+      const { x, y, angle } = trench;
+      const cx = (x + 0.5) * TILE, cy = (y + 0.5) * TILE;
+      if (!this.inView(cx, cy, TILE)) continue;
+      const height = m.heightAt(cx, cy);
+      ctx.save();
+      ctx.translate(cx - height, cy - height);
+      for (const [dx, dy] of [[1, 0], [0, 1]]) {
+        if (!m.inb(x + dx, y + dy) || !trenches[m.idx(x + dx, y + dy)] || m.fenceBetween(x, y, x + dx, y + dy)) continue;
+        ctx.strokeStyle = '#58432d';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(dx * TILE, dy * TILE); ctx.stroke();
+      }
+      ctx.rotate(angle);
+      ctx.fillStyle = '#8b6a48';
+      ctx.beginPath(); ctx.ellipse(0, 0, 6, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#382c20';
+      ctx.beginPath(); ctx.ellipse(0, 1, 4, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
   },
   drawGroundMarks(ctx) {

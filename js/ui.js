@@ -32,6 +32,7 @@ const UI = {
     this.$('btn-stop').onclick = () => this.cmdStop();
     this.$('btn-hold').onclick = () => this.cmdHold();
     this.$('btn-fire').onclick = () => this.setMode('fire');
+    this.$('btn-dig').onclick = () => this.cmdDig();
     this.$('btn-prone').onclick = () => this.cmdStance('prone');
     this.$('btn-stand').onclick = () => this.cmdStance('stand');
     this.$('btn-face').onclick = () => this.setMode('face');
@@ -268,6 +269,16 @@ const UI = {
     }
     this.refreshInfo(true);
   },
+  cmdDig() {
+    const m = G.map;
+    for (const u of this.selected()) {
+      if (u.cls !== 'inf' || u.order?.type === 'dig') continue;
+      const slot = m.nearestPassable(u.tileX, u.tileY, 'inf', 2, (x, y) =>
+        m.canDig(x, y) && !G.units.some(v => v !== u && v.deployed &&
+          ((v.tileX === x && v.tileY === y) || (v.order?.type === 'dig' && v.order.tx === x && v.order.ty === y))));
+      if (slot) u.orderDig(...slot);
+    }
+  },
   cmdStop() { for (const u of this.selected()) u.stop(); },
   // лечь / встать: повторный приказ снимает его, пехота снова действует по обстановке
   cmdStance(st) {
@@ -320,6 +331,7 @@ const UI = {
     else if (k === 'KeyU' && !e.ctrlKey) this.cmdExit();
     else if (k === 'KeyS' && !e.ctrlKey) this.cmdStop();
     else if (k === 'KeyH') this.cmdHold();
+    else if (k === 'KeyD') this.cmdDig();
     else if (k === 'KeyZ') this.cmdStance('prone');
     else if (k === 'KeyX') this.cmdStance('stand');
     else if (k === 'KeyR') this.setMode('face');
@@ -444,6 +456,7 @@ const UI = {
     this.$('btn-hold').disabled = !sel.length;
     this.$('btn-hold').classList.toggle('active', sel.length > 0 && sel.every(u => u.holdFire));
     const inf = sel.filter(u => u.cls === 'inf');
+    this.$('btn-dig').disabled = !inf.length;
     this.$('btn-prone').disabled = this.$('btn-stand').disabled = !inf.length;
     this.$('btn-prone').classList.toggle('active', inf.length > 0 && inf.every(u => u.stance === 'prone'));
     this.$('btn-stand').classList.toggle('active', inf.length > 0 && inf.every(u => u.stance === 'stand'));
@@ -514,7 +527,9 @@ const UI = {
     const clsName = { inf: 'Пехота', veh: u.tpl.truck ? 'Грузовик' : 'Танк', gun: u.type === 'howitzer' ? 'Гаубица' : 'Противотанковая пушка' }[u.cls];
     const hpk = u.hp / u.maxHp;
     let status = 'Ожидание';
-    if (u.order?.type === 'service') {
+    if (u.order?.type === 'dig') {
+      status = u.path ? 'Идёт к месту окопа' : 'Окапывается · ' + Math.ceil(u.order.remaining) + ' с';
+    } else if (u.order?.type === 'service') {
       status = u.order.provider.tpl.medic ? 'Лечение' : u.tpl.truck ? 'Обслуживание' : 'Пополнение боезапаса';
     } else if (u.order) {
       status = { move: 'Движение', amove: 'Атака с ходу', attack: 'Атака цели', fireground: 'Огонь по площади', assault: 'Подбирается к технике', cover: 'Перебегает в укрытие', face: 'Разворот', board: 'Идёт к месту посадки' }[u.order.type];

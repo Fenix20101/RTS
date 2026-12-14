@@ -44,6 +44,7 @@ class GameMap {
   constructor(W, H, seed) {
     this.W = W; this.H = H; this.seed = seed;
     this.terr = new Uint8Array(W * H);
+    this.trenches = {};
     this.wreckTiles = new Uint8Array(W * H);
     this.wreckRevision = 0;
     this.bld = new Int16Array(W * H).fill(-1);
@@ -75,6 +76,9 @@ class GameMap {
     if (!this.inb(x, y)) return 0;
     const i = this.idx(x, y);
     return this.wreckTiles[i] ? 0 : this.costCls(cls)[this.terr[i]];
+  }
+  canDig(x, y) {
+    return this.passable(x, y, 'inf') && [T.GRASS, T.FIELD, T.FOREST, T.SAND].includes(this.get(x, y));
   }
   blockWreck(wreck) {
     const [length, width] = wreck.size;
