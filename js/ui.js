@@ -524,7 +524,7 @@ const UI = {
     });
   },
   unitCard(u) {
-    const clsName = { inf: 'Пехота', veh: u.tpl.truck ? 'Грузовик' : 'Танк', gun: u.type === 'howitzer' ? 'Гаубица' : 'Противотанковая пушка' }[u.cls];
+    const clsName = { inf: 'Пехота', veh: u.tpl.truck ? 'Грузовик' : 'Танк', gun: u.type === 'mounted_mg' ? 'Станковый пулемёт' : u.type === 'howitzer' ? 'Гаубица' : 'Противотанковая пушка' }[u.cls];
     const hpk = u.hp / u.maxHp;
     let status = 'Ожидание';
     if (u.order?.type === 'dig') {
@@ -543,12 +543,13 @@ const UI = {
     html += `<div class="bar"><span style="width:${Math.round(hpk * 100)}%;background:${hpk > 0.6 ? '#62d14a' : hpk > 0.3 ? '#e5c43a' : '#e0442e'}"></span><em>${Math.ceil(u.hp)} / ${u.maxHp}</em></div>`;
     if (u.cls !== 'inf' && !u.tpl.truck) html += `<div class="row">Броня: лоб <b>${u.armor.f}</b> · борт <b>${u.armor.s}</b> · корма <b>${u.armor.r}</b> мм</div>`;
     if (u.tpl.medic) html += `<div class="row">Медприпасы <b>${Math.ceil(u.supply)} / ${u.maxSupply}</b> · ПКМ по раненому бойцу</div>`;
+    if (u.setupRemaining > 0) html += `<div class="row">Развёртывание · ${u.setupRemaining.toFixed(1)} с</div>`;
     if (u.cls === 'gun') html += `<div class="row">Расчёт: ${u.side === 'player' ? u.passengers.length : u.crewCapacity} / ${u.crewCapacity}${u.side === 'player' ? ' · темп ' + Math.round(100 * u.crewEfficiency) + '%' : ''}</div>`;
     if (u.tpl.transport) html += `<div class="row">Пехота ${u.passengers.filter(v => v.cls === 'inf').length} / ${u.tpl.capacity} · пушка ${u.passengers.some(v => v.cls === 'gun') ? 'на буксире' : 'нет'}</div>`;
     if (u.type === 'truck') html += `<div class="row">Запас снабжения: <b>${Math.round(u.supply)}</b> / ${u.maxSupply} · ПКМ по союзнику — пополнить боезапас или отремонтировать</div>`;
     for (const w of u.weapons) {
       const d = w.def;
-      html += `<div class="row w">• ${d.name}: дальн. ${d.range}${d.minRange ? ' (мин. ' + d.minRange + ')' : ''}, ${d.type === 'bullet' ? 'урон ' + d.dmg : 'пробитие ' + d.pen + ' мм'}${w.ammo !== null ? ` · ${d.main ? 'Снаряды' : d.type === 'bullet' ? 'Патроны' : 'Боезапас'} <b>${w.ammo} / ${d.ammo}</b>` : ''}</div>`;
+      html += `<div class="row w">• ${d.name}: дальн. ${d.range}${d.minRange ? ' (мин. ' + d.minRange + ')' : ''}, ${d.type === 'bullet' ? 'урон ' + d.dmg : 'пробитие ' + d.pen + ' мм'}${w.ammo !== null ? ` · ${d.type === 'bullet' ? 'Патроны' : d.main ? 'Снаряды' : 'Боезапас'} <b>${w.ammo} / ${d.ammo}</b>` : ''}</div>`;
     }
     if (u.side === 'player') html += `<div class="row">Состояние: ${status} · Уничтожено: ${u.kills}</div>`;
     html += '</div></div>';

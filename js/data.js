@@ -56,7 +56,7 @@ const BASE = {
   medium: { cls: 'veh', hp: 330, speed: 2.5, vision: 9,  turn: 1.8, turretTurn: 1.5, size: [27, 16], ammo: 55, short: 'СТ' },
   heavy:  { cls: 'veh', hp: 500, speed: 1.7, vision: 9,  turn: 1.2, turretTurn: 0.9, size: [31, 19], ammo: 45, short: 'ТТ' },
   atgun:  { cls: 'gun', hp: 100, speed: 0.35, vision: 9, turn: 0.9, size: [20, 14], ammo: 60, short: 'ПТО', stealth: 7 },
-  mounted_mg: { cls: 'gun', hp: 65, speed: 0.48, vision: 9, turn: 1.6, size: [14, 9], ammo: 200, short: 'Ст.Пул', stealth: 7, rosterLabel: 'Станковый пулемёт' },
+  mounted_mg: { cls: 'gun', crewCapacity: 2, setupTime: 1.5, hp: 65, speed: 0.48, vision: 9, turn: 1.6, size: [14, 9], ammo: 500, short: 'Ст.Пул', stealth: 7, rosterLabel: 'Станковый пулемёт' },
   howitzer:{cls: 'gun', hp: 120, speed: 0.25, vision: 7, turn: 0.6, size: [24, 16], ammo: 30, short: 'Габ' },
   truck:  { cls: 'veh', hp: 120, speed: 3.6, vision: 7,  turn: 2.2, size: [26, 12], short: 'Снб', supply: 600, truck: true },
   transport: { cls: 'veh', hp: 120, speed: 1.4, vision: 7, turn: 1, accel: 0.45, size: [26, 12], short: 'Тр', capacity: 6, truck: true, transport: true },
@@ -87,7 +87,7 @@ function makeHowitzer(name, o) {
 }
 
 function makeMountedMg(name, snd, muzzle) {
-  return { name, gun: { ...WEAPONS.mg, name, snd, muzzle, main: true } };
+  return { name, gun: { ...WEAPONS.mg, name, snd, muzzle, main: true, range: 11, burst: 10, suppress: 2.4 } };
 }
 
 const FACTION_UNITS = {

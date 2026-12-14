@@ -320,12 +320,14 @@ class Unit {
   }
   get garrisoned() { return this.alive && this.inside != null && this.inside.cls == null; }
   get deployed() { return this.alive && !this.inside; }
-  get crewCapacity() { return this.cls === 'gun' ? 3 : 0; }
+  get crewCapacity() { return this.cls === 'gun' ? this.tpl.crewCapacity ?? 3 : 0; }
   get needsCrew() { return this.crewCapacity > 0 && this.side === 'player' && !this.passengers.length; }
   get crewEfficiency() {
     if (!this.crewCapacity || this.side !== 'player') return 1;
+    if (this.crewCapacity === 2) return this.passengers.length / 2;
     return [0, 0.35, 0.7, 1][this.passengers.length];
   }
+  get setupRemaining() { return Math.max(0, (this.readyToFireAt || 0) - G.time); }
   get tileX() { return Math.floor(this.x / TILE); }
   get tileY() { return Math.floor(this.y / TILE); }
   get isTank() { return this.hasTurret; }
@@ -425,6 +427,7 @@ class Unit {
     if (building ? buildingEntrance(this.tileX, this.tileY, host) : dist(this, target) <= this.radius + target.radius + 9) {
       this.stop();
       unit.stop();
+      if (host.tpl?.setupTime && !host.passengers.length) host.readyToFireAt = G.time + host.tpl.setupTime;
       (host.passengers ??= []).push(unit);
       unit.inside = host;
       if (building) {
@@ -783,6 +786,7 @@ class Unit {
       this.crush();
     }
     if (!this.hasTurret) this.tAngle = this.angle;
+    if (this.tpl.setupTime && (this.x !== startX || this.y !== startY)) this.readyToFireAt = G.time + this.tpl.setupTime;
     // застревание
     this.stuckT += dt;
     if (this.stuckT > 1.6) {
@@ -1006,7 +1010,7 @@ class Unit {
 
   fire(w, tgt, px, py) {
     const d = w.def;
-    if ((!this.deployed && !this.garrisoned) || this.needsCrew || !this.canUse(w)) return;
+    if ((!this.deployed && !this.garrisoned) || this.needsCrew || this.setupRemaining > 0 || !this.canUse(w)) return;
     const opening = this.garrisoned ? this.firingOpening(px, py) : null;
     if (this.garrisoned && !opening) { w.target = null; return; }
     if (w.ammo !== null) w.ammo--;
@@ -1026,6 +1030,13 @@ class Unit {
       my = opening.y + opening.ny;
       mz = opening.bottom + opening.height / 2;
       ang = Math.atan2(py - my, px - mx);
+    }
+    if (this.cls === 'gun' && d.type === 'bullet' && d.muzzle) {
+      const [forward, side, height] = d.muzzle;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      mx = this.x + ca * forward - sa * side;
+      my = this.y + sa * forward + ca * side;
+      mz = height;
     }
     if (this.hasTurret && d.type === 'bullet') {
       const sp = typeof ASSETS !== 'undefined' && ASSETS.units && ASSETS.units[this.faction + '_' + this.type];
@@ -1158,8 +1169,8 @@ class Unit {
       return;
     }
     for (const w of unit.weapons) {
-      if (w.def.main) w.ammo = this.transferAmmo(w.ammo, w.def.ammo, 1, 1, 4);
-      else if (w.def.type === 'bullet') w.ammo = this.transferAmmo(w.ammo, w.def.ammo, 20, 1, 1);
+      if (w.def.type === 'bullet') w.ammo = this.transferAmmo(w.ammo, w.def.ammo, 20, 1, 1);
+      else if (w.def.main) w.ammo = this.transferAmmo(w.ammo, w.def.ammo, 1, 1, 4);
       else w.ammo = this.transferAmmo(w.ammo, w.def.ammo, 1, 3, 1);
     }
     if (unit.cls !== 'inf' && unit.hp < unit.maxHp && this.supply >= 2) {
@@ -1243,6 +1254,7 @@ function evacuate(host, forced = false) {
     const [x, y] = p || [tx, ty];
     u.x = (x + 0.5) * TILE;
     u.y = (y + 0.5) * TILE;
+    if (u.tpl.setupTime) u.readyToFireAt = G.time + u.tpl.setupTime;
     u.stop();
   }
   if (host.cls === 'gun' && host.needsCrew) host.stop();
