@@ -8,7 +8,7 @@ const SAVES = {
         (mission.operationId ? '-' + mission.operationId : ''), mission])]);
   },
 
-  snapshot() {
+  snapshot(name = G.mission?.title) {
     const mission = [...this.missions()].find(([, value]) => value === G.mission)?.[0];
     if (!mission || !G.map || G.over) throw new Error('No active mission');
     const nodes = [], seen = new Map();
@@ -39,7 +39,7 @@ const SAVES = {
     };
     const root = encode({ game: G, camera: R.cam, trees: R.trees,
       rng: G.map.rng.state(), pendingPaths: [...groupPaths] });
-    return JSON.stringify({ version: 1, mission, root, nodes });
+    return JSON.stringify({ version: 1, mission, name, savedAt: new Date().toISOString(), root, nodes });
   },
 
   parse(raw) {
@@ -93,14 +93,14 @@ const SAVES = {
     for (const [unit, order] of pendingPaths) groupPaths.set(unit, order);
   },
 
-  async read() {
+  async read(slot = 1) {
     const api = window.pywebview?.api;
-    return api ? await api.read_save() : localStorage.getItem(this.key);
+    return api ? await api.read_save(slot) : localStorage.getItem(slot === 1 ? this.key : this.key + "." + slot);
   },
 
-  async write(raw) {
+  async write(raw, slot = 1) {
     const api = window.pywebview?.api;
-    if (api) await api.write_save(raw);
-    else localStorage.setItem(this.key, raw);
+    if (api) await api.write_save(raw, slot);
+    else localStorage.setItem(slot === 1 ? this.key : this.key + "." + slot, raw);
   },
 };

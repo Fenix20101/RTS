@@ -11,14 +11,14 @@ const VEHICLE_STARTS = {
 };
 
 const AUDIO = {
-  ctx: null, master: null, muted: false, last: {}, noise: null,
+  ctx: null, master: null, muted: false, volume: 0.45, last: {}, noise: null,
   shotBus: null, shotVoices: 0, shotBanks: new Map(), shotRecordings: new Map(),
   vehicleVoices: 0, vehicleRecordings: new Map(),
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-      this.master = this.ctx.createGain(); this.master.gain.value = 0.45;
+      this.master = this.ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume;
       this.master.connect(this.ctx.destination);
       this.shotBus = this.ctx.createDynamicsCompressor();
       this.shotBus.threshold.value = -12;
@@ -44,7 +44,11 @@ const AUDIO = {
       AMBIENCE.init(this);
     } catch (e) { this.ctx = null; }
   },
-  toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.45; return this.muted; },
+  setVolume(volume) {
+    this.volume = volume;
+    if (this.master) this.master.gain.value = this.muted ? 0 : volume;
+  },
+  toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : this.volume; return this.muted; },
 
   async loadRecording(name) {
     try {

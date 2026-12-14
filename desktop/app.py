@@ -36,14 +36,25 @@ class Api:
         if self._window:
             self._window.destroy()
 
-    def read_save(self):
+    def read_save(self, slot=1):
+        return self._read_file(self._save_path(slot))
+
+    def write_save(self, payload, slot=1):
+        self._write_file(self._save_path(slot), payload)
+
+    def read_settings(self):
+        return self._read_file(self._save_path(1).with_name('settings.json'))
+
+    def write_settings(self, payload):
+        self._write_file(self._save_path(1).with_name('settings.json'), payload)
+
+    def _read_file(self, path):
         try:
-            return self._save_path().read_text(encoding='utf-8')
+            return path.read_text(encoding='utf-8')
         except FileNotFoundError:
             return None
 
-    def write_save(self, payload):
-        path = self._save_path()
+    def _write_file(self, path, payload):
         path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode='w', encoding='utf-8') as file:
             temporary = Path(file.name)
@@ -54,9 +65,11 @@ class Api:
             finally:
                 temporary.unlink(missing_ok=True)
 
-    def _save_path(self):
+    def _save_path(self, slot):
+        if type(slot) is not int or not 1 <= slot <= 6:
+            raise ValueError('Invalid save slot')
         base = Path(os.environ.get('LOCALAPPDATA') or Path.home())
-        return base / 'SteelFront' / 'save.json'
+        return base / 'SteelFront' / ('save.json' if slot == 1 else f'save-{slot}.json')
 
 
 def main():

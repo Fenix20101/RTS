@@ -8,8 +8,8 @@ const MENU = {
   pendingMissionKey: 'steelfront.nextMission',
   init() {
     this.render();
-    document.getElementById('btn-load').onclick = () => this.loadGame();
-    this.refreshSave();
+    GAME_MENU.init();
+    GAME_MENU.readSettings().catch(console.error);
     const campaigns = document.getElementById('campaigns');
     for (const name of new Set(CAMPAIGNS.map(mission => mission.campaign))) {
       const button = document.createElement('button');
@@ -59,27 +59,6 @@ const MENU = {
     sessionStorage.setItem(this.pendingMissionKey, key);
     location.reload();
   },
-  async refreshSave() {
-    try {
-      document.getElementById('btn-load').disabled = !(await SAVES.read());
-    } catch (error) {
-      console.error(error);
-      document.getElementById('load-status').textContent = 'Хранилище сохранений недоступно.';
-    }
-  },
-  async loadGame() {
-    const button = document.getElementById('btn-load');
-    button.disabled = true;
-    try {
-      const state = SAVES.parse(await SAVES.read());
-      await startGame(state);
-    } catch (error) {
-      console.error(error);
-      button.disabled = false;
-      document.getElementById('menu').classList.remove('hidden');
-      document.getElementById('load-status').textContent = 'Не удалось загрузить сохранение.';
-    }
-  },
   render() {
     const mk = (side) => Object.values(FACTIONS).map(f => {
       const sel = this[side] === f.id;
@@ -128,7 +107,7 @@ async function startGame(saved = null) {
     await ASSETS.load();
     if (saved) SAVES.restore(saved);
     const mission = G.mission;
-    if (!saved) G.map = mission.createMap();
+    if (!saved) { G.map = mission.createMap(); G.speed = GAME_MENU.speed; }
     PF.init(G.map);
     const explored = saved ? G.explored : null;
     VIS.init(G.map);
@@ -203,7 +182,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'F11' && !G.map) { e.preventDefault(); toggleFullscreen(); }
 });
 window.addEventListener('pywebviewready', () => {
-  MENU.refreshSave();
+  GAME_MENU.readSettings().catch(console.error);
   const b = document.getElementById('btn-quit');
   if (b) { b.classList.remove('hidden'); b.onclick = () => window.pywebview.api.quit(); }
 });
