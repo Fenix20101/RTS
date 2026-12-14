@@ -1,6 +1,8 @@
 """Стальной рубеж — запуск игры как отдельного приложения Windows (pywebview + WebView2)."""
 import os
 import sys
+import tempfile
+from pathlib import Path
 
 # В exe без консоли (--windowed) sys.stdout/sys.stderr равны None. Встроенный веб-сервер pywebview
 # пишет в stderr журнал запросов, падает на этом и перестаёт отдавать файлы — игра виснет на загрузке.
@@ -34,6 +36,28 @@ class Api:
         if self._window:
             self._window.destroy()
 
+    def read_save(self):
+        try:
+            return self._save_path().read_text(encoding='utf-8')
+        except FileNotFoundError:
+            return None
+
+    def write_save(self, payload):
+        path = self._save_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode='w', encoding='utf-8') as file:
+            temporary = Path(file.name)
+            try:
+                file.write(payload)
+                file.close()
+                temporary.replace(path)
+            finally:
+                temporary.unlink(missing_ok=True)
+
+    def _save_path(self):
+        base = Path(os.environ.get('LOCALAPPDATA') or Path.home())
+        return base / 'SteelFront' / 'save.json'
+
 
 def main():
     api = Api()
@@ -52,8 +76,7 @@ def main():
     # отладка: STEELFRONT_DEBUG_PORT=9335 — подключение DevTools к окну игры
     if os.environ.get('STEELFRONT_DEBUG_PORT'):
         webview.settings['REMOTE_DEBUGGING_PORT'] = int(os.environ['STEELFRONT_DEBUG_PORT'])
-    # портативный режим: игра ничего не сохраняет, поэтому WebView2 работает без кэша на диске
-    # и не оставляет следов на чужом компьютере. Сервер — встроенный, внутри exe.
+    # WebView2 работает без кэша на диске. Сохранение игры хранится отдельно.
     webview.start(gui='edgechromium', http_server=True, private_mode=True, debug=False)
 
 

@@ -184,7 +184,7 @@ const MISSION = {
     [[111, 25], [113, 21], [109, 23], [114, 27], [116, 24], [110, 18]].forEach(([x, y]) => E('rifle', x, y, SW_ANG, 6));
   },
 
-  later(sec, fn) { this.timers.push({ t: G.time + sec, fn }); },
+  later(sec, action, ...args) { this.timers.push({ t: G.time + sec, action, args }); },
 
   reinforce(list, msg) {
     const units = [];
@@ -212,16 +212,16 @@ const MISSION = {
     f.captured = true;
     UI.msg('Захвачена точка ' + f.id + ' — «' + f.name + '»', 'good', f.x * TILE, f.y * TILE);
     if (f.id === 'A') {
-      this.later(6, () => this.reinforce([['medium', 2], ['rifle', 4], ['truck', 1]], 'Подкрепление: 2 средних танка, стрелки и грузовик снабжения у западной дороги'));
-      this.later(45, () => this.enemyWave([['rifle', 4], ['smg', 1], ['mg', 1], ['light', 1]], [126, 54], [f.x, f.y], 'Разведка докладывает: противник контратакует переправу с востока!'));
+      this.later(6, 'reinforce', [['medium', 2], ['rifle', 4], ['truck', 1]], 'Подкрепление: 2 средних танка, стрелки и грузовик снабжения у западной дороги');
+      this.later(45, 'enemyWave', [['rifle', 4], ['smg', 1], ['mg', 1], ['light', 1]], [126, 54], [f.x, f.y], 'Разведка докладывает: противник контратакует переправу с востока!');
     }
     if (f.id === 'B') {
-      this.later(8, () => this.reinforce([['heavy', 1], ['medium', 1], ['howitzer', 2], ['truck', 1], ['rifle', 3], ['at', 1]], 'Подкрепление: тяжёлый танк и гаубицы. Гаубицы бьют на 40 клеток — нужна разведка цели (F — огонь по площади)'));
-      this.later(35, () => this.enemyWave([['medium', 2], ['rifle', 4], ['smg', 2], ['at', 1]], [126, 54], [78, 50], 'Противник перебрасывает танки к деревне!'));
-      this.later(40, () => this.enemyWave([['rifle', 3], ['mg', 1]], [126, 84], [80, 56], null));
+      this.later(8, 'reinforce', [['heavy', 1], ['medium', 1], ['howitzer', 2], ['truck', 1], ['rifle', 3], ['at', 1]], 'Подкрепление: тяжёлый танк и гаубицы. Гаубицы бьют на 40 клеток — нужна разведка цели (F — огонь по площади)');
+      this.later(35, 'enemyWave', [['medium', 2], ['rifle', 4], ['smg', 2], ['at', 1]], [126, 54], [78, 50], 'Противник перебрасывает танки к деревне!');
+      this.later(40, 'enemyWave', [['rifle', 3], ['mg', 1]], [126, 84], [80, 56], null);
     }
     if (f.id === 'C') {
-      this.later(2, () => UI.endGame(true));
+      this.later(2, 'victory');
     }
   },
 
@@ -239,7 +239,7 @@ const MISSION = {
         SCOUT_HILL.x * TILE, SCOUT_HILL.y * TILE);
     }
     for (let i = this.timers.length - 1; i >= 0; i--) {
-      if (G.time >= this.timers[i].t) { const t = this.timers[i]; this.timers.splice(i, 1); t.fn(); }
+      if (G.time >= this.timers[i].t) { const t = this.timers[i]; this.timers.splice(i, 1); if (t.action === 'victory') UI.endGame(true); else this[t.action](...t.args); }
     }
     updateCapturePoints(this, dt);
     // поражение
@@ -530,3 +530,171 @@ const CAMPAIGNS = [
     ],
   }),
 ];
+
+function campaignOperation(config) {
+  const { playerFaction, seed, points, force, garrison, reserve } = config;
+  const east = playerFaction === 'ger';
+  const startX = east ? 63 : 12;
+  const angle = east ? W_ANG : 0;
+  return {
+    ...config,
+    title: config.campaign + ' · ' + config.name,
+    enemyFaction: east ? 'ussr' : 'ger',
+    camera: [startX, 24],
+    victoryText: 'Задача операции выполнена.',
+    defeatText: 'Операция завершилась поражением.',
+
+    briefing() {
+      return '<p>' + config.orders + '</p>';
+    },
+
+    createMap() {
+      const map = new GameMap(76, 48, seed);
+      map.roads = [[[0, 24], [76, 24]], ...points.filter(([, , y]) => y !== 24)
+        .map(([, x, y]) => [[x, 24], [x, y], [x + (east ? -12 : 12), y]])];
+      for (const [cx, cy] of config.woods) {
+        for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 6; x <= cx + 6; x++) {
+          if ((x - cx) ** 2 / 36 + (y - cy) ** 2 / 16 < 0.8 + hash2(x, y, seed) * 0.2) {
+            map.set(x, y, T.FOREST);
+          }
+        }
+      }
+      map.terrPre = map.terr.slice();
+      for (const road of map.roads) map.drawRoad(road);
+      if (config.hill) {
+        const [x, y] = config.hill;
+        map.addHill({ x, y, rx: 9, ry: 7, height: 24 });
+      }
+      if (config.village) {
+        const [, x, y] = points[0];
+        map.placeVillage(x, y, 9, 5);
+        map.placeVillageFields();
+      }
+      map.rebuildBlocks();
+      return map;
+    },
+
+    setup() {
+      this.flags = points.map(([name, x, y], i) => ({
+        id: String.fromCharCode(65 + i), name, x, y, r: 4, v: -100, owner: 'enemy',
+      }));
+      this.objectives = this.flags.map(f => ({ id: f.id, text: 'Захватить точку «' + f.name + '»' }));
+      if (reserve) this.objectives.push({ text: 'Отбить контратаку после захвата' });
+      this.counterattackAt = null;
+      this.attackers = [];
+      force.forEach((type, i) => {
+        spawnUnit(type, 'player', startX + (Math.floor(i / 5) * 3 * (east ? 1 : -1)),
+          18 + i % 5 * 3, angle);
+      });
+      for (const flag of this.flags) {
+        garrison.forEach((type, i) => {
+          const x = flag.x + (east ? -1 : 1) * (2 + Math.floor(i / 4) * 3);
+          const y = flag.y + (i % 4) * 3 - 4;
+          AI.setDefend(spawnUnit(type, 'enemy', x, y, angle + Math.PI), 4);
+        });
+      }
+    },
+
+    onCapture(flag) {
+      UI.msg('Захвачена точка «' + flag.name + '».', 'good', flag.x * TILE, flag.y * TILE);
+      if (reserve && this.counterattackAt === null) {
+        this.counterattackAt = G.time + 12;
+        UI.msg('Контратака начнётся через 12 секунд. Удержите позицию.', 'warn');
+      }
+    },
+
+    update(dt) {
+      if (G.over) return;
+      updateCapturePoints(this, dt);
+      if (!G.units.some(u => u.alive && u.side === 'player' && !u.tpl.truck)) {
+        UI.endGame(false);
+        return;
+      }
+      let allHeld = true;
+      let changed = false;
+      for (const [i, flag] of this.flags.entries()) {
+        const held = flag.owner === 'player' && !flag.contested;
+        allHeld &&= held;
+        if (held !== Boolean(this.objectives[i].done)) {
+          this.objectives[i].done = held;
+          changed = true;
+        }
+      }
+      if (changed) UI.renderObjectives();
+      if (!reserve) {
+        if (allHeld) UI.endGame(true);
+        return;
+      }
+      const flag = this.flags[0];
+      if (this.counterattackAt !== null && flag.owner === 'enemy') {
+        UI.endGame(false);
+        return;
+      }
+      if (this.counterattackAt !== null && G.time >= this.counterattackAt && !this.attackers.length) {
+        this.attackers = reserve.map((type, i) => {
+          const x = east ? 10 : 65;
+          const unit = spawnUnit(type, 'enemy', x, flag.y + i * 3 - 5, angle + Math.PI);
+          AI.setWave(unit, flag.x + 0.5, flag.y + i - 1);
+          return unit;
+        });
+        UI.msg('Противник начал контратаку.', 'warn');
+      }
+      if (allHeld && this.attackers.length && this.attackers.every(u => !u.alive)) {
+        this.objectives.at(-1).done = true;
+        UI.renderObjectives();
+        UI.endGame(true);
+      }
+    },
+  };
+}
+
+CAMPAIGNS.push(
+  campaignOperation({
+    campaign: 'СССР', playerFaction: 'ussr', seed: 2011, name: 'Высота над полем',
+    points: [['Высота', 43, 15]], hill: [43, 15], woods: [[26, 13], [54, 30]],
+    orders: 'Возьмите высоту пехотой и лёгкими танками. Через 12 секунд после захвата начнётся немецкая контратака. Удержите высоту и уничтожьте контратакующий отряд.',
+    startMessage: 'Захватите высоту к северу от дороги.',
+    force: ['light', 'light', 'rifle', 'rifle', 'mg', 'at', 'at', 'medic', 'truck'],
+    garrison: ['rifle', 'mg', 'at', 'light'], reserve: ['light', 'light', 'rifle', 'rifle'],
+  }),
+  campaignOperation({
+    campaign: 'СССР', playerFaction: 'ussr', seed: 2012, name: 'Две дороги',
+    points: [['Северный перекрёсток', 41, 12], ['Южный перекрёсток', 50, 35]], woods: [[31, 26], [57, 12], [37, 39]],
+    orders: 'Возьмите оба перекрёстка и удерживайте их одновременно. Ударную группу составляют средние танки, пехота и артиллерия.',
+    startMessage: 'Оба перекрёстка под контролем немецких гарнизонов.',
+    force: ['medium', 'medium', 'light', 'rifle', 'rifle', 'mg', 'at', 'howitzer', 'truck'],
+    garrison: ['rifle', 'mg', 'atgun', 'light'],
+  }),
+  campaignOperation({
+    campaign: 'Союзники', playerFaction: 'usa', seed: 2021, name: 'Окраина',
+    points: [['Деревня', 42, 24]], village: true, woods: [[27, 16], [54, 36]],
+    orders: 'Американская пехота при поддержке танка должна взять деревню и отбить контратаку немецкого резерва. Резерв подойдёт через 12 секунд после захвата.',
+    startMessage: 'Продвигайтесь к деревне по центральной дороге.',
+    force: ['medium', 'rifle', 'rifle', 'smg', 'mg', 'at', 'sniper', 'medic', 'truck'],
+    garrison: ['rifle', 'rifle', 'mg', 'at'], reserve: ['light', 'rifle', 'rifle', 'mg'],
+  }),
+  campaignOperation({
+    campaign: 'Союзники', playerFaction: 'usa', seed: 2022, name: 'Лесной коридор',
+    points: [['Просека', 39, 24], ['Восточный пост', 56, 33]], woods: [[32, 16], [34, 33], [49, 16], [49, 39]],
+    orders: 'Обеспечьте проход через лес. Захватите просеку и восточный пост и удерживайте обе точки одновременно.',
+    startMessage: 'Просека ведёт к восточному посту.',
+    force: ['light', 'medium', 'rifle', 'rifle', 'smg', 'mg', 'at', 'sniper', 'truck'],
+    garrison: ['rifle', 'rifle', 'mg', 'at'],
+  }),
+  campaignOperation({
+    campaign: 'Германия', playerFaction: 'ger', seed: 2031, name: 'Южный рубеж',
+    points: [['Южная высота', 34, 34]], hill: [34, 34], woods: [[23, 24], [52, 33]],
+    orders: 'Возьмите южную высоту танками и пехотой. Через 12 секунд после захвата подойдёт советский резерв. Удержите точку и отбейте контратаку.',
+    startMessage: 'Южная высота находится за лесом.',
+    force: ['light', 'light', 'medium', 'rifle', 'rifle', 'mg', 'at', 'truck'],
+    garrison: ['rifle', 'rifle', 'mg', 'atgun'], reserve: ['light', 'light', 'rifle', 'at'],
+  }),
+  campaignOperation({
+    campaign: 'Германия', playerFaction: 'ger', seed: 2032, name: 'Дорога к деревне',
+    points: [['Деревня', 32, 24], ['Северный пост', 24, 13]], village: true, woods: [[40, 15], [44, 35], [16, 29]],
+    orders: 'Ведите смешанную колонну с востока. Захватите советскую деревню и северный пост и удерживайте обе точки одновременно.',
+    startMessage: 'Северный пост прикрывает дорогу к деревне.',
+    force: ['medium', 'medium', 'light', 'rifle', 'rifle', 'mg', 'at', 'atgun', 'truck'],
+    garrison: ['rifle', 'mg', 'at', 'light'],
+  }),
+);

@@ -41,6 +41,19 @@ const UI = {
     this.$('btn-help').onclick = () => this.toggleHelp();
     this.$('btn-help-close').onclick = () => this.toggleHelp();
     this.$('btn-resume').onclick = () => this.togglePause();
+    this.$('btn-save').onclick = async () => {
+      const button = this.$('btn-save'), status = this.$('save-status');
+      button.disabled = true;
+      try {
+        await SAVES.write(SAVES.snapshot());
+        status.textContent = 'Игра сохранена.';
+      } catch (error) {
+        console.error(error);
+        status.textContent = 'Не удалось сохранить игру.';
+      } finally {
+        button.disabled = false;
+      }
+    };
     this.$('btn-menu').onclick = () => location.reload();
     this.$('btn-restart').onclick = () => location.reload();
     this.$('hud').classList.remove('hidden');

@@ -7,12 +7,27 @@ const MENU = {
   player: 'ussr', enemy: 'ger',
   init() {
     this.render();
+    document.getElementById('btn-load').onclick = () => this.loadGame();
+    this.refreshSave();
     const campaigns = document.getElementById('campaigns');
-    for (const mission of CAMPAIGNS) {
+    for (const name of new Set(CAMPAIGNS.map(mission => mission.campaign))) {
       const button = document.createElement('button');
       button.className = 'fac';
-      button.textContent = mission.campaign;
-      button.onclick = () => this.toBriefing(mission);
+      button.textContent = name;
+      button.onclick = () => {
+        for (const item of campaigns.children) item.classList.toggle('sel', item === button);
+        const list = document.getElementById('campaign-missions');
+        list.replaceChildren();
+        const missions = CAMPAIGNS.filter(mission => mission.campaign === name);
+        missions.forEach((mission, index) => {
+          const entry = document.createElement('button');
+          entry.className = 'fac';
+          entry.textContent = (index + 1) + '. ' + mission.title.split(' · ').at(-1);
+          entry.onclick = () => this.toBriefing(mission);
+          list.appendChild(entry);
+        });
+        list.classList.remove('hidden');
+      };
       campaigns.appendChild(button);
     }
     document.getElementById('btn-start').onclick = () => this.toBriefing();
@@ -23,6 +38,27 @@ const MENU = {
       document.getElementById('briefing').classList.add('hidden');
       document.getElementById('menu').classList.remove('hidden');
     };
+  },
+  async refreshSave() {
+    try {
+      document.getElementById('btn-load').disabled = !(await SAVES.read());
+    } catch (error) {
+      console.error(error);
+      document.getElementById('load-status').textContent = 'Хранилище сохранений недоступно.';
+    }
+  },
+  async loadGame() {
+    const button = document.getElementById('btn-load');
+    button.disabled = true;
+    try {
+      const state = SAVES.parse(await SAVES.read());
+      await startGame(state);
+    } catch (error) {
+      console.error(error);
+      button.disabled = false;
+      document.getElementById('menu').classList.remove('hidden');
+      document.getElementById('load-status').textContent = 'Не удалось загрузить сохранение.';
+    }
   },
   render() {
     const mk = (side) => Object.values(FACTIONS).map(f => {
@@ -57,33 +93,46 @@ const MENU = {
   },
 };
 
-function startGame() {
+async function startGame(saved = null) {
   AUDIO.init();
   const br = document.getElementById('briefing');
   const go = br.querySelector('#btn-go');
   go.textContent = 'Загрузка карты…';
   go.disabled = true;
   br.querySelector('#btn-back').disabled = true;
-  setTimeout(async () => {
+  await new Promise(resolve => setTimeout(resolve, 30));
+  try {
     await ASSETS.load();
+    if (saved) SAVES.restore(saved);
     const mission = G.mission;
-    const map = mission.createMap();
-    G.map = map;
-    PF.init(map);
-    VIS.init(map);
-    mission.setup();
+    if (!saved) G.map = mission.createMap();
+    PF.init(G.map);
+    const explored = saved ? G.explored : null;
+    VIS.init(G.map);
+    if (saved) G.explored = explored;
+    else mission.setup();
     PF.rebuildObs();
-    R.init(document.getElementById('game'));
+    R.init(document.getElementById('game'), saved?.trees);
     UI.initGame();
-    R.cam.z = mission.zoom ?? 1.6;
     const [cx, cy] = mission.camera || [22, 76];
-    R.centerOn(cx * TILE, cy * TILE);
+    if (saved) { Object.assign(R.cam, saved.camera); R.clampCam(); }
+    else { R.cam.z = mission.zoom ?? 1.6; R.centerOn(cx * TILE, cy * TILE); }
     VIS.compute('player'); VIS.compute('enemy'); R.updateFog();
     br.classList.add('hidden');
-    UI.msg(mission.startMessage || 'Командование: захватите переправу у Вербовки. Удачи!', 'info', cx * TILE, cy * TILE);
+    document.getElementById('menu').classList.add('hidden');
+    UI.$('btn-speed').textContent = '×' + G.speed;
+    if (saved) UI.msg('Игра загружена.', 'info');
+    else UI.msg(mission.startMessage || 'Командование: захватите переправу у Вербовки. Удачи!', 'info', cx * TILE, cy * TILE);
     lastT = performance.now();
     requestAnimationFrame(frame);
-  }, 30);
+  } catch (error) {
+    go.textContent = 'Начать';
+    go.disabled = false;
+    br.querySelector('#btn-back').disabled = false;
+    if (saved) throw error;
+    console.error(error);
+    go.textContent = 'Ошибка загрузки. Повторить';
+  }
 }
 
 let lastT = 0, visT = 0, cleanT = 0;
@@ -131,6 +180,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'F11' && !G.map) { e.preventDefault(); toggleFullscreen(); }
 });
 window.addEventListener('pywebviewready', () => {
+  MENU.refreshSave();
   const b = document.getElementById('btn-quit');
   if (b) { b.classList.remove('hidden'); b.onclick = () => window.pywebview.api.quit(); }
 });

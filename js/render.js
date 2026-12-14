@@ -24,7 +24,7 @@ const R = {
   cam: { x: 0, y: 0, z: 1 },
   markers: [], trees: [],
 
-  init(canvas) {
+  init(canvas, savedTrees) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     const m = G.map;
@@ -43,7 +43,8 @@ const R = {
     this.makeTreeSprites();
     this.makeGrime();
     this.makeClouds();
-    this.collectTrees();
+    if (savedTrees) { this.trees = savedTrees; this.indexVegetation(); }
+    else this.collectTrees();
     this.buildRoadField();
     this.paintRegion(0, 0, m.W, m.H);
     this.buildRelief();
@@ -190,6 +191,10 @@ const R = {
       this.trees.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, tx: x, ty: y,
         v: bush ? 8 : 1, s: bush ? 0.82 : 0.56, bush });
     }
+    this.indexVegetation();
+  },
+  indexVegetation() {
+    const m = G.map;
     this.vegGrid = new Array(m.W * m.H);
     for (const tree of this.trees) {
       const i = m.idx(tree.tx, tree.ty);

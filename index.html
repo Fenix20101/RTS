@@ -118,6 +118,7 @@
     <div class="sub">Тактическая стратегия · Вторая мировая · демо-версия</div>
     <h3>Кампании</h3>
     <div class="facs" id="campaigns"></div>
+    <div class="facs hidden" id="campaign-missions" style="margin-top:10px"></div>
     <h3>Отдельные миссии</h3>
     <h3>Ваша сторона</h3>
     <div class="facs" id="fac-player"></div>
@@ -125,6 +126,8 @@
     <div class="facs" id="fac-enemy"></div>
     <h3>Техника и войска сторон</h3>
     <table id="roster"></table>
+    <button class="big" id="btn-load" disabled>Загрузить игру</button>
+    <div id="load-status" role="status"></div>
     <button class="big" id="btn-start">Демо-миссия «Переправа» ▶</button>
     <button class="big" id="btn-range">Полигон ▶</button>
     <button class="big" id="btn-tank-battle">Танковое сражение ▶</button>
@@ -177,6 +180,8 @@
   <div class="box" style="max-width:360px;text-align:center">
     <div class="logo" style="font-size:32px">ПАУЗА</div>
     <button class="big" id="btn-resume">Продолжить</button><br>
+    <button id="btn-save">Сохранить игру</button>
+    <div id="save-status" role="status"></div>
     <button id="btn-menu" style="margin-top:12px">Выйти в меню</button>
   </div>
 </div>
@@ -226,6 +231,7 @@
 <script src="js/ambience.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/save.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

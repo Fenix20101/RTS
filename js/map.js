@@ -5,13 +5,15 @@
 
 function RNG(seed) {
   let s = seed >>> 0;
-  return function () {
+  const next = function () {
     s = (s + 0x6D2B79F5) >>> 0;
     let t = s;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  next.state = () => s;
+  return next;
 }
 
 function hash2(x, y, seed) {
@@ -494,17 +496,23 @@ class GameMap {
     const { x, y, w, h, hp } = b;
     const id = this.buildings.length;
     const building = { ...b, id, maxHp: hp, destroyed: false };
-    building.combatTarget = {
-      building, cls: 'building', x: (x + w / 2) * TILE, y: (y + h / 2) * TILE,
-      get side() { return building.passengers?.[0]?.side; },
-      get deployed() { return !building.destroyed && !!this.side; },
-      get alive() { return this.deployed; },
-    };
+    this.bindCombatTarget(building);
     this.buildings.push(building);
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
       this.set(xx, yy, T.HOUSE);
       this.bld[this.idx(xx, yy)] = id;
     }
+  }
+
+  bindCombatTarget(building) {
+    const { x, y, w, h } = building;
+    const target = building.combatTarget ??= {};
+    Object.defineProperties(target, Object.getOwnPropertyDescriptors({
+      building, cls: 'building', x: (x + w / 2) * TILE, y: (y + h / 2) * TILE,
+      get side() { return building.passengers?.[0]?.side; },
+      get deployed() { return !building.destroyed && !!this.side; },
+      get alive() { return this.deployed; },
+    }));
   }
 
   placeHouses(cx, cy, radius, count, sizes) {
