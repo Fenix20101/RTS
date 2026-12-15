@@ -83,10 +83,11 @@ const UI = {
     }
     return candidate;
   },
-  unitAt(sx, sy) {
+  canSelect(u) { return u.deployed && u.side === 'player' && !u.needsCrew; },
+  unitAt(sx, sy, pickingSelection = false) {
     let best = null, bd = 1e9;
     for (const u of G.units) {
-      if (!u.deployed) continue;
+      if (!u.deployed || (pickingSelection && u.side === 'player' && !this.canSelect(u))) continue;
       if (u.side === 'enemy' && !VIS.targetVisible('player', u)) continue;
       const p = R.toScreen(u.x, u.y, this.unitHeight(u));
       const r = ((u.cls === 'inf' ? 8 : u.radius * 1.1 + 6)) * R.cam.z + 3;
@@ -132,7 +133,7 @@ const UI = {
     if (dx > 5 || dy > 5) {
       const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
       const inBox = G.units.filter(u => {
-        if (!u.deployed || u.side !== 'player') return false;
+        if (!this.canSelect(u)) return false;
         const p = R.toScreen(u.x, u.y, this.unitHeight(u));
         return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
       });
@@ -144,13 +145,13 @@ const UI = {
       }
     } else {
       const b = this.buildingAtScreen(d.x0, d.y0);
-      const u = b?.passengers?.[0]?.side === 'player' ? null : this.unitAt(d.x0, d.y0);
-      if (u && u.side === 'player') {
+      const u = b?.passengers?.[0]?.side === 'player' ? null : this.unitAt(d.x0, d.y0, true);
+      if (u && this.canSelect(u)) {
         const now = performance.now();
         if (now - this.lastClick.t < 320 && this.lastClick.type === u.type) {
           // двойной клик — все такие же на экране
           for (const v of G.units) {
-            if (!v.deployed || v.side !== 'player' || v.type !== u.type) continue;
+            if (!this.canSelect(v) || v.type !== u.type) continue;
             const p = R.toScreen(v.x, v.y);
             if (p.x > 0 && p.x < R.vw && p.y > 0 && p.y < R.vh) G.selection.add(v);
           }
@@ -203,7 +204,10 @@ const UI = {
     if (cv.style.cursor !== c) cv.style.cursor = c;
   },
 
-  selected() { return [...G.selection].filter(u => u.deployed); },
+  selected() {
+    for (const u of G.selection) if (!this.canSelect(u)) G.selection.delete(u);
+    return [...G.selection];
+  },
 
   attackTarget(units, target) {
     let speaker;
@@ -393,7 +397,7 @@ const UI = {
         for (const u of this.selected()) u.group = n;
         this.msg('Группа ' + n + ' назначена', 'info');
       } else {
-        const g = G.units.filter(u => u.deployed && u.side === 'player' && u.group === n);
+        const g = G.units.filter(u => this.canSelect(u) && u.group === n);
         if (!g.length) return;
         const now = performance.now();
         if (this.lastGroupKey.k === n && now - this.lastGroupKey.t < 400) {
