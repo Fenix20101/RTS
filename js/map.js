@@ -40,6 +40,28 @@ function fbm(x, y, seed) {
   return vnoise(x, y, seed) * 0.55 + vnoise(x * 2.1, y * 2.1, seed + 7) * 0.3 + vnoise(x * 4.3, y * 4.3, seed + 13) * 0.15;
 }
 
+function roundRoad(road) {
+  const points = [road[0]];
+  const towards = ([x, y], [tx, ty]) => {
+    const distance = Math.hypot(tx - x, ty - y) || 1;
+    const t = Math.min(0.35, 2 / distance);
+    return [x + (tx - x) * t, y + (ty - y) * t];
+  };
+  for (let i = 1; i < road.length - 1; i++) {
+    const corner = road[i];
+    const a = towards(corner, road[i - 1]), b = towards(corner, road[i + 1]);
+    for (let step = 0; step <= 8; step++) {
+      const t = step / 8, u = 1 - t;
+      points.push([
+        u * u * a[0] + 2 * u * t * corner[0] + t * t * b[0],
+        u * u * a[1] + 2 * u * t * corner[1] + t * t * b[1],
+      ]);
+    }
+  }
+  points.push(road[road.length - 1]);
+  return points;
+}
+
 class GameMap {
   constructor(W, H, seed) {
     this.W = W; this.H = H; this.seed = seed;
@@ -231,17 +253,19 @@ class GameMap {
     // 5. дороги
     const rS = this.riverX(70), rN = this.riverX(28);
     this.roads = [
-      [[-2, 75], [14, 76], [28, 72], [rS - 9, 70], [rS + 9, 70], [58, 64], [65, 50], [78, 50]],
-      [[78, 50], [88, 44], [98, 36], [106, 28], [112, 22], [120, 15], [129, 10]],
+      [[-2, 75], [14, 76], [30, 72], [rS - 9, 70], [rS + 9, 70], [58, 64], [65, 50], [78, 50]],
+      [[78, 50], [88, 44], [98, 36], [106, 28], [106, 22], [120, 22], [129, 10]],
       [[-2, 20], [16, 22], [rN - 9, 28], [rN + 9, 28], [60, 32], [78, 41], [78, 50]],
       [[78, 50], [93, 50], [129, 54]],
-      [[78, 50], [78, 59], [84, 62], [96, 76], [129, 85]],
+      [[78, 50], [78, 59], [84, 62], [92, 75], [103, 75], [129, 85]],
       [[14, 76], [12, 56], [14, 36], [16, 22]],
       [[14, 76], [17, 73], [23, 71], [27, 71], [30, 72]],
       [[86, 50], [86, 43], [93, 43]],
     ];
     this.terrPre = this.terr.slice();   // земля до дорог — видна по краям сглаженной дороги
     for (const r of this.roads) this.drawRoad(r);
+    this.finishRiverBridge(28);
+    this.finishRiverBridge(70);
 
     // 6. постройки
     this.placeVillage(78, 50, 15, 13);
@@ -348,7 +372,20 @@ class GameMap {
     }
   }
 
-  drawRoad(pts) {
+  finishRiverBridge(y) {
+    // У обеих полос настила общие торцы за песчаной кромкой.
+    const bank = 3.65;
+    const left = Math.floor(Math.min(this.riverX(y - 1), this.riverX(y)) - bank);
+    const right = Math.ceil(Math.max(this.riverX(y - 1), this.riverX(y)) + bank);
+    for (const row of [y - 1, y]) {
+      for (let x = left; x < right; x++) this.set(x, row, T.BRIDGE);
+      this.set(left - 1, row, T.ROAD);
+      this.set(right, row, T.ROAD);
+    }
+  }
+
+  drawRoad(road) {
+    const pts = roundRoad(road);
     for (let i = 0; i < pts.length - 1; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
       const len = Math.hypot(x1 - x0, y1 - y0);
@@ -383,12 +420,13 @@ class GameMap {
           if (this.get(x - dx, y - dy) !== T.ROAD) continue;
           const yard = { x, y, dx, dy, width: hash2(x, y, this.seed + 11) < 0.35 ? 6 : 5,
             depth: hash2(x, y, this.seed) < 0.5 ? 7 : 8 };
-          let frontage = 0;
+          let frontage = 0, longestFrontage = 0;
           for (let u = 0; u < yard.width; u++) {
-            if (this.get(...this.yardTile(yard, u, -1)) === T.ROAD ||
-                this.get(...this.yardTile(yard, u, -2)) === T.ROAD) frontage++;
+            if (this.get(...this.yardTile(yard, u, -1)) === T.ROAD) frontage++;
+            else frontage = 0;
+            longestFrontage = Math.max(longestFrontage, frontage);
           }
-          if (frontage >= 2) candidates.push({ yard, rank: distance - frontage * 1.8 });
+          if (longestFrontage >= 3) candidates.push({ yard, rank: distance - longestFrontage * 1.8 });
         }
       }
     }

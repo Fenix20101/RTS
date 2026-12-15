@@ -545,7 +545,7 @@ const R = {
       }
     };
     for (const road of m.roads || []) {
-      const points = this.roundRoad(road);
+      const points = roundRoad(road);
       addLine(this.roadSegGrid, points, 1.8);
       for (const offset of [-0.46, 0.46]) {
         const ruts = points.map(([x, y], i) => {
@@ -556,28 +556,6 @@ const R = {
         addLine(this.rutSegGrid, ruts, 0.4);
       }
     }
-  },
-
-  roundRoad(road) {
-    const points = [road[0]];
-    const towards = ([x, y], [tx, ty]) => {
-      const distance = Math.hypot(tx - x, ty - y) || 1;
-      const t = Math.min(0.35, 2 / distance);
-      return [x + (tx - x) * t, y + (ty - y) * t];
-    };
-    for (let i = 1; i < road.length - 1; i++) {
-      const corner = road[i];
-      const a = towards(corner, road[i - 1]), b = towards(corner, road[i + 1]);
-      for (let step = 0; step <= 8; step++) {
-        const t = step / 8, u = 1 - t;
-        points.push([
-          u * u * a[0] + 2 * u * t * corner[0] + t * t * b[0],
-          u * u * a[1] + 2 * u * t * corner[1] + t * t * b[1],
-        ]);
-      }
-    }
-    points.push(road[road.length - 1]);
-    return points;
   },
 
   roadDist(fx, fy, list) {
@@ -740,7 +718,7 @@ const R = {
         }
         if (rd < 3.65) {
           const wet = clamp((w - 0.25) * 1.6, 0, 1);
-          blend(i, L[T.SAND], wx, wy, coverage(rd, 3.35, 0.27), light, 1 - wet * 0.38, 1 - wet * 0.34, 1 - wet * 0.3);
+          blend(i, L[T.SAND], wx, wy, coverage(rd, 3.35, 0.27) * (1 - roadAlpha), light, 1 - wet * 0.38, 1 - wet * 0.34, 1 - wet * 0.3);
           const waterAlpha = coverage(rd, 2.3, 0.19);
           const water = L[T.WATER], j = ((wy % water.h) * water.w + wx % water.w) * 4;
           const dl = ((water.d[j] + water.d[j + 1] * 2 + water.d[j + 2]) * 0.25 - water.ml) * water.con;

@@ -22,10 +22,11 @@ const TRAINING_RANGE = {
 
   createMap() {
     const map = new GameMap(64, 48, 1945);
-    for (let y = 0; y < map.H; y++) map.set(3, y, T.ROAD);
+    map.roads = [[[3, 0], [3, map.H]], ...RANGE_LANES.map(y => [[3, y], [60, y]])];
+    map.terrPre = map.terr.slice();
+    for (const road of map.roads) map.drawRoad(road);
     for (const y of RANGE_LANES) {
-      for (let x = 3; x < 60; x++) map.set(x, y, T.ROAD);
-      map.placeHouses(23, y + 4, 2, 1, [2]);
+      map.addHouse(23, y + 2, 2, 2);
       map.addFortification('pillbox', 18, y + 2, 0);
       map.addFortification('log_bunker', 20, y + 2, 0);
     }
@@ -395,10 +396,6 @@ function villageCampaign(config) {
       for (const road of map.roads) map.drawRoad(road);
       map.placeVillage(vx, vy, 12, 8);
       map.placeVillageFields();
-      if (defense) {
-        map.addFortification('pillbox', vx - 5, vy - 4, 0);
-        map.addFortification('log_bunker', vx - 5, vy + 4, 0);
-      }
       map.rebuildBlocks();
       return map;
     },
