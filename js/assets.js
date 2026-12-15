@@ -9,6 +9,7 @@ const ASSETS = {
   flags: {},
   buildingArt: {},
   paratrooper: null,
+  forestArt: null,
   trees: null,  // атлас деревьев
   ok: false,
   TEX: ['grass', 'grass_worn', 'field', 'forest', 'water', 'road', 'sand', 'rubble', 'planks', 'roof', 'wall', 'thatch', 'logs', 'izba_logs', 'izba_boards', 'izba_straw', 'izba_siding'],
@@ -69,7 +70,9 @@ const ASSETS = {
     await Promise.all(['houses', 'forts'].map(async name => {
       this.buildingArt[name] = await this.loadImg('assets/buildings_' + name + '.webp');
     }));
-    this.paratrooper = await this.loadImg('assets/paratrooper.webp');
+    [this.paratrooper, this.forestArt] = await Promise.all([
+      this.loadImg('assets/paratrooper.webp'), this.loadImg('assets/forest_undergrowth.webp'),
+    ]);
     this.ok = true;
   },
 

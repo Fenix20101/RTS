@@ -165,16 +165,52 @@ const R = {
   collectTrees() {
     const m = G.map;
     this.trees = [];
+    const zones = new Uint8Array(m.W * m.H), gaps = new Uint8Array(zones.length);
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
-      const t = m.get(x, y);
+      if (m.get(x, y) !== T.FOREST) continue;
+      const i = m.idx(x, y);
+      let neighbors = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if ((dx || dy) && m.get(x + dx, y + dy) === T.FOREST) neighbors++;
+      }
+      const interior = neighbors >= 7;
+      const dense = interior && fbm(x * 0.13, y * 0.13, m.seed + 741) > 0.62;
+      zones[i] = dense ? 3 : interior ? 2 : 1;
+      const deadfall = interior && hash2(x, y, m.seed + 742) > (dense ? 0.94 : 0.986);
+      if (deadfall && !m.deco[i] && !m.yardTiles[i]) {
+        gaps[i] = 2;
+        // A break in the crowns on the camera-facing side reveals the trunk.
+        for (const [dx, dy] of [[1, 0], [0, 1]]) {
+          const j = m.idx(x + dx, y + dy);
+          gaps[j] ||= 1;
+        }
+      }
+    }
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+      const t = m.get(x, y), i = m.idx(x, y);
       if (t === T.FOREST) {
-        const n = 1 + (hash2(x, y, m.seed + 1) < 0.55 ? 1 : 0);
+        const dense = zones[i] === 3, interior = zones[i] >= 2;
+        const roll = hash2(x, y, m.seed + 1);
+        const n = gaps[i] ? 0 : dense ? 2 + (roll < 0.28) : interior ? 1 + (roll < 0.38) : +(roll < 0.70);
+        const conifers = dense ? 0.82 : interior ? 0.42 : 0.16;
         for (let k = 0; k < n; k++) {
           const kind = hash2(x, y, k + 40);
           this.trees.push({
             x: (x + 0.15 + hash2(x, y, k * 3 + 11) * 0.7) * TILE, y: (y + 0.15 + hash2(x, y, k * 3 + 12) * 0.7) * TILE,
-            s: 1.1 + hash2(x, y, k * 3 + 13) * 0.5, v: kind < 0.35 ? 5 + Math.floor(kind / 0.35 * 3) : Math.floor((kind - 0.35) / 0.65 * 5), tx: x, ty: y,
+            s: (dense ? 1.14 : interior ? 1.04 : 0.87) + hash2(x, y, k * 3 + 13) * 0.42,
+            v: kind < conifers ? 5 + Math.floor(kind / conifers * 3) : Math.floor((kind - conifers) / (1 - conifers) * 5), tx: x, ty: y,
           });
+        }
+        const undergrowth = hash2(x, y, m.seed + 742);
+        if (!m.deco[m.idx(x, y)] && !m.yardTiles[m.idx(x, y)]) {
+          if (undergrowth < (dense ? 0.43 : interior ? 0.17 : 0.1)) {
+            this.trees.push({ x: (x + 0.26) * TILE, y: (y + 0.67) * TILE, tx: x, ty: y,
+              s: 0.75 + roll * 0.48, v: 8, bush: true, forestArt: dense ? 2 : interior ? 1 : 0 });
+          }
+          if (gaps[i] === 2) {
+            this.trees.push({ x: (x + 0.54) * TILE, y: (y + 0.48) * TILE, tx: x, ty: y,
+              s: 0.8 + roll * 0.38, deadwood: true, forestArt: dense ? (roll < 0.5 ? 4 : 5) : 3 });
+          }
         }
       } else if (t === T.GRASS && !m.yardTiles[m.idx(x, y)] && hash2(x, y, m.seed + 67) < 0.018) {
         this.trees.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, s: 0.65 + hash2(x, y, 81) * 0.4,
@@ -189,7 +225,7 @@ const R = {
     });
     for (const { x, y, bush } of m.yardPlants) {
       this.trees.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, tx: x, ty: y,
-        v: bush ? 8 : 1, s: bush ? 0.82 : 0.56, bush });
+        v: bush ? 8 : 1, s: bush ? 0.82 : 0.56, forestArt: bush ? 0 : undefined, bush });
     }
     this.indexVegetation();
   },
@@ -239,20 +275,21 @@ const R = {
       if (v !== 3 && (v !== 1 || near(x, y, T.ROAD) || !(near(x, y, T.FOREST) || near(x, y, T.FIELD)))) continue;
       art[i] = v;
       if (v === 1) {
-        const n = 6 + Math.floor(hash2(x, y, 21) * 4);
-        for (let k = 0; k < n; k++) {
-          add({ x: (x + hash2(x, y, k * 5 + 31)) * TILE, y: (y + hash2(x, y, k * 5 + 32)) * TILE,
-                s: 0.45 + hash2(x, y, k * 5 + 33) * 0.75, v: 8 + (k & 1), tx: x, ty: y, bush: true, sq: 1.0 + hash2(x, y, k * 5 + 34) * 0.6 });
+        const edge = near(x, y, T.FOREST);
+        if (hash2(x, y, sd + 737) < (edge ? 0.24 : 0.42)) {
+          add({ x: (x + 0.24 + hash2(x, y, 31) * 0.52) * TILE,
+                y: (y + 0.24 + hash2(x, y, 32) * 0.52) * TILE,
+                s: 0.65 + hash2(x, y, 33) * 0.55, v: 8, tx: x, ty: y, bush: true, forestArt: edge ? 0 : 1 });
         }
-        if (hash2(x, y, 23) < 0.12) add({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, s: 0.55 + hash2(x, y, 24) * 0.3, v: Math.floor(hash2(x, y, 25) * 5), tx: x, ty: y, bush: true, young: true });
+        art[i] = 0;
+        continue;
       }
-      // пучки кучками по 2–3 рядом, а не ровной сеткой
-      const groups = v === 1 ? 1 : v === 3 ? 3 : 2;
+      const groups = 3;
       for (let gI = 0; gI < groups; gI++) {
         const cx = x + 0.15 + hash2(x, y, gI * 9 + 41) * 0.7, cy = y + 0.15 + hash2(x, y, gI * 9 + 42) * 0.7;
         const cnt = 2 + Math.floor(hash2(x, y, gI * 9 + 43) * 2);
         for (let k = 0; k < cnt; k++) {
-          const g = v === 3 ? 6 + (k & 1) : (hash2(x, y, gI * 9 + k + 44) < 0.25 ? 4 + (k & 1) : (gI + k) % 4);
+          const g = 6 + (k & 1);
           add({ x: (cx + (hash2(x, y, gI * 9 + k + 50) - 0.5) * 0.3) * TILE, y: (cy + (hash2(x, y, gI * 9 + k + 51) - 0.5) * 0.3) * TILE,
                 s: 0.7 + hash2(x, y, gI * 9 + k + 52) * 0.5, tx: x, ty: y, bush: true, tuft: g });
         }
@@ -265,21 +302,11 @@ const R = {
       const v = this.scrubArt[y * W + x];
       if (!v) continue;
       const rng = RNG(x * 7919 + y * 104729);
-      if (v === 1) {      // тёмная масса подлеска: заросли читаются сплошными, а не шариками
-        for (let k = 0; k < 7; k++) {
-          const px = (x + rng()) * TILE, py = (y + rng()) * TILE, r = 6 + rng() * 9;
-          const g = ctx.createRadialGradient(px, py, 0, px, py, r);
-          g.addColorStop(0, 'rgba(26,40,14,0.55)'); g.addColorStop(0.6, 'rgba(34,50,18,0.35)'); g.addColorStop(1, 'rgba(34,50,18,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill();
-        }
-      }
-      // высокая трава и камыш: густая штриховка стеблей по земле
-      const n = v === 1 ? 30 : 60;
+      const n = 60;
       ctx.lineWidth = 0.7;
       for (let k = 0; k < n; k++) {
         const px = (x + rng()) * TILE, py = (y + rng()) * TILE, l = 2 + rng() * 3, a = -0.8 + (rng() - 0.5) * 0.9;
-        const c = v === 3 ? (rng() < 0.5 ? 'rgba(96,104,52,0.5)' : 'rgba(62,72,32,0.5)')
-                : (rng() < 0.5 ? 'rgba(44,62,22,0.45)' : (rng() < 0.7 ? 'rgba(92,110,48,0.4)' : 'rgba(132,128,70,0.35)'));
+        const c = rng() < 0.5 ? 'rgba(96,104,52,0.5)' : 'rgba(62,72,32,0.5)';
         ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); ctx.stroke();
       }
     }
@@ -293,7 +320,7 @@ const R = {
         const list = g[m.idx(tx, ty)];
         if (!list) continue;
         for (const o of list) {
-          if (o.dead || o.fallen !== undefined || Math.hypot(o.x - x, o.y - y) >= r) continue;
+          if (o.dead || o.deadwood || o.fallen !== undefined || Math.hypot(o.x - x, o.y - y) >= r) continue;
           if (!o.bush || o.young) {
             if (tankAngle === undefined || m.get(tx, ty) === T.FOREST) continue;
             const [dx, dy] = ISO(Math.cos(tankAngle), Math.sin(tankAngle));
@@ -784,7 +811,7 @@ const R = {
     ctx.fillStyle = 'rgba(12,22,6,0.30)';
     for (const t of this.trees) {
       if (t.tx < tx0 || t.ty < ty0 || t.tx >= tx0 + tw || t.ty >= ty0 + th) continue;
-      if (t.tuft !== undefined || t.dead) continue;
+      if (t.tuft !== undefined || t.dead || t.deadwood) continue;
       const r = (t.bush ? (t.young ? 7 : 4.5 * (t.sq || 1)) : 9) * t.s;
       ctx.beginPath(); ctx.ellipse(t.x + r * 0.9, t.y - r * 0.35, r * 1.1, r * 0.6, -0.45, 0, Math.PI * 2); ctx.fill();
     }
@@ -1274,7 +1301,7 @@ const R = {
     for (const t of this.trees) {
       if (t.dead || (t.tuft !== undefined && !grassOK)) continue;
       if (!this.inView(t.x, t.y, 50)) continue;
-      add(t.x, t.y, t.x + t.y - (t.fallen === undefined ? 0 : TILE), () => this.drawTree(ctx, t, occ[t.ty * m.W + t.tx]));
+      add(t.x, t.y, t.x + t.y - (t.fallen === undefined && !t.deadwood ? 0 : TILE), () => this.drawTree(ctx, t, occ[t.ty * m.W + t.tx]));
     }
     for (const b of m.buildings) {
       const cx = (b.x + b.w / 2) * TILE, cy = (b.y + b.h / 2) * TILE;
@@ -1435,6 +1462,19 @@ const R = {
       ctx.drawImage(spr, ix - w / 2, iy - h * 0.93, w, h);
       return;
     }
+    const forest = ASSETS.forestArt;
+    if (forest && t.forestArt !== undefined) {
+      const w = (t.deadwood ? 43 : 25) * t.s, h = w * 0.75;
+      const col = t.forestArt % 3, row = Math.floor(t.forestArt / 3);
+      const flip = hash2(t.tx, t.ty, 749) < 0.5 ? -1 : 1;
+      ctx.save();
+      ctx.translate(ix, iy);
+      ctx.scale(flip, 1);
+      ctx.drawImage(forest, col * 256, row * 192, 256, 192, -w / 2, -h * (t.deadwood ? 0.54 : 0.86), w, h);
+      ctx.restore();
+      return;
+    }
+    if (t.deadwood) return;
     if (t.bush && !t.young && ASSETS.trees) {   // куст в зарослях: шире и ниже одиночного, разный оттенок
       const A = ASSETS.trees;
       if (!this.treeKinds) {
