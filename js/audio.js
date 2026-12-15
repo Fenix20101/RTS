@@ -91,7 +91,7 @@ const AUDIO = {
 
   reply(unit, order = 'select') {
     const ctx = this.ctx;
-    if (!unit || unit.side !== 'player' || this.muted || !this.volume || ctx?.state !== 'running') return;
+    if (!unit || unit.side !== 'player' || unit.needsCrew || this.muted || !this.volume || ctx?.state !== 'running') return;
     const active = this.activeReply;
     if (active && (order === 'select' || (active.order !== 'select' && ctx.currentTime - active.started < 0.65))) return;
     const bank = this.replyBanks.get(unit.faction + '-' + order);

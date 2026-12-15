@@ -139,7 +139,7 @@ const UI = {
       // если в рамке есть боевые — грузовики не выбираем
       const combat = inBox.filter(u => !u.tpl.truck);
       for (const u of (combat.length ? combat : inBox)) {
-        if (!G.selection.has(u)) speaker ??= u;
+        if (!u.needsCrew && !G.selection.has(u)) speaker ??= u;
         G.selection.add(u);
       }
     } else {
@@ -275,7 +275,7 @@ const UI = {
       const units = sel.every(u => u.cls === 'inf') ? sel : sel.filter(u => u.cls !== 'inf');
       for (const u of units) u.orderFace(wx, wy);
       if (units.length) {
-        AUDIO.reply(units[0], 'ack');
+        AUDIO.reply(units.find(u => !u.needsCrew), 'ack');
         R.markers.push({ x: wx, y: wy, life: 1, color: '#7ad0ff' });
       }
     }
@@ -322,7 +322,7 @@ const UI = {
   cmdStop() {
     const sel = this.selected();
     for (const u of sel) u.stop();
-    AUDIO.reply(sel[0], 'ack');
+    AUDIO.reply(sel.find(u => !u.needsCrew), 'ack');
   },
   // лечь / встать: повторный приказ снимает его, пехота снова действует по обстановке
   cmdStance(st) {
@@ -339,7 +339,7 @@ const UI = {
     if (!sel.length) return;
     const v = !sel.every(u => u.holdFire);
     for (const u of sel) u.holdFire = v;
-    AUDIO.reply(sel[0], 'ack');
+    AUDIO.reply(sel.find(u => !u.needsCrew), 'ack');
     this.msg(v ? 'Приказ: не открывать огонь' : 'Приказ: огонь по готовности', 'info');
     this.refreshInfo(true);
   },
@@ -403,7 +403,7 @@ const UI = {
         this.lastGroupKey = { k: n, t: now };
         if (!e.shiftKey) G.selection.clear();
         for (const u of g) G.selection.add(u);
-        AUDIO.reply(g[0]);
+        AUDIO.reply(g.find(u => !u.needsCrew));
         this.refreshInfo(true);
       }
     }
