@@ -125,6 +125,7 @@ const UI = {
     if (e.button !== 0 || !this.drag) return;
     const d = this.drag; this.drag = null;
     const dx = Math.abs(d.x1 - d.x0), dy = Math.abs(d.y1 - d.y0);
+    let speaker;
     if (!d.shift) G.selection.clear();
     if (dx > 5 || dy > 5) {
       const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
@@ -135,7 +136,10 @@ const UI = {
       });
       // если в рамке есть боевые — грузовики не выбираем
       const combat = inBox.filter(u => !u.tpl.truck);
-      for (const u of (combat.length ? combat : inBox)) G.selection.add(u);
+      for (const u of (combat.length ? combat : inBox)) {
+        if (!G.selection.has(u)) speaker ??= u;
+        G.selection.add(u);
+      }
     } else {
       const b = this.buildingAtScreen(d.x0, d.y0);
       const u = b?.passengers?.[0]?.side === 'player' ? null : this.unitAt(d.x0, d.y0);
@@ -150,6 +154,7 @@ const UI = {
           }
         } else if (d.shift && G.selection.has(u)) G.selection.delete(u);
         else G.selection.add(u);
+        if (G.selection.has(u)) speaker = u;
         this.lastClick = { t: now, type: u.type };
       } else {
         this.inspect = u;
@@ -158,6 +163,7 @@ const UI = {
     this.selectedBuilding = dx <= 5 && dy <= 5 && !G.selection.size && !this.inspect
       ? this.buildingAtScreen(d.x0, d.y0) : null;
     if (G.selection.size) this.inspect = null;
+    AUDIO.reply(speaker);
     this.refreshInfo(true);
   },
   onWheel(e) {
@@ -197,6 +203,17 @@ const UI = {
 
   selected() { return [...G.selection].filter(u => u.deployed); },
 
+  attackTarget(units, target) {
+    let speaker;
+    for (const u of units) {
+      if (u.needsCrew || !u.bestWeaponFor(target)) continue;
+      u.orderAttack(target);
+      speaker ??= u;
+    }
+    AUDIO.reply(speaker, 'attack');
+    return Boolean(speaker);
+  },
+
   rightClick(wx, wy, ctrl, target, building = null) {
     const sel = this.selected();
     if (!sel.length) return;
@@ -205,49 +222,60 @@ const UI = {
       target = building.combatTarget;
     }
     if (target && target.side === 'enemy') {
-      let any = false;
-      for (const u of sel) if (u.bestWeaponFor(target)) { u.orderAttack(target); any = true; }
-      if (any) R.markers.push({ x: target.x, y: target.y, life: 1, color: '#ff5a40' });
+      if (this.attackTarget(sel, target)) R.markers.push({ x: target.x, y: target.y, life: 1, color: '#ff5a40' });
       return;
     }
     const host = target || building;
     if (host) {
-      let boarding = false;
-      for (const u of sel) if (u.orderBoard(host)) boarding = true;
-      if (boarding) return;
+      let speaker;
+      for (const u of sel) if (u.orderBoard(host)) speaker ??= u;
+      if (speaker) { AUDIO.reply(speaker, 'ack'); return; }
     }
     if (target && target.side === 'player') {
-      let ordered = false;
-      for (const u of sel) if (u.orderService(target)) ordered = true;
-      if (ordered) {
+      let speaker;
+      for (const u of sel) if (u.orderService(target)) speaker ??= u;
+      if (speaker) {
+        AUDIO.reply(speaker, 'ack');
         R.markers.push({ x: target.x, y: target.y, life: 1, color: '#8cff6a' });
         return;
       }
     }
     commandMove(sel, wx, wy, false);
+    AUDIO.reply(sel.find(u => !u.needsCrew), 'move');
     R.markers.push({ x: wx, y: wy, life: 1, color: '#8cff6a' });
   },
   fireAt(sel, wx, wy) {
-    let n = 0;
+    let speaker;
     for (const u of sel) {
       const w = u.weapons.find(w => w.def.main);
       if (u.needsCrew || !w || !u.canUse(w)) continue;
-      u.orderFireGround(wx, wy); n++;
+      u.orderFireGround(wx, wy);
+      speaker ??= u;
     }
-    if (n) R.markers.push({ x: wx, y: wy, life: 1.2, color: '#ff8a40' });
+    if (speaker) {
+      AUDIO.reply(speaker, 'attack');
+      R.markers.push({ x: wx, y: wy, life: 1.2, color: '#ff8a40' });
+    }
     else this.msg('Выбранные юниты не могут вести огонь по площади', 'warn');
   },
   execMode(wx, wy, shift, target) {
     const sel = this.selected();
     if (this.mode === 'amove' && sel.length) {
-      if (target && target.side === 'enemy') { for (const u of sel) if (u.bestWeaponFor(target)) u.orderAttack(target); }
-      else { commandMove(sel, wx, wy, true); R.markers.push({ x: wx, y: wy, life: 1, color: '#ff7a5a' }); }
+      if (target && target.side === 'enemy') this.attackTarget(sel, target);
+      else {
+        commandMove(sel, wx, wy, true);
+        AUDIO.reply(sel.find(u => !u.needsCrew), 'move');
+        R.markers.push({ x: wx, y: wy, life: 1, color: '#ff7a5a' });
+      }
     } else if (this.mode === 'fire' && sel.length) {
       this.fireAt(sel, wx, wy);
     } else if (this.mode === 'face' && sel.length) {
-      let n = 0;
-      for (const u of sel) if (u.cls !== 'inf' || sel.every(v => v.cls === 'inf')) { u.orderFace(wx, wy); n++; }
-      if (n) R.markers.push({ x: wx, y: wy, life: 1, color: '#7ad0ff' });
+      const units = sel.every(u => u.cls === 'inf') ? sel : sel.filter(u => u.cls !== 'inf');
+      for (const u of units) u.orderFace(wx, wy);
+      if (units.length) {
+        AUDIO.reply(units[0], 'ack');
+        R.markers.push({ x: wx, y: wy, life: 1, color: '#7ad0ff' });
+      }
     }
     if (!shift) this.setMode(null);
   },
@@ -261,31 +289,46 @@ const UI = {
   },
   cmdExit() {
     const selected = this.selected();
-    for (const u of selected) evacuate(u);
+    let speaker;
+    for (const u of selected) {
+      const before = u.passengers.length;
+      evacuate(u);
+      if (u.passengers.length < before) speaker ??= u;
+    }
     const b = this.selectedBuilding;
     if (!selected.length && b?.passengers?.[0]?.side === 'player') {
+      const occupants = [...b.passengers];
       evacuate(b);
+      speaker = occupants.find(u => u.deployed);
       if (b.passengers.length) this.msg('У здания нет свободного выхода', 'warn');
     }
+    AUDIO.reply(speaker, 'ack');
     this.refreshInfo(true);
   },
   cmdDig() {
     const m = G.map;
+    let speaker;
     for (const u of this.selected()) {
       if (u.cls !== 'inf' || u.order?.type === 'dig') continue;
       const slot = m.nearestPassable(u.tileX, u.tileY, 'inf', 2, (x, y) =>
         m.canDig(x, y) && !G.units.some(v => v !== u && v.deployed &&
           ((v.tileX === x && v.tileY === y) || (v.order?.type === 'dig' && v.order.tx === x && v.order.ty === y))));
-      if (slot) u.orderDig(...slot);
+      if (slot) { u.orderDig(...slot); speaker ??= u; }
     }
+    AUDIO.reply(speaker, 'ack');
   },
-  cmdStop() { for (const u of this.selected()) u.stop(); },
+  cmdStop() {
+    const sel = this.selected();
+    for (const u of sel) u.stop();
+    AUDIO.reply(sel[0], 'ack');
+  },
   // лечь / встать: повторный приказ снимает его, пехота снова действует по обстановке
   cmdStance(st) {
     const inf = this.selected().filter(u => u.cls === 'inf');
     if (!inf.length) return;
     const off = inf.every(u => u.stance === st);
     for (const u of inf) { u.stance = off ? null : st; if (!off && u.order && u.order.type === 'cover') u.order = null; }
+    AUDIO.reply(inf[0], 'ack');
     this.msg(off ? 'Пехота: действовать по обстановке' : (st === 'prone' ? 'Пехота: лечь, передвигаться ползком' : 'Пехота: встать'), 'info');
     this.refreshInfo(true);
   },
@@ -294,6 +337,7 @@ const UI = {
     if (!sel.length) return;
     const v = !sel.every(u => u.holdFire);
     for (const u of sel) u.holdFire = v;
+    AUDIO.reply(sel[0], 'ack');
     this.msg(v ? 'Приказ: не открывать огонь' : 'Приказ: огонь по готовности', 'info');
     this.refreshInfo(true);
   },
@@ -357,6 +401,7 @@ const UI = {
         this.lastGroupKey = { k: n, t: now };
         if (!e.shiftKey) G.selection.clear();
         for (const u of g) G.selection.add(u);
+        AUDIO.reply(g[0]);
         this.refreshInfo(true);
       }
     }

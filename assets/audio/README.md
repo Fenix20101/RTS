@@ -37,3 +37,13 @@
 | `ambience-forest.wav` | [Woodland Atmos 04 03-06-2022, apintofmild](https://freesound.org/people/apintofmild/sounds/640184/) |
 | `ambience-village.wav` | [Chickens clucking and rooster with cockadoodledoo, evsecrets](https://freesound.org/people/evsecrets/sounds/346961/) |
 | `ambience-river.wav` | [River, stream, creek, sound of waves, moving water, kentspublicdomain](https://freesound.org/people/kentspublicdomain/sounds/325182/) |
+
+## Реплики юнитов
+
+Реплики синтезированы локально в Piper. Готовые WAV включены в игру и воспроизводятся без подключения к сети.
+
+| Фракция | Язык и голос |
+| --- | --- |
+| США | [Английский США, Joe](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/joe/medium/MODEL_CARD) |
+| Германия | [Немецкий, Thorsten](https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/thorsten/medium/MODEL_CARD) |
+| СССР | [Русский, Denis](https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/denis/medium/MODEL_CARD) |

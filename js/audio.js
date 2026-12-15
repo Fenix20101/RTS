@@ -9,11 +9,14 @@ const VEHICLE_STARTS = {
   usa: { light: ['sherman', 1.16], medium: ['sherman', 1], heavy: ['sherman', 0.90], truck: ['cckw', 1] },
   ussr: { light: ['cckw', 1.19], medium: ['t34', 1], heavy: ['t34', 0.87], truck: ['cckw', 0.94], t34_1941: ['t34', 1] },
 };
+const REPLY_LINES = ['ready', 'listening', 'move', 'attack', 'ack'];
+const RADIO_CURVE = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.8));
 
 const AUDIO = {
   ctx: null, master: null, muted: false, volume: 0.45, last: {}, noise: null,
   shotBus: null, shotVoices: 0, shotBanks: new Map(), shotRecordings: new Map(),
   vehicleVoices: 0, vehicleRecordings: new Map(),
+  replyRecordings: new Map(), activeReply: null,
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
@@ -39,6 +42,12 @@ const AUDIO = {
       for (const name of vehicleClips) {
         this.loadRecording(`engine-${name}`).then(buffer => {
           if (buffer) this.vehicleRecordings.set(name, buffer);
+        });
+      }
+      for (const faction of Object.keys(FACTIONS)) for (const line of REPLY_LINES) {
+        const key = faction + '-' + line;
+        this.loadRecording('voice-' + key).then(buffer => {
+          if (buffer) this.replyRecordings.set(key, buffer);
         });
       }
       AMBIENCE.init(this);
@@ -67,6 +76,41 @@ const AUDIO = {
     for (const [id, profile] of Object.entries(SHOT_PROFILES)) {
       if (profile.recording === name || profile.mechanism === name) this.shotBanks.delete(id);
     }
+  },
+
+  reply(unit, order = 'select') {
+    const ctx = this.ctx;
+    if (!unit || unit.side !== 'player' || this.muted || !this.volume || ctx?.state !== 'running') return;
+    const active = this.activeReply;
+    if (active && (order === 'select' || (active.order !== 'select' && ctx.currentTime - active.started < 0.65))) return;
+    const line = order === 'select' ? (Math.random() < 0.5 ? 'ready' : 'listening') : order;
+    const buffer = this.replyRecordings.get(unit.faction + '-' + line);
+    if (!buffer) return;
+    if (active) active.source.stop();
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.68;
+    const nodes = [source];
+    if (unit.isTank && !unit.tpl.wheeled) {
+      const high = ctx.createBiquadFilter(), low = ctx.createBiquadFilter();
+      high.type = 'highpass'; high.frequency.value = 430;
+      low.type = 'lowpass'; low.frequency.value = 2550;
+      const distortion = ctx.createWaveShaper();
+      distortion.curve = RADIO_CURVE;
+      distortion.oversample = '2x';
+      gain.gain.value = 0.43;
+      nodes.push(high, distortion, low);
+    }
+    nodes.push(gain, this.master);
+    for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]);
+    this.activeReply = { source, order, started: ctx.currentTime };
+    source.onended = () => {
+      if (this.activeReply?.source === source) this.activeReply = null;
+      for (const node of nodes.slice(0, -1)) node.disconnect();
+    };
+    source.start();
   },
 
   vehicleStart(unit) {
