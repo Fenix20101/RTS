@@ -650,8 +650,8 @@ const R = {
       [T.RUBBLE]: ['rubble', [112, 102, 92]], [T.SAND]: ['sand', [164, 148, 110]],
     };
     // насколько сохранять контраст фото-текстуры
-    const CON = { [T.GRASS]: 0.74, [T.FIELD]: 0.82, [T.FOREST]: 0.32, [T.WATER]: 0.9, [T.ROAD]: 0.68, [T.BRIDGE]: 0.9, [T.RUBBLE]: 0.9, [T.SAND]: 0.7 };
-    const DETAIL = { [T.GRASS]: 2, [T.FOREST]: 7, [T.RUBBLE]: 2, [T.SAND]: 2, [T.ROAD]: 2 };
+    const CON = { [T.GRASS]: 0.74, [T.FIELD]: 0.38, [T.FOREST]: 0.32, [T.WATER]: 0.9, [T.ROAD]: 0.68, [T.BRIDGE]: 0.9, [T.RUBBLE]: 0.9, [T.SAND]: 0.7 };
+    const DETAIL = { [T.GRASS]: 2, [T.FIELD]: 5, [T.FOREST]: 7, [T.RUBBLE]: 2, [T.SAND]: 2, [T.ROAD]: 2 };
     const L = {};
     for (const t in TGT) {
       const [n, c] = TGT[t], tx = ASSETS.has(n) ? A[n] : A.road;
@@ -713,31 +713,28 @@ const R = {
           r = cc[0] + (tx.d[ti] * tx.kr - cc[0]) * cn; g = cc[1] + (tx.d[ti + 1] * tx.kg - cc[1]) * cn; b = cc[2] + (tx.d[ti + 2] * tx.kb - cc[2]) * cn;
         }
         if (t === T.FIELD) {
-          // разные посевы: перекрашиваем по яркости текстуры, борозды — полосы поперёк направления
-          const fv = m.fieldVar ? m.fieldVar[sy * m.W + sx] : 0;
-          const row = fdir ? wy : wx;
-          const furrow = 0.5 + 0.5 * Math.cos((row + l * 1.4) * Math.PI / 3);
-          if (fv === 1) {        // пашня
-            const lum = (r + g + b) / 3 / 120;
-            r = 92 * lum; g = 72 * lum; b = 52 * lum;
-            br *= 1 - furrow * 0.12;
-          } else if (fv === 2) { // зелёные всходы рядами
-            const lum = (r + g + b) / 3 / 120;
-            r = 84 * lum; g = 104 * lum; b = 52 * lum;
-            r += (18 - r * 0.2) * furrow; g += (12 - g * 0.25) * furrow; b += (8 - b * 0.2) * furrow;
-          } else if (fv === 3) { // скошенное сено
-            const lum = (r + g + b) / 3 / 120;
-            r = 150 * lum; g = 140 * lum; b = 92 * lum;
-            br *= 1 - furrow * 0.08;
-          } else if (fv === 4) {
-            const row = fdir ? wy : wx, along = fdir ? wx : wy;
-            const dx = (row % 9 - 4.5) / 3.2;
-            const dy = ((along + (Math.floor(row / 9) % 2) * 4) % 9 - 4.5) / 3.8;
-            const leaves = smooth(clamp(1.3 - dx * dx - dy * dy, 0, 1));
-            const lum = (r + g + b) / 360;
-            r = (105 - 34 * leaves) * lum;
-            g = (80 + 27 * leaves) * lum;
-            b = (55 - 11 * leaves) * lum;
+          const variant = m.fieldVar?.[sy * m.W + sx] || 0;
+          const row = fdir ? wy : wx, along = fdir ? wx : wy;
+          const soil = ((r + g * 2 + b) * 0.25 - 119) * 0.48;
+          const spacing = variant === 4 ? 8 : 7;
+          const rowPosition = (row + (l - 0.5) * 1.6) / spacing;
+          const ridge = 0.5 + 0.5 * Math.cos(rowPosition * Math.PI * 2);
+          const shade = soil + (ridge - 0.5) * 11;
+          if (variant === 2 || variant === 4) {
+            const rowIndex = Math.floor(rowPosition + 0.5);
+            const stagger = (rowIndex & 1) * 3.5;
+            const across = Math.abs(rowPosition - rowIndex) * spacing;
+            const alongPlant = Math.abs((along + stagger) % 7 - 3.5);
+            const canopy = smooth(clamp(1.33 - (across / 1.65) ** 2 - (alongPlant / 2.95) ** 2, 0, 1));
+            const growth = canopy * (0.66 + l * 0.28);
+            r = 99 + shade - growth * 27;
+            g = 79 + shade + growth * 24;
+            b = 58 + shade - growth * 9;
+          } else {
+            const palette = variant === 1 ? [100, 79, 58] : variant === 3 ? [137, 124, 86] : [124, 111, 75];
+            r = palette[0] + shade;
+            g = palette[1] + shade;
+            b = palette[2] + shade;
           }
         }
         if (t === T.GRASS || t === T.FIELD || t === T.ROAD) {
@@ -759,6 +756,10 @@ const R = {
         const i = (y * pw + x) * 4;
         d[i] = r * br; d[i + 1] = g * br; d[i + 2] = b * br; d[i + 3] = 255;
         const light = 0.8 + l * 0.42;
+        if (t === T.FIELD) {
+          const fieldCoverage = this.sampleMask(m.terr, wx + jx[k] * 0.45, wy + jy[k] * 0.45, T.FIELD);
+          blend(i, L[T.GRASS], wx, wy, (1 - smooth(clamp(fieldCoverage * 1.3, 0, 1))) * 0.58, br);
+        }
         if (t === T.GRASS && wornGrass) {
           const yard = this.sampleMask(m.yardTiles, wx + jx[k], wy + jy[k]);
           const shoulder = road
