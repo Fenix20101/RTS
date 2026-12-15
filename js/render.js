@@ -23,8 +23,9 @@ const WRECK_RGB = [58, 54, 49], TRACK_RGB = [46, 45, 40], STEEL_RGB = [44, 44, 4
 const R = {
   cam: { x: 0, y: 0, z: 1 },
   markers: [], trees: [],
+  vegetationVersion: 1,
 
-  init(canvas, savedTrees) {
+  init(canvas, savedTrees, savedVegetationVersion) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     const m = G.map;
@@ -43,8 +44,7 @@ const R = {
     this.makeTreeSprites();
     this.makeGrime();
     this.makeClouds();
-    if (savedTrees) { this.trees = savedTrees; this.indexVegetation(); }
-    else this.collectTrees();
+    this.restoreVegetation(savedTrees, savedVegetationVersion);
     this.buildRoadField();
     this.paintRegion(0, 0, m.W, m.H);
     this.buildRelief();
@@ -161,6 +161,29 @@ const R = {
     for (let i = 0; i < 5; i++) this.treeSprites.push(leafy(11 + i * 7, i * 6 - 10));
     for (let i = 0; i < 3; i++) this.treeSprites.push(pine(91 + i));
     for (let i = 0; i < 2; i++) this.treeSprites.push(bush(131 + i));
+  },
+  restoreVegetation(savedTrees, version) {
+    if (savedTrees && version === this.vegetationVersion) {
+      this.trees = savedTrees;
+      const m = G.map;
+      this.scrubArt = Uint8Array.from(m.scrub || new Uint8Array(m.W * m.H), value => value === 3 ? 3 : 0);
+      this.indexVegetation();
+      return;
+    }
+    this.collectTrees();
+    if (!savedTrees) return;
+    // Keep damage at matching positions when upgrading the vegetation layout.
+    const treeKey = t => [t.x, t.y, !!t.bush, t.tuft ?? -1].join('/');
+    const damage = new Map(savedTrees.filter(t => t.dead || t.fallen !== undefined).map(t => [treeKey(t), t]));
+    for (const tree of this.trees) {
+      const old = damage.get(treeKey(tree));
+      if (!old) continue;
+      if (old.dead) tree.dead = true;
+      if (old.fallen !== undefined) {
+        tree.fallen = old.fallen;
+        tree.fallStarted = old.fallStarted;
+      }
+    }
   },
   collectTrees() {
     const m = G.map;

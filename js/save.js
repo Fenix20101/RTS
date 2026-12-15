@@ -37,7 +37,7 @@ const SAVES = {
       }
       return { ref: id };
     };
-    const root = encode({ game: G, camera: R.cam, trees: R.trees,
+    const root = encode({ game: G, camera: R.cam, trees: R.trees, vegetationVersion: R.vegetationVersion,
       rng: G.map.rng.state(), pendingPaths: [...groupPaths] });
     return JSON.stringify({ version: 1, mission, name, savedAt: new Date().toISOString(), root, nodes });
   },

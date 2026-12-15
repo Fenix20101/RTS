@@ -114,7 +114,7 @@ async function startGame(saved = null) {
     if (saved) G.explored = explored;
     else mission.setup();
     PF.rebuildObs();
-    R.init(document.getElementById('game'), saved?.trees);
+    R.init(document.getElementById('game'), saved?.trees, saved?.vegetationVersion);
     UI.initGame();
     const [cx, cy] = mission.camera || [22, 76];
     if (saved) { Object.assign(R.cam, saved.camera); R.clampCam(); }
