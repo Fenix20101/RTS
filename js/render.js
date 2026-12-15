@@ -1316,6 +1316,10 @@ const R = {
           });
           continue;
         }
+        if (p.k.startsWith('fence')) {
+          add(p.x, p.y, p.x + p.y - (p.broken ? 30 : 0), () => this.drawVillageFence(ctx, p));
+          continue;
+        }
         const sp = A?.['prop_' + p.k];
         if (!sp) continue;
         // поваленные заборы лежат на земле — рисуем раньше всего остального в этой точке
@@ -1675,6 +1679,101 @@ const R = {
     if (mirror) ctx.scale(-1, 1);
     ctx.drawImage(atlas, column * cell, row * cell, cell, cell, -size / 2, -size, size, size);
     ctx.restore();
+  },
+
+  drawVillageFence(ctx, prop) {
+    const style = prop.fenceStyle || 'rail';
+    const horizontal = prop.k.endsWith('_x');
+    const broken = Boolean(prop.broken);
+    const variant = Math.floor(hash2(prop.tx, prop.ty, G.map.seed + 315) * 5);
+    const key = [style, horizontal, broken, variant].join(':');
+    const cache = this.fenceSprites ||= new Map();
+    if (!cache.has(key)) cache.set(key, this.makeFenceSprite(style, horizontal, broken, variant));
+    const [x, y] = ISO(prop.x, prop.y);
+    ctx.drawImage(cache.get(key), x - 24, y - 28, 48, 46);
+  },
+
+  makeFenceSprite(style, horizontal, broken, variant) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 96; canvas.height = 92;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(2, 2);
+    ctx.translate(24, 28);
+    const random = RNG(531 + variant * 47);
+    const point = (along, across, z) => horizontal ? ISO(along, across, z) : ISO(across, along, z);
+    const stroke = (from, to, color, width) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(...from);
+      ctx.lineTo(...to);
+      ctx.stroke();
+    };
+    const palettes = {
+      painted: ['#376255', '#527f6a', '#729784'],
+      whitewashed: ['#9e9a80', '#c4bfa2', '#ded6ba'],
+      picket: ['#58402c', '#906840', '#b08b5d'],
+      board: ['#473425', '#77563a', '#98734e'],
+      weathered: ['#424438', '#676453', '#8a8573'],
+      rail: ['#493929', '#795b3e', '#977653'],
+      wattle: ['#493c26', '#786442', '#a28a5e'],
+      stone: ['#4b4d43', '#77796b', '#a6a391'],
+      brick: ['#523e35', '#995d48', '#b88970'],
+    };
+    const [dark, mid, light] = palettes[style] || palettes.rail;
+    stroke(point(-12, 1, 0), point(12, 1, 0), 'rgba(25,21,14,0.28)', 3);
+    if (style === 'stone' || style === 'brick') {
+      const courses = broken ? 1 : 3;
+      const rise = style === 'stone' ? 3.1 : 2.7;
+      for (let row = 0; row < courses; row++) {
+        const z = row * rise;
+        const end = broken ? 3 : 12;
+        for (let along = -12; along < end;) {
+          const next = Math.min(end, along + 3 + random() * 3);
+          const inset = 0.18;
+          const color = random() > 0.74 ? light : mid;
+          this.poly(ctx, [point(along, 1.6, z), point(next - inset, 1.6, z),
+            point(next - inset, 1.6, z + rise - 0.35), point(along, 1.6, z + rise - 0.35)]);
+          ctx.fillStyle = color;
+          ctx.fill();
+          stroke(point(along, 1.6, z), point(next - inset, 1.6, z), dark, 0.45);
+          if (row === courses - 1) {
+            this.poly(ctx, [point(along, -1.6, z + rise), point(next - inset, -1.6, z + rise),
+              point(next - inset, 1.6, z + rise), point(along, 1.6, z + rise)]);
+            ctx.fillStyle = light;
+            ctx.fill();
+          }
+          along = next;
+        }
+      }
+      return canvas;
+    }
+
+    if (broken) {
+      for (let i = 0; i < 7; i++) {
+        const at = random() * 20 - 10, spread = random() * 8 - 4;
+        stroke(point(at, spread, 0.5), point(at + 3 + random() * 4, spread + random() * 6 - 3, 0.8),
+          i % 2 ? mid : dark, 1.6);
+      }
+      return canvas;
+    }
+    const height = style === 'board' || style === 'painted' ? 13 : 10;
+    const old = style === 'weathered';
+    for (const z of style === 'wattle' ? [2, 3.5, 5, 6.5, 8] : [3, height - 2]) {
+      stroke(point(-12, 0, z), point(12, 0, z + (old ? variant - 2 : 0)), z % 2 ? dark : mid, 1.65);
+    }
+    const pitch = style === 'rail' ? 12 : style === 'wattle' ? 4 : style === 'board' ? 2 : 3;
+    for (let along = -12; along < 12; along += pitch) {
+      if (old && along !== -12 && random() < 0.16) continue;
+      const lean = old ? (random() - 0.25) * 5 : 0;
+      const top = height + (old || style === 'picket' ? random() * 3 - 1.5 : 0);
+      stroke(point(along, 0.5, 0), point(along + lean, 0.5, top), random() > 0.67 ? light : mid,
+        style === 'board' ? 1.95 : along === -12 ? 2.05 : 1.35);
+      if (style === 'picket' || style === 'whitewashed') {
+        stroke(point(along, 0.55, top - 1), point(along, 0.55, top + 0.85), light, 0.7);
+      }
+    }
+    return canvas;
   },
 
   drawFortification(ctx, p, x, y) {

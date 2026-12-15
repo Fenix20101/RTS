@@ -481,10 +481,13 @@ class GameMap {
       const [x, y] = this.yardTile(yard, width - 3, depth - 4);
       this.addProp('shed', (x + 0.5) * TILE, (y + 0.5) * TILE, false);
     }
+    const fenceStyles = ['painted', 'whitewashed', 'picket', 'board', 'weathered', 'rail', 'wattle', 'stone', 'brick'];
+    const fenceStyle = fenceStyles[Math.floor(hash2(yard.x, yard.y, this.seed + 139) * fenceStyles.length)];
     const fence = (u, v, sideU, sideV) => {
       const [x, y] = this.yardTile(yard, u, v);
       const [nx, ny] = this.yardTile(yard, u + sideU, v + sideV);
-      this.addProp(nx === x ? 'fence_x' : 'fence_y', (x + nx + 1) * TILE / 2, (y + ny + 1) * TILE / 2, true);
+      const section = this.addProp(nx === x ? 'fence_x' : 'fence_y', (x + nx + 1) * TILE / 2, (y + ny + 1) * TILE / 2, true);
+      section.fenceStyle = fenceStyle;
     };
     for (let v = 0; v < depth; v++) {
       fence(0, v, -1, 0);
