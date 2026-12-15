@@ -17,7 +17,9 @@ const UI = {
     window.addEventListener('mouseup', e => this.onUp(e));
     cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('wheel', e => this.onWheel(e), { passive: false });
-    cv.addEventListener('mouseenter', () => this.mouse.inside = true);
+    cv.addEventListener('mouseenter', e => {
+      this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.inside = true;
+    });
     document.addEventListener('mouseleave', () => this.mouse.inside = false);
     window.addEventListener('keydown', e => this.onKey(e, true));
     window.addEventListener('keyup', e => this.onKey(e, false));
@@ -416,7 +418,7 @@ const UI = {
     if (this.keys.ArrowDown) my += 1;
     if (this.keys.ArrowRight) mx += 1;
     if (this.keys.ArrowLeft) mx -= 1;
-    if (document.hasFocus() && !this.drag && !this.midDrag) {
+    if (this.mouse.inside && document.hasFocus() && !this.drag && !this.midDrag) {
       const m = this.mouse, e = 6;
       if (m.x <= e) mx -= 1; if (m.x >= R.vw - e) mx += 1;
       if (m.y <= e) my -= 1; if (m.y >= R.vh - e) my += 1;
