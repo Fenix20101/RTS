@@ -9,14 +9,13 @@ const VEHICLE_STARTS = {
   usa: { light: ['sherman', 1.16], medium: ['sherman', 1], heavy: ['sherman', 0.90], truck: ['cckw', 1] },
   ussr: { light: ['cckw', 1.19], medium: ['t34', 1], heavy: ['t34', 0.87], truck: ['cckw', 0.94], t34_1941: ['t34', 1] },
 };
-const REPLY_LINES = ['ready', 'listening', 'move', 'attack', 'ack'];
 const RADIO_CURVE = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.8));
 
 const AUDIO = {
   ctx: null, master: null, muted: false, volume: 0.45, last: {}, noise: null,
   shotBus: null, shotVoices: 0, shotBanks: new Map(), shotRecordings: new Map(),
   vehicleVoices: 0, vehicleRecordings: new Map(),
-  replyRecordings: new Map(), activeReply: null,
+  replyBanks: new Map(), activeReply: null,
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
@@ -44,12 +43,7 @@ const AUDIO = {
           if (buffer) this.vehicleRecordings.set(name, buffer);
         });
       }
-      for (const faction of Object.keys(FACTIONS)) for (const line of REPLY_LINES) {
-        const key = faction + '-' + line;
-        this.loadRecording('voice-' + key).then(buffer => {
-          if (buffer) this.replyRecordings.set(key, buffer);
-        });
-      }
+      this.loadReplies();
       AMBIENCE.init(this);
     } catch (e) { this.ctx = null; }
   },
@@ -78,18 +72,44 @@ const AUDIO = {
     }
   },
 
+  async loadReplies() {
+    try {
+      const response = await fetch('assets/audio/voice-replies.json');
+      if (!response.ok) return;
+      const groups = await response.json();
+      await Promise.all(Object.entries(groups).map(async ([faction, orders]) => {
+        const buffer = await this.loadRecording('voice-' + faction);
+        if (!buffer) return;
+        for (const [order, clips] of Object.entries(orders)) {
+          this.replyBanks.set(faction + '-' + order, { buffer, clips, remaining: [], last: -1 });
+        }
+      }));
+    } catch (e) {
+      // Missing optional voices do not prevent play.
+    }
+  },
+
   reply(unit, order = 'select') {
     const ctx = this.ctx;
     if (!unit || unit.side !== 'player' || this.muted || !this.volume || ctx?.state !== 'running') return;
     const active = this.activeReply;
     if (active && (order === 'select' || (active.order !== 'select' && ctx.currentTime - active.started < 0.65))) return;
-    const line = order === 'select' ? (Math.random() < 0.5 ? 'ready' : 'listening') : order;
-    const buffer = this.replyRecordings.get(unit.faction + '-' + line);
-    if (!buffer) return;
+    const bank = this.replyBanks.get(unit.faction + '-' + order);
+    if (!bank?.clips.length) return;
+    // At the start of a new cycle, keep the previous clip out of the first draw.
+    const firstDraw = bank.remaining.length === 0;
+    if (firstDraw) bank.remaining = bank.clips.map((clip, index) => index);
+    const choices = firstDraw && bank.clips.length > 1
+      ? bank.remaining.filter(index => index !== bank.last)
+      : bank.remaining;
+    const index = choices[Math.floor(Math.random() * choices.length)];
+    bank.remaining.splice(bank.remaining.indexOf(index), 1);
+    bank.last = index;
+    const [offset, duration] = bank.clips[index];
     if (active) active.source.stop();
 
     const source = ctx.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = bank.buffer;
     const gain = ctx.createGain();
     gain.gain.value = 0.68;
     const nodes = [source];
@@ -110,7 +130,7 @@ const AUDIO = {
       if (this.activeReply?.source === source) this.activeReply = null;
       for (const node of nodes.slice(0, -1)) node.disconnect();
     };
-    source.start();
+    source.start(0, offset, duration);
   },
 
   vehicleStart(unit) {
