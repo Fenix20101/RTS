@@ -695,8 +695,11 @@ class Unit {
 
   moveStep(dt) {
     if (this.path && this.pathWreckRevision !== G.map.wreckRevision) {
-      const end = this.path[this.path.length - 1];
-      this.setPath(this.order?.x ?? end.x, this.order?.y ?? end.y);
+      if (this.pathMayCrossNewWreck()) {
+        const end = this.path[this.path.length - 1];
+        this.setPath(this.order?.x ?? end.x, this.order?.y ?? end.y);
+      }
+      this.pathWreckRevision = G.map.wreckRevision;
     }
     if (this.dodge && !this.path) { this.dodgeStep(dt); return; }
     if (!this.path || this.pathI >= this.path.length) { this.moving = false; this.curSpd = 0; return; }
@@ -830,6 +833,30 @@ class Unit {
         }
       }
     }
+  }
+
+  pathMayCrossNewWreck() {
+    const revision = this.pathWreckRevision;
+    // Каждому остову соответствует одна ревизия. Если старый сейв
+    // не содержит эту связь, проверяем маршрут полным пересчётом.
+    if (!Number.isInteger(revision) || revision < 0 ||
+        G.wrecks.length !== G.map.wreckRevision || revision > G.wrecks.length) return true;
+    for (let i = revision; i < G.wrecks.length; i++) {
+      const wreck = G.wrecks[i];
+      // Запас учитывает целые клетки, которые блокирует остов, и ширину прохода.
+      const reach = 0.4 * Math.hypot(...wreck.size) + 2 * TILE;
+      let ax = this.x, ay = this.y;
+      for (let j = this.pathI; j < this.path.length; j++) {
+        const { x, y } = this.path[j];
+        const dx = x - ax, dy = y - ay;
+        const length2 = dx * dx + dy * dy;
+        const t = length2 ? clamp(((wreck.x - ax) * dx + (wreck.y - ay) * dy) / length2, 0, 1) : 0;
+        if (Math.hypot(wreck.x - (ax + dx * t), wreck.y - (ay + dy * t)) <= reach) return true;
+        ax = x;
+        ay = y;
+      }
+    }
+    return false;
   }
 
   crush() {
