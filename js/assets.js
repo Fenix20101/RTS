@@ -11,7 +11,7 @@ const ASSETS = {
   paratrooper: null,
   trees: null,  // атлас деревьев
   ok: false,
-  TEX: ['grass', 'field', 'forest', 'water', 'road', 'sand', 'rubble', 'planks', 'roof', 'wall', 'thatch', 'logs', 'izba_logs', 'izba_boards', 'izba_straw', 'izba_siding'],
+  TEX: ['grass', 'grass_worn', 'field', 'forest', 'water', 'road', 'sand', 'rubble', 'planks', 'roof', 'wall', 'thatch', 'logs', 'izba_logs', 'izba_boards', 'izba_straw', 'izba_siding'],
 
   loadImg(src) {
     return new Promise(res => {

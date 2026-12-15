@@ -206,6 +206,7 @@ const R = {
   makeScrub() {
     const m = G.map, W = m.W, H = m.H, sd = m.seed;
     const sc = m.scrub = new Uint8Array(W * H);
+    const art = this.scrubArt = new Uint8Array(W * H);
     const near = (x, y, tt, r = 1) => {
       for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) if ((ox || oy) && m.get(x + ox, y + oy) === tt) return true;
       return false;
@@ -233,8 +234,10 @@ const R = {
     // объекты растительности: кусты кучно, разного размера, пучки травы между ними
     const add = (o) => this.trees.push(o);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const v = sc[y * W + x];
-      if (!v) continue;
+      const i = y * W + x;
+      const v = sc[i];
+      if (v !== 3 && (v !== 1 || near(x, y, T.ROAD) || !(near(x, y, T.FOREST) || near(x, y, T.FIELD)))) continue;
+      art[i] = v;
       if (v === 1) {
         const n = 6 + Math.floor(hash2(x, y, 21) * 4);
         for (let k = 0; k < n; k++) {
@@ -259,7 +262,7 @@ const R = {
   paintUndergrowth(ctx, tx0, ty0, tw, th) {
     const m = G.map, W = m.W;
     for (let y = Math.max(0, ty0); y < Math.min(m.H, ty0 + th); y++) for (let x = Math.max(0, tx0); x < Math.min(W, tx0 + tw); x++) {
-      const v = m.scrub[y * W + x];
+      const v = this.scrubArt[y * W + x];
       if (!v) continue;
       const rng = RNG(x * 7919 + y * 104729);
       if (v === 1) {      // тёмная масса подлеска: заросли читаются сплошными, а не шариками
@@ -591,19 +594,24 @@ const R = {
   paintTextured(d, pw, ph, px0, py0, gw, jx, jy, lo, fm, wm, forest, rubble) {
     const m = G.map, A = ASSETS.tex;
     const TGT = {
-      [T.GRASS]: ['grass', [92, 112, 56]], [T.FIELD]: ['field', [156, 138, 80]], [T.FOREST]: ['forest', [68, 80, 46]],
+      [T.GRASS]: ['grass', [96, 103, 55]], [T.FIELD]: ['field', [156, 138, 80]], [T.FOREST]: ['forest', [68, 80, 46]],
       [T.WATER]: ['water', [52, 78, 80]], [T.ROAD]: ['road', [139, 119, 90]], [T.BRIDGE]: ['water', [52, 78, 80]],
       [T.RUBBLE]: ['rubble', [112, 102, 92]], [T.SAND]: ['sand', [164, 148, 110]],
     };
     // насколько сохранять контраст фото-текстуры
-    const CON = { [T.GRASS]: 0.42, [T.FIELD]: 0.75, [T.FOREST]: 0.32, [T.WATER]: 0.9, [T.ROAD]: 0.5, [T.BRIDGE]: 0.9, [T.RUBBLE]: 0.9, [T.SAND]: 0.7 };
-    const DETAIL = { [T.GRASS]: 2, [T.FOREST]: 7, [T.RUBBLE]: 2, [T.SAND]: 2, [T.ROAD]: 4 };
+    const CON = { [T.GRASS]: 0.88, [T.FIELD]: 0.75, [T.FOREST]: 0.32, [T.WATER]: 0.9, [T.ROAD]: 0.5, [T.BRIDGE]: 0.9, [T.RUBBLE]: 0.9, [T.SAND]: 0.7 };
+    const DETAIL = { [T.GRASS]: 1, [T.FOREST]: 7, [T.RUBBLE]: 2, [T.SAND]: 2, [T.ROAD]: 4 };
     const L = {};
     for (const t in TGT) {
       const [n, c] = TGT[t], tx = ASSETS.has(n) ? A[n] : A.road;
       L[t] = { d: tx.d, w: tx.w, h: tx.h, kr: c[0] / tx.mean[0], kg: c[1] / tx.mean[1], kb: c[2] / tx.mean[2], c, con: CON[t],
         scale: DETAIL[t] || 1, lum: t == T.WATER || t == T.BRIDGE, ml: (tx.mean[0] + tx.mean[1] * 2 + tx.mean[2]) * 0.25 };
     }
+    const worn = ASSETS.has('grass_worn') ? A.grass_worn : null;
+    const wornGrass = worn && {
+      d: worn.d, w: worn.w, h: worn.h, c: [105, 105, 67], con: 0.9, scale: 1,
+      kr: 105 / worn.mean[0], kg: 105 / worn.mean[1], kb: 67 / worn.mean[2],
+    };
     const coverage = (distance, center, width) => smooth(clamp((center + width - distance) / (2 * width), 0, 1));
     const blend = (i, tx, x, y, weight, br, wetR = 1, wetG = 1, wetB = 1) => {
       if (weight <= 0) return;
@@ -699,6 +707,16 @@ const R = {
         const i = (y * pw + x) * 4;
         d[i] = r * br; d[i + 1] = g * br; d[i + 2] = b * br; d[i + 3] = 255;
         const light = 0.8 + l * 0.42;
+        if (t === T.GRASS && wornGrass) {
+          const yard = this.sampleMask(m.yardTiles, wx + jx[k], wy + jy[k]);
+          const shoulder = road
+            ? coverage(roadDistance + jx[k] * 0.018, 1.48, 0.31)
+            : this.sampleMask(m.terr, wx + jx[k], wy + jy[k], T.ROAD);
+          const wear = Math.max(yard * 0.9, shoulder * 0.82) * (0.72 + l * 0.45);
+          blend(i, wornGrass, wx, wy, wear, br,
+            1 - Math.max(0, w - 0.05) * 0.25, 1 - Math.max(0, w - 0.05) * 0.15,
+            1 - Math.max(0, w - 0.05) * 0.175);
+        }
         blend(i, L[T.FOREST], wx, wy, smooth(clamp((lerp4(forest) - 0.13) / 0.74, 0, 1)), light * (0.96 - f * 0.1));
         blend(i, L[T.RUBBLE], wx, wy, smooth(clamp((lerp4(rubble) - 0.16) / 0.64, 0, 1)), light);
         if (roadAlpha > 0) {
@@ -734,7 +752,7 @@ const R = {
   paintOverlays(tx0, ty0, tw, th) {
     const m = G.map, ctx = this.tctx;
     const x0 = tx0 * TILE, y0 = ty0 * TILE, x1 = (tx0 + tw) * TILE, y1 = (ty0 + th) * TILE;
-    if (m.scrub) this.paintUndergrowth(ctx, tx0, ty0, tw, th);
+    if (this.scrubArt) this.paintUndergrowth(ctx, tx0, ty0, tw, th);
     if (G.craters && G.craters.length) {
       ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
       for (const c of G.craters) if (c[0] > x0 - 30 && c[0] < x1 + 30 && c[1] > y0 - 30 && c[1] < y1 + 30) this.paintCrater(ctx, c);
