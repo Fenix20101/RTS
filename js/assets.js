@@ -70,9 +70,10 @@ const ASSETS = {
     await Promise.all(['houses', 'forts'].map(async name => {
       this.buildingArt[name] = await this.loadImg('assets/buildings_' + name + '.webp');
     }));
-    [this.paratrooper, this.forestArt, this.woodlandTrees] = await Promise.all([
+    [this.paratrooper, this.forestArt, this.woodlandTrees, this.reedArt] = await Promise.all([
       this.loadImg('assets/paratrooper.webp'), this.loadImg('assets/forest_undergrowth.webp'),
       this.loadImg('assets/woodland_trees.webp'),
+      this.loadImg('assets/river_reeds.webp'),
     ]);
     this.ok = true;
   },

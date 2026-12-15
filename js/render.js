@@ -23,7 +23,7 @@ const WRECK_RGB = [58, 54, 49], TRACK_RGB = [46, 45, 40], STEEL_RGB = [44, 44, 4
 const R = {
   cam: { x: 0, y: 0, z: 1 },
   markers: [], trees: [],
-  vegetationVersion: 3,
+  vegetationVersion: 4,
 
   init(canvas, savedTrees, savedVegetationVersion) {
     this.canvas = canvas;
@@ -308,10 +308,10 @@ const R = {
         art[i] = 0;
         continue;
       }
-      const groups = 3;
+      const groups = hash2(x, y, sd + 738) < 0.30 ? 2 : 1;
       for (let gI = 0; gI < groups; gI++) {
         const cx = x + 0.15 + hash2(x, y, gI * 9 + 41) * 0.7, cy = y + 0.15 + hash2(x, y, gI * 9 + 42) * 0.7;
-        const cnt = 2 + Math.floor(hash2(x, y, gI * 9 + 43) * 2);
+        const cnt = 1 + (hash2(x, y, gI * 9 + 43) < 0.3);
         for (let k = 0; k < cnt; k++) {
           const g = 6 + (k & 1);
           add({ x: (cx + (hash2(x, y, gI * 9 + k + 50) - 0.5) * 0.3) * TILE, y: (cy + (hash2(x, y, gI * 9 + k + 51) - 0.5) * 0.3) * TILE,
@@ -330,7 +330,7 @@ const R = {
       ctx.lineWidth = 0.7;
       for (let k = 0; k < n; k++) {
         const px = (x + rng()) * TILE, py = (y + rng()) * TILE, l = 2 + rng() * 3, a = -0.8 + (rng() - 0.5) * 0.9;
-        const c = rng() < 0.5 ? 'rgba(96,104,52,0.5)' : 'rgba(62,72,32,0.5)';
+        const c = rng() < 0.5 ? 'rgba(81,84,55,0.22)' : 'rgba(47,57,37,0.24)';
         ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); ctx.stroke();
       }
     }
@@ -870,12 +870,30 @@ const R = {
 
   drawSandbags(ctx, x, y) {
     const px = x * TILE, py = y * TILE;
-    for (let k = 0; k < 5; k++) {
-      const bx = px + 3 + (k % 3) * 6 + (k > 2 ? 3 : 0), by = py + 7 + (k > 2 ? 6 : 0);
-      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(bx + 3, by - 1, 7, 5);
-      ctx.fillStyle = '#b8a77a'; ctx.beginPath(); ctx.ellipse(bx + 3.5, by + 2.5, 3.6, 2.6, 0, 0, 7); ctx.fill();
-      ctx.strokeStyle = '#8a7a52'; ctx.lineWidth = 0.8; ctx.stroke();
+    const rng = RNG(x * 887 + y * 997 + G.map.seed);
+    const angle = (rng() - 0.5) * 0.88;
+    ctx.save();
+    ctx.translate(px + TILE / 2, py + TILE / 2);
+    ctx.rotate(angle);
+    for (let k = 0; k < 4; k++) {
+      const along = (k % 2 - 0.5) * 7 + (k > 1 ? 2 : 0) + (rng() - 0.5) * 1.6;
+      const across = (k < 2 ? 2 : -1) + (rng() - 0.5) * 1.2;
+      ctx.save();
+      ctx.translate(along, across);
+      ctx.rotate((rng() - 0.5) * 0.5);
+      const canvas = ctx.createLinearGradient(0, -2.2, 0, 2.8);
+      canvas.addColorStop(0, '#988873');
+      canvas.addColorStop(0.47, k % 2 ? '#7d735d' : '#887a63');
+      canvas.addColorStop(1, '#51493d');
+      ctx.fillStyle = 'rgba(36,31,24,0.36)';
+      ctx.beginPath(); ctx.ellipse(0.7, 1.2, 4.2, 2.3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = canvas;
+      ctx.beginPath(); ctx.roundRect(-3.9, -2.05, 7.8, 4.1, [1.5, 1.1, 1.5, 1.1]); ctx.fill();
+      ctx.strokeStyle = '#50483a'; ctx.lineWidth = 0.4;
+      ctx.beginPath(); ctx.moveTo(2.6, -1.6); ctx.quadraticCurveTo(3.2, 0, 2.8, 1.6); ctx.stroke();
+      ctx.restore();
     }
+    ctx.restore();
   },
 
   paintMini() {
@@ -1509,6 +1527,13 @@ const R = {
   drawTree(ctx, t, seeThrough) {
     let [ix, iy] = ISO(t.x, t.y);
     if (t.tuft !== undefined) {
+      const reeds = ASSETS.reedArt;
+      if (reeds && t.tuft >= 6) {
+        const form = Math.floor(hash2(Math.floor(t.x), Math.floor(t.y), 752) * 3);
+        const w = 16 * t.s, h = w * 0.83;
+        ctx.drawImage(reeds, form * 192, 0, 192, 160, ix - w / 2, iy - h + 1, w, h);
+        return;
+      }
       const spr = this.tuftSprites[t.tuft], w = 12 * t.s, h = 10.5 * t.s;
       ctx.drawImage(spr, ix - w / 2, iy - h * 0.93, w, h);
       return;
@@ -1779,7 +1804,8 @@ const R = {
   },
 
   drawVillageFence(ctx, prop) {
-    const style = prop.fenceStyle || 'rail';
+    const style = prop.fenceStyle === 'stone' || prop.fenceStyle === 'brick'
+      ? 'board' : prop.fenceStyle || 'rail';
     const horizontal = prop.k.endsWith('_x');
     const broken = Boolean(prop.broken);
     const variant = Math.floor(hash2(prop.tx, prop.ty, G.map.seed + 315) * 5);
@@ -1807,45 +1833,16 @@ const R = {
       ctx.stroke();
     };
     const palettes = {
-      painted: ['#376255', '#527f6a', '#729784'],
-      whitewashed: ['#9e9a80', '#c4bfa2', '#ded6ba'],
+      painted: ['#274337', '#577f69', '#91ab91'],
+      whitewashed: ['#786d52', '#d2c9ac', '#ece2c5'],
       picket: ['#58402c', '#906840', '#b08b5d'],
-      board: ['#473425', '#77563a', '#98734e'],
-      weathered: ['#424438', '#676453', '#8a8573'],
+      board: ['#3c2a22', '#997750', '#b8956a'],
+      weathered: ['#393a30', '#8a8269', '#afa58a'],
       rail: ['#493929', '#795b3e', '#977653'],
       wattle: ['#493c26', '#786442', '#a28a5e'],
-      stone: ['#4b4d43', '#77796b', '#a6a391'],
-      brick: ['#523e35', '#995d48', '#b88970'],
     };
     const [dark, mid, light] = palettes[style] || palettes.rail;
     stroke(point(-12, 1, 0), point(12, 1, 0), 'rgba(25,21,14,0.28)', 3);
-    if (style === 'stone' || style === 'brick') {
-      const courses = broken ? 1 : 3;
-      const rise = style === 'stone' ? 3.1 : 2.7;
-      for (let row = 0; row < courses; row++) {
-        const z = row * rise;
-        const end = broken ? 3 : 12;
-        for (let along = -12; along < end;) {
-          const next = Math.min(end, along + 3 + random() * 3);
-          const inset = 0.18;
-          const color = random() > 0.74 ? light : mid;
-          this.poly(ctx, [point(along, 1.6, z), point(next - inset, 1.6, z),
-            point(next - inset, 1.6, z + rise - 0.35), point(along, 1.6, z + rise - 0.35)]);
-          ctx.fillStyle = color;
-          ctx.fill();
-          stroke(point(along, 1.6, z), point(next - inset, 1.6, z), dark, 0.45);
-          if (row === courses - 1) {
-            this.poly(ctx, [point(along, -1.6, z + rise), point(next - inset, -1.6, z + rise),
-              point(next - inset, 1.6, z + rise), point(along, 1.6, z + rise)]);
-            ctx.fillStyle = light;
-            ctx.fill();
-          }
-          along = next;
-        }
-      }
-      return canvas;
-    }
-
     if (broken) {
       for (let i = 0; i < 7; i++) {
         const at = random() * 20 - 10, spread = random() * 8 - 4;

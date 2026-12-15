@@ -473,7 +473,7 @@ class GameMap {
         this.addProp('well', (x + 0.5) * TILE, (y + 0.5) * TILE, false);
       }
     }
-    const fenceStyles = ['painted', 'whitewashed', 'picket', 'board', 'weathered', 'rail', 'wattle', 'stone', 'brick'];
+    const fenceStyles = ['painted', 'whitewashed', 'picket', 'board', 'weathered', 'rail', 'wattle'];
     const fenceStyle = fenceStyles[Math.floor(hash2(yard.x, yard.y, this.seed + 139) * fenceStyles.length)];
     const fence = (u, v, sideU, sideV) => {
       const [x, y] = this.yardTile(yard, u, v);
