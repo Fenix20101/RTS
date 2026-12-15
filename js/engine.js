@@ -331,6 +331,7 @@ class Unit {
   get tileX() { return Math.floor(this.x / TILE); }
   get tileY() { return Math.floor(this.y / TILE); }
   get isTank() { return this.hasTurret; }
+  get trackedTank() { return this.isTank && !this.tpl.wheeled && !this.tpl.halftrack; }
   mainWeapon() { return this.weapons[0]; }
   maxRange() { let r = 0; for (const w of this.weapons) if (this.canUse(w)) r = Math.max(r, w.def.range); return r * TILE; }
   canUse(w) {
@@ -509,9 +510,17 @@ class Unit {
       }
     }
     this.anim += dt;
+    const x = this.x, y = this.y, heading = this.angle;
     this.handleOrder(dt);
     if (!this.deployed) return;
     this.moveStep(dt);
+    if (this.trackedTank) {
+      const mid = heading + normAng(this.angle - heading) / 2;
+      const travel = (this.x - x) * Math.cos(mid) + (this.y - y) * Math.sin(mid);
+      const turn = normAng(this.angle - heading) * this.size[1] * 0.4;
+      this.leftTrackTravel = (this.leftTrackTravel ?? 0) + travel + turn;
+      this.rightTrackTravel = (this.rightTrackTravel ?? 0) + travel - turn;
+    }
     this.combat(dt);
     if (this.cls === 'veh' && this.hp < this.maxHp * 0.3 && Math.random() < dt * 6) {
       spawnParticle('smoke', this.x + rand(-4, 4), this.y + rand(-4, 4), { size: rand(4, 7), life: rand(1.5, 3), z: 8, vz: 12, vx: 3 });
@@ -709,7 +718,7 @@ class Unit {
     }
     const m = G.map;
     const startX = this.x, startY = this.y;
-    const trackedTank = this.isTank && !this.tpl.wheeled && !this.tpl.halftrack;
+    const trackedTank = this.trackedTank;
     const wp = this.path[this.pathI];
     const dx = wp.x - this.x, dy = wp.y - this.y;
     const d = Math.hypot(dx, dy);

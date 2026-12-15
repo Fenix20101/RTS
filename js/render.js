@@ -2341,7 +2341,9 @@ const R = {
     const tier = u.tpl.tankTier || u.type;
     const heavy = tier === 'heavy', light = tier === 'light';
     const img = wreck ? ASSETS.wreckImg(sp) : sp.img;
-    this.blit(ctx, img, sp.h[this.dirIdx(u.angle)], u.x, u.y);
+    const direction = this.dirIdx(u.angle, sp.h.length);
+    this.blit(ctx, img, sp.h[direction], u.x, u.y);
+    if (!wreck && u.trackedTank) this.drawTrackMotion(ctx, u, direction * Math.PI * 2 / sp.h.length);
     const ta = wreck ? u.tAngle + 0.35 : u.tAngle;
     // ось башни из модели (смещение вперёд и вбок от центра корпуса)
     const [ox, oy] = sp.to || [0, 0];
@@ -2351,6 +2353,43 @@ const R = {
     const tcx = u.x + ca * ox - sa * oy - Math.cos(ta) * recoil * 1.5, tcy = u.y + sa * ox + ca * oy - Math.sin(ta) * recoil * 1.5;
     this.blit(ctx, img, sp.t[this.dirIdx(ta)], tcx, tcy);
     if (!wreck) this.drawBars(ctx, u, (heavy ? 16 : light ? 12 : 14.5) + 9);
+  },
+
+  drawTrackMotion(ctx, u, angle) {
+    const [length, width] = u.size;
+    const F = this.frame(u.x, u.y, angle);
+    const pitch = 2.4;
+    for (const side of [-1, 1]) {
+      const visibility = (Math.cos(angle) - Math.sin(angle)) * side;
+      if (visibility <= 0.08) continue;
+      const travel = (side < 0 ? u.leftTrackTravel : u.rightTrackTravel) ?? 0;
+      const lateral = side * width * 0.44;
+      const point = (forward, height) => ISO(...F(forward, lateral), height);
+      const edge = length * 0.4;
+      ctx.save();
+      ctx.lineWidth = 0.65;
+      ctx.strokeStyle = 'rgba(170,155,128,0.65)';
+      ctx.beginPath();
+      for (let x = -edge + ((travel % pitch + pitch) % pitch); x < edge; x += pitch) {
+        ctx.moveTo(...point(x, 0.65));
+        ctx.lineTo(...point(x - 0.55, 1.65));
+      }
+      ctx.stroke();
+      const wheelCount = u.tpl.tankTier === 'heavy' || u.type === 'heavy' ? 6 : 5;
+      const phase = travel / 1.8;
+      ctx.strokeStyle = 'rgba(153,144,122,0.48)';
+      ctx.beginPath();
+      for (let i = 0; i < wheelCount; i++) {
+        const center = length * 0.68 * (i / (wheelCount - 1) - 0.5);
+        for (let spoke = 0; spoke < 3; spoke++) {
+          const a = phase + spoke * Math.PI * 2 / 3;
+          ctx.moveTo(...point(center, 2.7));
+          ctx.lineTo(...point(center + Math.cos(a) * 1.25, 2.7 + Math.sin(a) * 1.25));
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
   },
 
   drawTank(ctx, u, f, wreck) {
@@ -2386,6 +2425,7 @@ const R = {
         ctx.fillStyle = wreck ? '#2e2b27' : '#5d5b52'; ctx.beginPath(); ctx.ellipse(ex, ey, wr * 0.45, wr * 0.42, 0, 0, 7); ctx.fill();
       }
     }
+    if (!wreck && u.trackedTank) this.drawTrackMotion(ctx, u, u.angle);
     // корпус
     let hull;
     if (u.faction === 'ussr' && !light) hull = [F(-L / 2 + 1, -W / 2), F(L / 2 - 5, -W / 2), F(L / 2, -W / 4), F(L / 2, W / 4), F(L / 2 - 5, W / 2), F(-L / 2 + 1, W / 2)];
@@ -2660,6 +2700,29 @@ const R = {
     ctx.restore();
   },
 
+  drawShellHead(ctx, x, y, angle, artillery) {
+    const length = artillery ? 8 : 6.5;
+    const rear = -length * 0.62, tip = length * 0.38;
+    const halfWidth = artillery ? 1.25 : 1.05;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    const light = ctx.createLinearGradient(rear, 0, tip, 0);
+    light.addColorStop(0, '#bd713e');
+    light.addColorStop(0.42, '#ffe0a6');
+    light.addColorStop(1, '#fff8e4');
+    ctx.fillStyle = light;
+    ctx.beginPath();
+    ctx.moveTo(rear, -halfWidth * 0.8);
+    ctx.lineTo(-length * 0.15, -halfWidth);
+    ctx.quadraticCurveTo(length * 0.13, -halfWidth, tip, 0);
+    ctx.quadraticCurveTo(length * 0.13, halfWidth, -length * 0.15, halfWidth);
+    ctx.lineTo(rear, halfWidth * 0.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  },
+
   drawProjectiles(ctx) {
     ctx.save();
     ctx.lineCap = 'round';
@@ -2680,9 +2743,11 @@ const R = {
       const dx = p.tx - p.sx, dy = p.ty - p.sy, l = Math.hypot(dx, dy) || 1;
       const bullet = p.kind === 'bullet';
       const rocket = p.kind === 'rocket';
+      const artillery = p.kind === 'arty';
+      const shell = !bullet && !rocket;
       const faint = bullet && p.tracer === false;
       const mg = bullet && p.w?.snd === 'mg';
-      const tail = bullet ? (faint ? 10 : mg ? 21 : 26) : rocket ? 8 : p.kind === 'arty' ? 23 : 38;
+      const tail = bullet ? (faint ? 10 : mg ? 21 : 26) : rocket ? 8 : artillery ? 23 : 38;
       const fade = p.traceLife === undefined ? 1 : Math.max(0, p.traceLife / TRACE_FADE_TIME);
       const tailK = Math.max(0, k - tail * fade / l);
       const wx = p.sx + dx * tailK, wy = p.sy + dy * tailK;
@@ -2697,7 +2762,8 @@ const R = {
       glow.addColorStop(0.6, bullet ? '#e79b49' : '#ff8e46');
       glow.addColorStop(1, bullet ? '#fff1be' : '#fff3d4');
       ctx.globalAlpha = fade * (bullet ? 0.15 : rocket ? 0.18 : 0.25);
-      ctx.lineWidth = bullet ? (mg ? 1.1 : 1.5) : rocket ? 2.8 : 5.2;
+      ctx.lineCap = shell ? 'butt' : 'round';
+      ctx.lineWidth = bullet ? (mg ? 1.1 : 1.5) : rocket ? 2.8 : 3.8;
       ctx.strokeStyle = glow;
       ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy);
       if (!faint) ctx.stroke();
@@ -2705,8 +2771,16 @@ const R = {
       ctx.lineWidth = bullet ? (faint ? 0.33 : mg ? 0.46 : 0.65) : rocket ? 1.15 : 1.65;
       ctx.stroke();
       if (!bullet && p.traceLife === undefined) {
-        ctx.fillStyle = '#fff6db';
-        ctx.beginPath(); ctx.arc(hx, hy, rocket ? 1.25 : 1.1, 0, Math.PI * 2); ctx.fill();
+        if (rocket) {
+          ctx.fillStyle = '#fff6db';
+          ctx.beginPath(); ctx.arc(hx, hy, 1.25, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // На дуге нос снаряда направлен по касательной, а след виден позади неё.
+          const angle = artillery
+            ? Math.atan2((dx + dy) * 0.5 - (projectileAltitude(p, 1) - projectileAltitude(p, 0)) - 4 * p.h * (1 - 2 * k), dx - dy)
+            : Math.atan2(hy - ty, hx - tx);
+          this.drawShellHead(ctx, hx, hy, angle, artillery);
+        }
       }
     }
     ctx.restore();
