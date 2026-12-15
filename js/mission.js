@@ -29,8 +29,6 @@ const TRAINING_RANGE = {
     for (const road of map.roads) map.drawRoad(road);
     for (const y of RANGE_LANES) {
       map.addHouse(23, y + 2, 2, 2);
-      map.addFortification('pillbox', 18, y + 2, 0);
-      map.addFortification('log_bunker', 20, y + 2, 0);
     }
     map.rebuildBlocks();
     return map;

@@ -348,24 +348,6 @@ class GameMap {
         this.addProp(Math.abs(Math.cos(a)) < 0.7 ? 'wire_x' : 'wire_y', (x + 0.5) * TILE, (y + 0.5) * TILE, true);
       }
     }
-    // Два ряда укреплений у переправы и вдоль окраины деревни.
-    for (const [kind, cx, cy] of [['pillbox', rS + 6, 70], ['log_bunker', 78, 50]]) {
-      for (let facing = 0; facing < 8; facing++) {
-        const angle = facing * Math.PI / 4;
-        const tx = Math.round(cx + Math.cos(angle) * 12);
-        const ty = Math.round(cy + Math.sin(angle) * 12);
-        const sites = [];
-        for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) {
-          sites.push([tx + dx, ty + dy, dx * dx + dy * dy]);
-        }
-        sites.sort((a, b) => a[2] - b[2]);
-        for (const [x, y] of sites) {
-          if (!this.freeTile(x, y) || this.yardTiles[this.idx(x, y)] || this.propGrid[this.idx(x, y)]) continue;
-          this.addFortification(kind, x, y, facing);
-          break;
-        }
-      }
-    }
     // пни и камни на открытых местах и опушках
     for (let i = 0; i < 140; i++) {
       const x = Math.floor(rng() * this.W), y = Math.floor(rng() * this.H);
