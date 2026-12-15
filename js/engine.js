@@ -706,11 +706,12 @@ class Unit {
     }
     const m = G.map;
     const startX = this.x, startY = this.y;
+    const trackedTank = this.isTank && !this.tpl.wheeled && !this.tpl.halftrack;
     const wp = this.path[this.pathI];
     const dx = wp.x - this.x, dy = wp.y - this.y;
     const d = Math.hypot(dx, dy);
     const last = this.pathI === this.path.length - 1;
-    let arrive = last ? 3 : (this.cls === 'inf' ? 7 : 12);
+    let arrive = last ? 3 : (trackedTank ? 6 : this.cls === 'inf' ? 7 : 12);
     if (!last && this.cls === 'inf' && d < arrive) {
       const next = this.path[this.pathI + 1];
       if (!m.infantryLineOK(this.x, this.y, next.x, next.y)) arrive = 1;
@@ -740,6 +741,27 @@ class Unit {
         nx += Math.cos(this.angle) * step;
         ny += Math.sin(this.angle) * step;
       }
+    } else if (trackedTank) {
+      const diff = normAng(desired - this.angle);
+      const accel = (this.tpl.accel || 0.5) * TILE;
+      const brake = accel * 2.4;
+      const speedFraction = Math.min(1, this.curSpd / Math.max(1, spd));
+      const pivot = Math.abs(diff) >= 1.05;
+      const turn = this.tpl.turn * (1 - 0.65 * speedFraction) * dt;
+      if (!pivot || this.curSpd <= 1) this.angle = normAng(this.angle + clamp(diff, -turn, turn));
+      let speedLimit = spd * avK * Math.max(0, Math.cos(diff)) ** 3;
+      if (pivot) {
+        speedLimit = 0;
+        this.stuckT = 0;
+      }
+      const next = this.path[this.pathI + 1];
+      const corner = next ? Math.abs(normAng(Math.atan2(next.y - wp.y, next.x - wp.x) - Math.atan2(dy, dx))) : Math.PI;
+      const exitSpeed = spd * Math.max(0, Math.cos(corner));
+      speedLimit = Math.min(speedLimit, Math.sqrt(exitSpeed ** 2 + 2 * brake * Math.max(1, d - arrive)));
+      this.curSpd += clamp(speedLimit - this.curSpd, -brake * dt, accel * dt);
+      const travel = pivot && this.curSpd <= 1 ? 0 : Math.min(d, this.curSpd * dt);
+      nx += Math.cos(this.angle) * travel;
+      ny += Math.sin(this.angle) * travel;
     } else {
       // техника: разгон, торможение перед поворотом и в конце пути, разворот на месте медленный
       const diff = normAng(desired - this.angle);
@@ -765,8 +787,8 @@ class Unit {
       return (leavingWreck || m.passable(x, y, this.cls)) && (!inf || m.infStepOK(ox, oy, x, y));
     };
     if (can(nx, ny)) { this.x = nx; this.y = ny; }
-    else if (can(nx, this.y)) { this.x = nx; this.curSpd *= 0.7; }
-    else if (can(this.x, ny)) { this.y = ny; this.curSpd *= 0.7; }
+    else if (!trackedTank && can(nx, this.y)) { this.x = nx; this.curSpd *= 0.7; }
+    else if (!trackedTank && can(this.x, ny)) { this.y = ny; this.curSpd *= 0.7; }
     else this.curSpd = 0;
     if (inf) {
       const moved = Math.hypot(this.x - startX, this.y - startY);
@@ -781,8 +803,11 @@ class Unit {
         if (G.time - (this.lastDriveMotion ?? -Infinity) > 0.45) AUDIO.vehicleStart(this);
         this.lastDriveMotion = G.time;
       }
-      this.trackD += (this.curSpd || 0) * dt;
-      if (this.trackD > 5) { this.trackD = 0; if (typeof R !== 'undefined') R.decalTrack(this); }
+      this.trackD += Math.hypot(this.x - startX, this.y - startY);
+      if (this.trackD >= 4) {
+        this.trackD %= 4;
+        if (typeof R !== 'undefined') R.decalTrack(this);
+      }
       this.crush();
     }
     if (!this.hasTurret) this.tAngle = this.angle;
