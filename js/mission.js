@@ -6,7 +6,9 @@
 const W_ANG = Math.PI;          // смотрит на запад
 const SW_ANG = Math.PI * 0.78;  // на юго-запад
 const SCOUT_HILL = { x: 23, y: 71, rx: 7, ry: 6, height: 32 };
-const RANGE_LANES = [8, 24, 40];
+const RANGE_LANES = [10, 30, 50];
+const TANK_BATTLE_ROWS = [34, 64, 94];
+const TANK_BATTLE_CENTER_X = 84;
 
 const TRAINING_RANGE = {
   title: 'Полигон',
@@ -21,8 +23,8 @@ const TRAINING_RANGE = {
   },
 
   createMap() {
-    const map = new GameMap(64, 48, 1945);
-    map.roads = [[[3, 0], [3, map.H]], ...RANGE_LANES.map(y => [[3, y], [60, y]])];
+    const map = new GameMap(80, 60, 1945);
+    map.roads = [[[3, 0], [3, map.H]], ...RANGE_LANES.map(y => [[3, y], [map.W - 4, y]])];
     map.terrPre = map.terr.slice();
     for (const road of map.roads) map.drawRoad(road);
     for (const y of RANGE_LANES) {
@@ -44,7 +46,7 @@ const TRAINING_RANGE = {
         const u = spawnUnit(type, 'player', 6 + (i % 4) * 4, y - 5 + Math.floor(i / 4) * 3, 0, faction);
         u.holdFire = true;
       });
-      for (const [type, x, dy] of [['atgun', 26, -3], ['truck', 26, 3], ['light', 34, -3], ['medium', 39, 3], ['heavy', 50, 0]]) {
+      for (const [type, x, dy] of [['atgun', 26, -3], ['truck', 26, 3], ['light', 38, -3], ['medium', 47, 3], ['heavy', 62, 0]]) {
         const slot = { type, x, y: y + dy, faction };
         this.spawnTarget(slot);
         this.targets.push(slot);
@@ -96,7 +98,7 @@ const MISSION = {
   },
 
   createMap() {
-    const map = new GameMap(128, 96, 1944);
+    const map = new GameMap(160, 120, 1944);
     map.generate();
     map.addHill(SCOUT_HILL);
     map.addHill({ x: 112, y: 22, rx: 14, ry: 11, height: 48 });
@@ -278,7 +280,7 @@ function updateCapturePoints(mission, dt) {
 const TANK_BATTLE = {
   title: 'Танковое сражение «Широкое поле»',
   playerFaction: 'ussr', enemyFaction: 'ger',
-  camera: [20, 52], zoom: 1.05,
+  camera: [20, TANK_BATTLE_ROWS[1]], zoom: 1.05,
   startMessage: 'Разверните танки. Захватите любые две точки и удержите их 15 секунд.',
   victoryText: 'Советская танковая группа победила в сражении.',
   defeatText: 'Немецкая танковая группа победила в сражении.',
@@ -289,37 +291,39 @@ const TANK_BATTLE = {
   },
 
   createMap() {
-    const map = new GameMap(144, 104, 1943);
-    const fields = [[37, 37, 20, 10], [50, 64, 15, 11], [88, 30, 18, 12], [91, 61, 17, 9]];
+    const map = new GameMap(168, 128, 1943);
+    const fields = [[40, 43, 24, 12], [55, 81, 19, 13], [102, 39, 22, 14], [105, 78, 20, 11],
+      [49, 104, 17, 12], [104, 12, 16, 11]];
     for (const [left, top, width, height] of fields) {
       for (let y = top; y < top + height; y++) for (let x = left; x < left + width; x++) {
         map.set(x, y, T.FIELD);
         map.fieldVar[map.idx(x, y)] = 1;
       }
     }
-    for (const [cx, cy] of [[43, 15], [95, 14], [39, 88], [101, 88], [63, 63], [86, 38]]) {
+    for (const [cx, cy] of [[46, 18], [112, 16], [36, 110], [120, 109], [74, 77], [103, 47]]) {
       for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 8; x <= cx + 8; x++) {
         const edge = (x - cx) ** 2 / 64 + (y - cy) ** 2 / 25;
         if (edge < 0.75 + hash2(x, y, map.seed) * 0.25) map.set(x, y, T.FOREST);
       }
     }
-    map.roads = [[[0, 52], [144, 52]]];
-    for (const y of [27, 77]) map.roads.push([[22, 52], [43, y], [101, y], [122, 52]]);
+    const [north, center, south] = TANK_BATTLE_ROWS;
+    map.roads = [[[0, center], [map.W, center]]];
+    for (const y of [north, south]) map.roads.push([[22, center], [47, y], [121, y], [146, center]]);
     // У каждой стороны есть поперечная дорога между стартовыми секторами.
-    for (const x of [22, 122]) map.roads.push([[x, 21], [x, 83]]);
+    for (const x of [22, 146]) map.roads.push([[x, north - 7], [x, south + 7]]);
     map.terrPre = map.terr.slice();
     for (const road of map.roads) map.drawRoad(road);
-    map.addHill({ x: 72, y: 27, rx: 12, ry: 9, height: 34 });
-    map.addHill({ x: 73, y: 77, rx: 15, ry: 8, height: 27 });
+    map.addHill({ x: TANK_BATTLE_CENTER_X, y: north, rx: 12, ry: 9, height: 34 });
+    map.addHill({ x: TANK_BATTLE_CENTER_X, y: south, rx: 15, ry: 8, height: 27 });
     map.rebuildBlocks();
     return map;
   },
 
   setup() {
     this.flags = [
-      { id: 'A', name: 'Северная высота', x: 72, y: 27, r: 5, v: 0, owner: null },
-      { id: 'B', name: 'Центральная дорога', x: 72, y: 52, r: 5, v: 0, owner: null },
-      { id: 'C', name: 'Южная высота', x: 72, y: 77, r: 5, v: 0, owner: null },
+      { id: 'A', name: 'Северная высота', x: TANK_BATTLE_CENTER_X, y: TANK_BATTLE_ROWS[0], r: 5, v: 0, owner: null },
+      { id: 'B', name: 'Центральная дорога', x: TANK_BATTLE_CENTER_X, y: TANK_BATTLE_ROWS[1], r: 5, v: 0, owner: null },
+      { id: 'C', name: 'Южная высота', x: TANK_BATTLE_CENTER_X, y: TANK_BATTLE_ROWS[2], r: 5, v: 0, owner: null },
     ];
     this.objectives = [{ text: 'Удержать две точки 15 секунд' }];
     this.hold = { player: 0, enemy: 0 };
@@ -380,17 +384,20 @@ const TANK_BATTLE = {
   },
 };
 
+const campaignScale = coordinate => Math.round(coordinate * 1.25);
+
 function villageCampaign(config) {
   const { village, seed } = config;
-  const [vx, vy] = village;
+  const [vx, vy] = village.map(campaignScale);
   const defense = Boolean(config.waves);
   return {
     ...config,
+    camera: config.camera.map(campaignScale),
     briefing() { return `<p>${this.orders}</p>`; },
 
     createMap() {
-      const map = new GameMap(56, 38, seed);
-      map.roads = [[[0, vy], [vx, vy], [56, vy]], [[vx, 0], [vx, 38]]];
+      const map = new GameMap(72, 48, seed);
+      map.roads = [[[0, vy], [vx, vy], [map.W, vy]], [[vx, 0], [vx, map.H]]];
       if (config.sideStreet) map.roads.push([[vx + 8, vy], [vx + 8, vy - 9], [vx + 13, vy - 9]]);
       map.terrPre = map.terr.slice();
       for (const road of map.roads) map.drawRoad(road);
@@ -410,13 +417,15 @@ function villageCampaign(config) {
       this.attackers = [];
       this.nextWave = 18;
       this.drops = (config.airborne || []).map(([type, x, y], i) => {
-        const [tx, ty] = G.map.nearestPassable(x, y, 'inf');
+        const [tx, ty] = G.map.nearestPassable(campaignScale(x), campaignScale(y), 'inf');
         const start = 1 + i * 0.16;
         return { type, x: tx, y: ty, start, land: start + 4 };
       });
-      for (const [type, x, y] of config.allies || []) spawnUnit(type, 'player', x, y, defense ? 0 : Math.PI);
+      for (const [type, x, y] of config.allies || []) {
+        spawnUnit(type, 'player', campaignScale(x), campaignScale(y), defense ? 0 : Math.PI);
+      }
       for (const [type, x, y] of config.defenders || []) {
-        AI.setDefend(spawnUnit(type, 'enemy', x, y, config.playerFaction === 'ger' ? 0 : Math.PI), 4);
+        AI.setDefend(spawnUnit(type, 'enemy', campaignScale(x), campaignScale(y), config.playerFaction === 'ger' ? 0 : Math.PI), 4);
       }
       for (const y of [vy - 2, vy + 2]) {
         G.map.sandbagArc(vx + (defense ? 3 : -2), y, 1.4, -Math.PI * 0.45, Math.PI * 0.45);
@@ -464,9 +473,10 @@ function villageCampaign(config) {
       }
       if (G.time < this.nextWave) return;
       const count = this.waves[this.waveIndex++];
+      const { x, y } = this.flags[0];
       this.attackers = Array.from({ length: count }, (_, i) => {
-        const u = spawnUnit('light', 'enemy', 48, vy + (i - 1) * 3, Math.PI);
-        AI.setWave(u, vx + 0.5, vy + 0.5);
+        const u = spawnUnit('light', 'enemy', Math.round(G.map.W * 6 / 7), y + (i - 1) * 3, Math.PI);
+        AI.setWave(u, x + 0.5, y + 0.5);
         return u;
       });
       UI.msg(`Волна ${this.waveIndex} из ${this.waves.length}. Лёгкие танки идут с востока.`, 'warn');
@@ -529,15 +539,16 @@ const CAMPAIGNS = [
 ];
 
 function campaignOperation(config) {
-  const { playerFaction, seed, points, force, garrison, reserve } = config;
+  const { playerFaction, seed, force, garrison, reserve } = config;
+  const points = config.points.map(([name, x, y]) => [name, campaignScale(x), campaignScale(y)]);
   const east = playerFaction === 'ger';
-  const startX = east ? 63 : 12;
+  const startX = east ? 79 : 15;
   const angle = east ? W_ANG : 0;
   return {
     ...config,
     title: config.campaign + ' · ' + config.name,
     enemyFaction: east ? 'ussr' : 'ger',
-    camera: [startX, 24],
+    camera: [startX, 30],
     victoryText: 'Задача операции выполнена.',
     defeatText: 'Операция завершилась поражением.',
 
@@ -546,10 +557,11 @@ function campaignOperation(config) {
     },
 
     createMap() {
-      const map = new GameMap(76, 48, seed);
-      map.roads = [[[0, 24], [76, 24]], ...points.filter(([, , y]) => y !== 24)
-        .map(([, x, y]) => [[x, 24], [x, y], [x + (east ? -12 : 12), y]])];
-      for (const [cx, cy] of config.woods) {
+      const map = new GameMap(96, 60, seed);
+      const roadY = map.H / 2;
+      map.roads = [[[0, roadY], [map.W, roadY]], ...points.filter(([, , y]) => y !== roadY)
+        .map(([, x, y]) => [[x, roadY], [x, y], [x + (east ? -15 : 15), y]])];
+      for (const [cx, cy] of config.woods.map(pair => pair.map(campaignScale))) {
         for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 6; x <= cx + 6; x++) {
           if ((x - cx) ** 2 / 36 + (y - cy) ** 2 / 16 < 0.8 + hash2(x, y, seed) * 0.2) {
             map.set(x, y, T.FOREST);
@@ -559,7 +571,7 @@ function campaignOperation(config) {
       map.terrPre = map.terr.slice();
       for (const road of map.roads) map.drawRoad(road);
       if (config.hill) {
-        const [x, y] = config.hill;
+        const [x, y] = config.hill.map(campaignScale);
         map.addHill({ x, y, rx: 9, ry: 7, height: 24 });
       }
       if (config.village) {
@@ -581,7 +593,7 @@ function campaignOperation(config) {
       this.attackers = [];
       force.forEach((type, i) => {
         spawnUnit(type, 'player', startX + (Math.floor(i / 5) * 3 * (east ? 1 : -1)),
-          18 + i % 5 * 3, angle);
+          24 + i % 5 * 3, angle);
       });
       for (const flag of this.flags) {
         garrison.forEach((type, i) => {
@@ -629,7 +641,7 @@ function campaignOperation(config) {
       }
       if (this.counterattackAt !== null && G.time >= this.counterattackAt && !this.attackers.length) {
         this.attackers = reserve.map((type, i) => {
-          const x = east ? 10 : 65;
+          const x = east ? 10 : G.map.W - 11;
           const unit = spawnUnit(type, 'enemy', x, flag.y + i * 3 - 5, angle + Math.PI);
           AI.setWave(unit, flag.x + 0.5, flag.y + i - 1);
           return unit;

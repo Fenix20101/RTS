@@ -1266,6 +1266,28 @@ const R = {
     return m.inb(tx, ty) && G.explored[ty * m.W + tx];
   },
 
+  buildingOccludes(b, cx, cy, unit) {
+    // Такой же порядок по глубине, как при отрисовке объектов.
+    if (unit.x + unit.y + 1 >= cx + cy || b.destroyed) return false;
+    const [screenX, feet] = this.groundISO(unit.x, unit.y);
+    const x0 = b.x * TILE + 2, x1 = (b.x + b.w) * TILE - 2;
+    const y0 = b.y * TILE + 2, y1 = (b.y + b.h) * TILE - 2;
+    // Сечение здания вдоль луча с постоянной экранной координатой x.
+    const nearY = Math.max(y0, x0 - screenX);
+    const farY = Math.min(y1, x1 - screenX);
+    if (nearY >= farY) return false;
+    const { wallH, roofH } = b.kind ? { wallH: 10, roofH: 0 } : this.houseProfile(b);
+    const ridge = b.ridgeH ? cy : cx - screenX;
+    const halfSpan = (b.ridgeH ? y1 - y0 : x1 - x0) / 2;
+    const roofTop = y => y - wallH - roofH * Math.max(0, 1 - Math.abs(y - ridge) / halfSpan);
+    const lift = G.map.heightAt(cx, cy);
+    const projection = screenX * 0.5 - lift;
+    const top = Math.min(roofTop(nearY), roofTop(farY), roofTop(clamp(ridge, nearY, farY))) + projection;
+    const bottom = farY + projection;
+    const height = unit.cls === 'inf' && unit.isProne() ? 4 : 11;
+    return feet > top && feet - height < bottom;
+  },
+
   collectObjects() {
     const ctx = this.ctx, m = G.map, out = [];
     const add = (x, y, depth, draw) => {
@@ -1277,7 +1299,7 @@ const R = {
         ctx.restore();
       } });
     };
-    // занятость клеток видимыми юнитами — для прозрачности деревьев и домов
+    // Занятость клеток видимыми юнитами используется для деревьев.
     const occ = this.occ; occ.fill(0);
     const units = [];
     for (const u of G.units) {
@@ -1306,11 +1328,14 @@ const R = {
     for (const b of m.buildings) {
       const cx = (b.x + b.w / 2) * TILE, cy = (b.y + b.h / 2) * TILE;
       if (!this.inView(cx, cy, 60)) continue;
-      let hide = false;
-      for (let y = b.y; y < b.y + b.h + 1 && !hide; y++) for (let x = b.x; x < b.x + b.w + 1; x++) if (occ[y * m.W + x]) { hide = true; break; }
+      const hide = units.some(unit => this.buildingOccludes(b, cx, cy, unit));
       add(cx, cy, cx + cy, () => {
-        if (b.kind) this.drawFortification(ctx, b, cx, cy);
-        else this.drawHouse(ctx, b, hide);
+        if (b.kind) {
+          ctx.save();
+          if (hide) ctx.globalAlpha *= 0.45;
+          this.drawFortification(ctx, b, cx, cy);
+          ctx.restore();
+        } else this.drawHouse(ctx, b, hide);
         if (b.destroyed || b.hp <= 0) return;
         const occupied = b.passengers?.[0]?.side === 'player';
         const selected = UI.selectedBuilding === b && !G.selection.size;
