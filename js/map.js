@@ -299,11 +299,11 @@ class GameMap {
   }
   placeProps(villages, rS, rN) {
     const rng = RNG(this.seed + 404);
-    // колодцы-журавли в центрах сёл
+    // Общие колодцы в центрах сёл.
     for (const [vx, vy] of villages) {
       for (let a = 0; a < 30; a++) {
         const x = Math.floor(vx + (rng() - 0.5) * 8), y = Math.floor(vy + (rng() - 0.5) * 8);
-        if (this.freeTile(x, y)) { this.addProp('well', (x + 0.5) * TILE, (y + 0.5) * TILE, false); break; }
+        if (this.freeTile(x, y, [T.GRASS]) && !this.propGrid[this.idx(x, y)]) { this.addProp('well', (x + 0.5) * TILE, (y + 0.5) * TILE, false); break; }
       }
     }
     // поля: стога, кое-где изгородь по краю
@@ -466,6 +466,12 @@ class GameMap {
     if (style !== 'barrack' && form > 0.38) {
       const [x, y] = this.yardTile(yard, width - 3, depth - 4);
       this.addProp('shed', (x + 0.5) * TILE, (y + 0.5) * TILE, false);
+    }
+    if (depth >= 6 && hash2(yard.x, yard.y, this.seed + 167) < 0.38) {
+      const [x, y] = this.yardTile(yard, 0, depth - 3);
+      if (this.freeTile(x, y, [T.GRASS]) && !this.propGrid[this.idx(x, y)]) {
+        this.addProp('well', (x + 0.5) * TILE, (y + 0.5) * TILE, false);
+      }
     }
     const fenceStyles = ['painted', 'whitewashed', 'picket', 'board', 'weathered', 'rail', 'wattle', 'stone', 'brick'];
     const fenceStyle = fenceStyles[Math.floor(hash2(yard.x, yard.y, this.seed + 139) * fenceStyles.length)];

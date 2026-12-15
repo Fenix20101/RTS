@@ -23,7 +23,7 @@ const WRECK_RGB = [58, 54, 49], TRACK_RGB = [46, 45, 40], STEEL_RGB = [44, 44, 4
 const R = {
   cam: { x: 0, y: 0, z: 1 },
   markers: [], trees: [],
-  vegetationVersion: 2,
+  vegetationVersion: 3,
 
   init(canvas, savedTrees, savedVegetationVersion) {
     this.canvas = canvas;
@@ -238,7 +238,7 @@ const R = {
         }
       } else if (t === T.GRASS && !m.yardTiles[m.idx(x, y)] && hash2(x, y, m.seed + 67) < 0.018) {
         this.trees.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, s: 0.65 + hash2(x, y, 81) * 0.4,
-          v: Math.floor(hash2(x, y, 82) * 5), tx: x, ty: y });
+          v: Math.floor(hash2(x, y, 82) * 5), woodlandTree: Math.floor(hash2(x, y, 125) * 3), tx: x, ty: y });
       }
     }
     this.makeScrub();
@@ -249,7 +249,7 @@ const R = {
     });
     for (const { x, y, bush } of m.yardPlants) {
       this.trees.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, tx: x, ty: y,
-        v: bush ? 8 : 1, s: bush ? 0.82 : 0.56, forestArt: bush ? 0 : undefined, bush });
+        v: bush ? 8 : 1, s: bush ? 0.82 : 0.56, forestArt: bush ? 0 : undefined, woodlandTree: bush ? undefined : (x + y) % 2, bush });
     }
     this.indexVegetation();
   },
@@ -645,13 +645,13 @@ const R = {
   paintTextured(d, pw, ph, px0, py0, gw, jx, jy, lo, fm, wm, forest, rubble) {
     const m = G.map, A = ASSETS.tex;
     const TGT = {
-      [T.GRASS]: ['grass', [96, 103, 55]], [T.FIELD]: ['field', [156, 138, 80]], [T.FOREST]: ['forest', [76, 72, 49]],
-      [T.WATER]: ['water', [52, 78, 80]], [T.ROAD]: ['road', [139, 119, 90]], [T.BRIDGE]: ['water', [52, 78, 80]],
+      [T.GRASS]: ['grass', [96, 103, 55]], [T.FIELD]: ['field', [138, 124, 84]], [T.FOREST]: ['forest', [76, 72, 49]],
+      [T.WATER]: ['water', [52, 78, 80]], [T.ROAD]: ['road', [128, 111, 87]], [T.BRIDGE]: ['water', [52, 78, 80]],
       [T.RUBBLE]: ['rubble', [112, 102, 92]], [T.SAND]: ['sand', [164, 148, 110]],
     };
     // насколько сохранять контраст фото-текстуры
-    const CON = { [T.GRASS]: 0.74, [T.FIELD]: 0.75, [T.FOREST]: 0.32, [T.WATER]: 0.9, [T.ROAD]: 0.5, [T.BRIDGE]: 0.9, [T.RUBBLE]: 0.9, [T.SAND]: 0.7 };
-    const DETAIL = { [T.GRASS]: 2, [T.FOREST]: 7, [T.RUBBLE]: 2, [T.SAND]: 2, [T.ROAD]: 4 };
+    const CON = { [T.GRASS]: 0.74, [T.FIELD]: 0.82, [T.FOREST]: 0.32, [T.WATER]: 0.9, [T.ROAD]: 0.68, [T.BRIDGE]: 0.9, [T.RUBBLE]: 0.9, [T.SAND]: 0.7 };
+    const DETAIL = { [T.GRASS]: 2, [T.FOREST]: 7, [T.RUBBLE]: 2, [T.SAND]: 2, [T.ROAD]: 2 };
     const L = {};
     for (const t in TGT) {
       const [n, c] = TGT[t], tx = ASSETS.has(n) ? A[n] : A.road;
@@ -715,7 +715,8 @@ const R = {
         if (t === T.FIELD) {
           // разные посевы: перекрашиваем по яркости текстуры, борозды — полосы поперёк направления
           const fv = m.fieldVar ? m.fieldVar[sy * m.W + sx] : 0;
-          const furrow = (((fdir ? wy : wx) % 6) < 2) ? 1 : 0;
+          const row = fdir ? wy : wx;
+          const furrow = 0.5 + 0.5 * Math.cos((row + l * 1.4) * Math.PI / 3);
           if (fv === 1) {        // пашня
             const lum = (r + g + b) / 3 / 120;
             r = 92 * lum; g = 72 * lum; b = 52 * lum;
@@ -723,7 +724,7 @@ const R = {
           } else if (fv === 2) { // зелёные всходы рядами
             const lum = (r + g + b) / 3 / 120;
             r = 84 * lum; g = 104 * lum; b = 52 * lum;
-            if (furrow) { r = r * 0.8 + 18; g = g * 0.75 + 12; b = b * 0.8 + 8; }
+            r += (18 - r * 0.2) * furrow; g += (12 - g * 0.25) * furrow; b += (8 - b * 0.2) * furrow;
           } else if (fv === 3) { // скошенное сено
             const lum = (r + g + b) / 3 / 120;
             r = 150 * lum; g = 140 * lum; b = 92 * lum;
@@ -781,7 +782,7 @@ const R = {
           const bank = smooth(clamp((w - 0.07) / 0.35, 0, 1));
           const dampPatch = smooth(clamp((0.55 - l) * 4, 0, 1));
           const mud = clamp((bank * 0.85 + dampPatch * 0.2) * (0.65 + rut * 0.35), 0, 1);
-          const roadLight = light * (1 - f * 0.28) * (1 - rut * 0.10 + dust * (1 - mud) * 0.20);
+          const roadLight = light * (1 - f * 0.28) * (1 - rut * 0.10 + dust * (1 - mud) * 0.13);
           blend(i, L[T.ROAD], wx, wy, roadAlpha, roadLight,
             1 - mud * 0.31, 1 - mud * 0.32, 1 - mud * 0.29);
         }
