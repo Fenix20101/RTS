@@ -23,7 +23,7 @@ const WRECK_RGB = [58, 54, 49], TRACK_RGB = [46, 45, 40], STEEL_RGB = [44, 44, 4
 const R = {
   cam: { x: 0, y: 0, z: 1 },
   markers: [], trees: [],
-  vegetationVersion: 1,
+  vegetationVersion: 2,
 
   init(canvas, savedTrees, savedVegetationVersion) {
     this.canvas = canvas;
@@ -214,14 +214,15 @@ const R = {
       if (t === T.FOREST) {
         const dense = zones[i] === 3, interior = zones[i] >= 2;
         const roll = hash2(x, y, m.seed + 1);
-        const n = gaps[i] ? 0 : dense ? 2 + (roll < 0.28) : interior ? 1 + (roll < 0.38) : +(roll < 0.70);
-        const conifers = dense ? 0.82 : interior ? 0.42 : 0.16;
+        const n = gaps[i] ? 0 : dense ? 1 + (roll < 0.72) : interior ? 1 + (roll < 0.12) : +(roll < 0.46);
+        const conifers = dense ? 0.94 : interior ? 0.57 : 0.09;
         for (let k = 0; k < n; k++) {
           const kind = hash2(x, y, k + 40);
+          const woodlandTree = kind >= conifers ? (kind < (1 + conifers) / 2 ? 0 : 1) : dense || kind < conifers * 0.47 ? 3 : 2;
           this.trees.push({
             x: (x + 0.15 + hash2(x, y, k * 3 + 11) * 0.7) * TILE, y: (y + 0.15 + hash2(x, y, k * 3 + 12) * 0.7) * TILE,
             s: (dense ? 1.14 : interior ? 1.04 : 0.87) + hash2(x, y, k * 3 + 13) * 0.42,
-            v: kind < conifers ? 5 + Math.floor(kind / conifers * 3) : Math.floor((kind - conifers) / (1 - conifers) * 5), tx: x, ty: y,
+            woodlandTree, v: kind < conifers ? 5 + Math.floor(kind / conifers * 3) : Math.floor((kind - conifers) / (1 - conifers) * 5), tx: x, ty: y,
           });
         }
         const undergrowth = hash2(x, y, m.seed + 742);
@@ -232,7 +233,7 @@ const R = {
           }
           if (gaps[i] === 2) {
             this.trees.push({ x: (x + 0.54) * TILE, y: (y + 0.48) * TILE, tx: x, ty: y,
-              s: 0.8 + roll * 0.38, deadwood: true, forestArt: dense ? (roll < 0.5 ? 4 : 5) : 3 });
+              s: 1.08 + roll * 0.46, deadwood: true, forestArt: dense ? (roll < 0.5 ? 4 : 5) : 3 });
           }
         }
       } else if (t === T.GRASS && !m.yardTiles[m.idx(x, y)] && hash2(x, y, m.seed + 67) < 0.018) {
@@ -644,13 +645,13 @@ const R = {
   paintTextured(d, pw, ph, px0, py0, gw, jx, jy, lo, fm, wm, forest, rubble) {
     const m = G.map, A = ASSETS.tex;
     const TGT = {
-      [T.GRASS]: ['grass', [96, 103, 55]], [T.FIELD]: ['field', [156, 138, 80]], [T.FOREST]: ['forest', [68, 80, 46]],
+      [T.GRASS]: ['grass', [96, 103, 55]], [T.FIELD]: ['field', [156, 138, 80]], [T.FOREST]: ['forest', [76, 72, 49]],
       [T.WATER]: ['water', [52, 78, 80]], [T.ROAD]: ['road', [139, 119, 90]], [T.BRIDGE]: ['water', [52, 78, 80]],
       [T.RUBBLE]: ['rubble', [112, 102, 92]], [T.SAND]: ['sand', [164, 148, 110]],
     };
     // насколько сохранять контраст фото-текстуры
-    const CON = { [T.GRASS]: 0.88, [T.FIELD]: 0.75, [T.FOREST]: 0.32, [T.WATER]: 0.9, [T.ROAD]: 0.5, [T.BRIDGE]: 0.9, [T.RUBBLE]: 0.9, [T.SAND]: 0.7 };
-    const DETAIL = { [T.GRASS]: 1, [T.FOREST]: 7, [T.RUBBLE]: 2, [T.SAND]: 2, [T.ROAD]: 4 };
+    const CON = { [T.GRASS]: 0.74, [T.FIELD]: 0.75, [T.FOREST]: 0.32, [T.WATER]: 0.9, [T.ROAD]: 0.5, [T.BRIDGE]: 0.9, [T.RUBBLE]: 0.9, [T.SAND]: 0.7 };
+    const DETAIL = { [T.GRASS]: 2, [T.FOREST]: 7, [T.RUBBLE]: 2, [T.SAND]: 2, [T.ROAD]: 4 };
     const L = {};
     for (const t in TGT) {
       const [n, c] = TGT[t], tx = ASSETS.has(n) ? A[n] : A.road;
@@ -659,7 +660,7 @@ const R = {
     }
     const worn = ASSETS.has('grass_worn') ? A.grass_worn : null;
     const wornGrass = worn && {
-      d: worn.d, w: worn.w, h: worn.h, c: [105, 105, 67], con: 0.9, scale: 1,
+      d: worn.d, w: worn.w, h: worn.h, c: [105, 105, 67], con: 0.82, scale: 2,
       kr: 105 / worn.mean[0], kg: 105 / worn.mean[1], kb: 67 / worn.mean[2],
     };
     const coverage = (distance, center, width) => smooth(clamp((center + width - distance) / (2 * width), 0, 1));
@@ -1550,8 +1551,14 @@ const R = {
       ctx.scale(1 - 0.35 * fall, 1 - 0.3 * fall);
       ix = iy = 0;
     } else if (seeThrough && !t.bush) ctx.globalAlpha = 0.38;
+    const woodland = ASSETS.woodlandTrees;
     const A = ASSETS.trees;
-    if (A) {
+    if (woodland && t.woodlandTree !== undefined) {
+      const col = t.woodlandTree % 2, row = Math.floor(t.woodlandTree / 2);
+      const h = (t.woodlandTree < 2 ? 54 : 67) * t.s;
+      const w = h * 0.75;
+      ctx.drawImage(woodland, col * 192, row * 256, 192, 256, ix - w / 2, iy - h + 2, w, h);
+    } else if (A) {
       const kind = t.v < 5 ? 'leafy' : t.v < 8 ? 'pine' : 'bush';
       if (!this.treeKinds) {
         this.treeKinds = {};
