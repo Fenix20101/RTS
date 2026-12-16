@@ -1,0 +1,11 @@
+Стальной рубеж — портативная версия Godot
+
+Скопируйте папку целиком и запустите SteelFront.exe.
+SteelFront.pck должен находиться рядом с EXE.
+
+Сборка предназначена для 64-разрядной Windows с драйвером, поддерживающим OpenGL 3.3.
+Устанавливать Godot, Node.js или WebView2 для запуска не требуется.
+
+Copyright (c) 2014-present Godot Engine contributors.
+Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
+Лицензии движка и его компонентов находятся в GODOT-LICENSE.txt и GODOT-COPYRIGHT.txt.

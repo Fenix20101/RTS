@@ -1,0 +1,64 @@
+extends RefCounted
+
+const ASSETS := "res://generated/assets/"
+const TERRAIN := preload("res://terrain.gdshader")
+const Vehicle := preload("res://vehicle.gd")
+
+func surface(data: Dictionary) -> Sprite2D:
+	var cells := Image.create_empty(data.width, data.height, false, Image.FORMAT_RG8)
+	for y in range(data.height):
+		for x in range(data.width):
+			var i: int = y * data.width + x
+			cells.set_pixel(x, y, Color8(data.terrain[i], 255 if data.hills[i] else 0, 0))
+	var mat := ShaderMaterial.new()
+	mat.shader = TERRAIN
+	for kind in ["grass", "field", "forest", "water", "road", "planks", "rubble", "sand"]:
+		mat.set_shader_parameter(kind, load(ASSETS + kind + ".jpg"))
+	mat.set_shader_parameter("tile", data.tile)
+	var ground := Sprite2D.new()
+	ground.texture = ImageTexture.create_from_image(cells)
+	ground.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ground.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
+	ground.centered = false
+	ground.material = mat
+	ground.transform = Transform2D(Vector2(1, 0.5) * data.tile, Vector2(-1, 0.5) * data.tile, Vector2.ZERO)
+	ground.z_index = -1
+	return ground
+
+func plant(layer: Node2D, vegetation: Array) -> void:
+	var trees := preload("res://generated/assets/woodland_trees.webp")
+	var shrubs := preload("res://generated/assets/forest_undergrowth.webp")
+	var reeds := preload("res://generated/assets/river_reeds.webp")
+	for item in vegetation:
+		var plant := Sprite2D.new()
+		var frame: int = item[3]
+		var size: Vector2
+		var width: float
+		var anchor := 1.0
+		var columns := 3
+		if frame < 4:
+			plant.texture = trees
+			columns = 2
+			size = Vector2(192, 256)
+			width = (54.0 if frame < 2 else 67.0) * 0.75
+			plant.position.y = 2.0
+		elif frame < 10:
+			plant.texture = shrubs
+			frame -= 4
+			size = Vector2(256, 192)
+			width = 43.0 if item[4] else 25.0
+			anchor = 0.54 if item[4] else 0.86
+		else:
+			plant.texture = reeds
+			frame -= 10
+			size = Vector2(192, 160)
+			width = 16.0
+		plant.region_enabled = true
+		plant.region_rect = Rect2(Vector2(frame % columns, floorf(float(frame) / columns)) * size, size)
+		plant.centered = false
+		plant.offset = -size * Vector2(0.5, anchor)
+		plant.scale = Vector2.ONE * (width * item[2] / size.x)
+		plant.position += Vehicle.project(Vector2(item[0], item[1]))
+		layer.add_child(plant)
+
+
