@@ -106,6 +106,8 @@ func run():
 		verify(b.orders.is_empty(),"stop")
 		h.command("face")
 		h.point_order(u.world_position+Vector2(0,100),false)
+		verify(u.facing != PI/2,"gradual turn")
+		for i in 120: u.advance(0.05)
 		verify(abs(u.facing-PI/2)<0.01,"face")
 		h.command("fire")
 		h.point_order(u.world_position+Vector2(0,100),false)

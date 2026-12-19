@@ -10,7 +10,7 @@ static func snapshot(battle, title: String) -> Dictionary:
 			v.hp, v.turret_angle, v.cooldown, v.wave_time,
 			{"squad":v.squad,"hold_fire":v.hold_fire,"stance":v.stance,"dug":v.dug,
 			"dig_time":v.dig_time,"attack_move":v.attack_move,"ground_order":v.ground_order,
-			"setup":v.setup_remaining,"kills":v.kills,"spawn_at":v.spawn_at,"carrier":targets.find(v.carrier),
+			"drive":v.drive_speed,"face":v.face_order,"setup":v.setup_remaining,"kills":v.kills,"spawn_at":v.spawn_at,"carrier":targets.find(v.carrier),
 			"boarding":targets.find(v.boarding),"focus_unit":targets.find(v.focus_unit),
 			"service_target":targets.find(v.service_target),"supply":v.supply,"service_timer":v.service_timer,
 			"ammo":v.stats.weapons.map(func(w): return w.get("left"))}])
@@ -105,6 +105,8 @@ static func restore(battle, state: Dictionary) -> void:
 			unit.route.clear()
 		if entry.size()>10:
 			var extra = entry[10]
+			unit.drive_speed = extra.get("drive", 0.0)
+			unit.face_order = extra.get("face", INF)
 			unit.setup_remaining = extra.get("setup", 0.0)
 			for key in ["squad","hold_fire","stance","dug","dig_time","attack_move","ground_order","kills","spawn_at"]:
 				unit.set(key,extra[key])

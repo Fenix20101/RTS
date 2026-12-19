@@ -79,6 +79,8 @@ func _ready() -> void:
 		vehicle.facing = entry.angle
 		vehicle.turret_angle = entry.angle
 		vehicle.stats = entry.combat
+		vehicle.navigation = grid
+		vehicle.tile_size = tile
 		vehicle.card = catalog.cards[entry.combat.get("card",entry.sprite)].duplicate()
 		vehicle.card.name = entry.get("name",vehicle.card.name)
 		vehicle.supply = int(vehicle.card.get("supply",0))

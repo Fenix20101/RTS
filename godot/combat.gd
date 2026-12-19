@@ -20,6 +20,7 @@ func scan(unit: Vehicle, battle) -> void:
 	unit.target_unit = null
 	var best := INF
 	for other: Vehicle in battle.vehicles:
+		if unit.hold_fire and other != unit.focus_unit: continue
 		if other.friendly == unit.friendly or other.hp <= 0 or other.carrier or other.spawn_at > battle.elapsed:
 			continue
 		var distance := unit.world_position.distance_squared_to(other.world_position)
@@ -59,9 +60,9 @@ func step(battle, dt: float) -> void:
 		unit.cooldown = maxf(0, unit.cooldown - dt * unit.crew_efficiency())
 		if unit.setup_remaining > 0:
 			unit.setup_remaining = maxf(0, unit.setup_remaining - dt)
-			continue
+		if is_finite(unit.face_order): continue
 		if unit.ground_order.is_finite():
-			area_order(unit,battle,dt)
+			if unit.setup_remaining <= 0: area_order(unit,battle,dt)
 			continue
 		if unit.hold_fire and not unit.focus_unit:
 			unit.target_unit = null
@@ -75,7 +76,8 @@ func step(battle, dt: float) -> void:
 			if unit.stats.turret and unit.route_index < unit.route.size():
 				aim(unit, unit.facing, dt)
 			continue
-		if not unit.stats.turret and not unit.attack_move and unit.route_index < unit.route.size():
+		if unit.setup_remaining > 0: continue
+		if not unit.stats.turret and unit.route_index < unit.route.size() and not unit.pause_to_fire():
 			continue
 		var angle := (enemy.world_position - unit.world_position).angle()
 		if not aim(unit, angle, dt) or unit.cooldown > 0:

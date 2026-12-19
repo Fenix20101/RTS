@@ -37,6 +37,29 @@ var shelters: Array = []
 var building
 var selection: Array = []
 var mode := ""
+var attack_cursor: ImageTexture
+
+func setup_attack_cursor() -> void:
+	var image := Image.new()
+	var shape := '<circle cx="20" cy="20" r="13"/><path d="M20 2V12 M20 28V38 M2 20H12 M28 20H38 M19 20H21"/>'
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" fill="none" stroke-linecap="round">'
+	svg += '<g stroke="#260707" stroke-width="4">' + shape + '</g>'
+	svg += '<g stroke="#ff3636" stroke-width="2">' + shape + '</g></svg>'
+	if image.load_svg_from_string(svg) == OK:
+		attack_cursor = ImageTexture.create_from_image(image)
+		Input.set_custom_mouse_cursor(attack_cursor, Input.CURSOR_CAN_DROP, Vector2(20,20))
+
+func cursor_at(point: Vector2) -> Input.CursorShape:
+	if not battle.dragging and not panning:
+		var hovered: Vehicle = battle.unit_at(point)
+		if hovered and not hovered.friendly and hovered.hp > 0:
+			return Input.CURSOR_CAN_DROP
+	return Input.CURSOR_CROSS if mode else Input.CURSOR_ARROW
+
+func _exit_tree() -> void:
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	Input.set_custom_mouse_cursor(null, Input.CURSOR_CAN_DROP)
+
 var last_group := 0
 var last_time := 0
 var last_event: Vector2
@@ -46,7 +69,6 @@ var hold := [0.0,0.0]
 var finished := false
 var previous_tasks := ""
 var panning := false
-var last_alt := false
 var wave := 0
 var wave_at := -1.0
 
@@ -91,6 +113,7 @@ func setup(game, data: Dictionary, catalog: Dictionary) -> void:
 		shelter.position = Vehicle.project(shelter.world_position)
 		shelters.append(shelter)
 		battle.add_child(shelter)
+	setup_attack_cursor()
 	source = catalog
 	flags = data.flags
 	if game.active_id == "campaign-ussr": wave_at = 18.0
@@ -267,7 +290,7 @@ func refresh() -> void:
 		inspect = null
 		building = null
 	if selection.is_empty(): mode = ""
-	Input.set_default_cursor_shape(Input.CURSOR_CROSS if mode else Input.CURSOR_ARROW)
+
 	info.refresh(selection,inspect)
 	mini.queue_redraw()
 	timer.text = stamp()
@@ -326,17 +349,38 @@ func open_dialog(page: String) -> void:
 	popup.page = page
 	get_parent().add_child(popup)
 
+func _draw() -> void:
+	# Keep the outline pixel-aligned above terrain, foliage and unit sprites.
+	var show_all := Input.is_physical_key_pressed(KEY_ALT)
+	var view: Transform2D = battle.get_canvas_transform()
+	var zoom := view.x.length()
+	for unit: Vehicle in battle.vehicles:
+		if not unit.visible or unit.hp <= 0 or not (unit.selected or show_all or unit.hp < unit.stats.hp):
+			continue
+		var anchor := view * unit.position
+		var lift := maxf(13, (20 if unit.infantry else 30) * zoom)
+		var width := roundf(clampf(22 * zoom, 14, 36))
+		var pos := (anchor - Vector2(width / 2, lift)).round()
+		var track := Rect2(pos, Vector2(width, 3))
+		if unit.selected:
+			draw_rect(track.grow(3), Color("090b07"))
+			draw_rect(track.grow(2), Color("e8dcb0"))
+		draw_rect(track.grow(1), Color("090b07"))
+		draw_rect(track, Color("49493e"))
+		track.size.x = clampf(roundf(width * unit.hp / unit.stats.hp), 1, width)
+		draw_rect(track, Color("97d975") if unit.friendly else Color("ef7758"))
+
 func _process(delta: float) -> void:
 	if get_tree().paused: return
+	queue_redraw()
+	var cursor := Input.CURSOR_ARROW
+	if get_viewport().gui_get_hovered_control() == null:
+		cursor = cursor_at(get_viewport().get_mouse_position())
+	Input.set_default_cursor_shape(cursor)
 	remaining -= delta
 	if remaining <= 0:
 		remaining = 0.2
 		refresh()
-	var alt := Input.is_physical_key_pressed(KEY_ALT)
-	if alt != last_alt:
-		last_alt = alt
-		for unit in battle.vehicles:
-			unit.queue_redraw()
 	if battle.dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		battle.dragging = false
 		battle.queue_redraw()
@@ -414,6 +458,7 @@ func group(n: int,event: InputEventKey) -> void:
 func stop(u) -> void:
 	u.route.clear()
 	u.route_index = 0
+	u.face_order = INF
 	u.dig_time = 0
 	u.attack_move = false
 	u.target_unit = null
@@ -470,8 +515,12 @@ func point_order(world: Vector2,repeat: bool) -> void:
 				if not unit.infantry:
 					if not speaker: speaker = unit
 					stop(unit)
-					unit.facing = (world-unit.world_position).angle()
-					unit.turret_angle = unit.facing
+					if unit.stats.kind == "veh":
+						unit.drive_speed = 0
+						unit.face_order = (world-unit.world_position).angle()
+					else:
+						unit.facing = (world-unit.world_position).angle()
+						unit.turret_angle = unit.facing
 					unit.queue_redraw()
 			battle.feedback.mark(world)
 			battle.audio.reply(speaker, "ack")

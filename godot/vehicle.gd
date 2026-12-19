@@ -3,6 +3,10 @@ extends Node2D
 var world_position: Vector2
 var facing: float
 var speed: float
+var drive_speed := 0.0
+var navigation: AStarGrid2D
+var tile_size := 24.0
+var face_order := INF
 var vision: float
 var friendly: bool
 var infantry := false
@@ -60,21 +64,71 @@ func active() -> bool:
 func controllable() -> bool:
 	return friendly and visible and active()
 
+func pause_to_fire() -> bool:
+	return target_unit != null and (not hold_fire or focus_unit != null) and not boarding and not service_target and (attack_move or not stats.turret)
+
+func turn_hull(angle: float, delta: float) -> void:
+	var previous := direction()
+	var rate: float = stats.hullTurn * (1.0 - 0.65 * drive_speed / maxf(speed, 1.0))
+	facing = rotate_toward(facing, angle, rate * delta)
+	if previous != direction():
+		queue_redraw()
+
+func drive(offset: Vector2, delta: float) -> void:
+	var last := route_index == route.size() - 1
+	var distance := offset.length()
+	if distance < (1.0 if last else 4.0):
+		route_index += 1
+		if last: drive_speed = 0.0
+		return
+	var angle := offset.angle()
+	var error := absf(angle_difference(facing, angle))
+	var acceleration: float = stats.accel * tile_size
+	var brake := acceleration * 2.4
+	# Brake along the old heading before pivoting for a sharp turn.
+	if error < 1.05 or drive_speed <= 1.0:
+		turn_hull(angle, delta)
+	var limit := 0.0
+	if error < 1.05:
+		limit = speed * pow(cos(error), 3)
+		var exit_speed := 0.0
+		if not last:
+			var onward := route[route_index + 1] - route[route_index]
+			exit_speed = speed * maxf(0, onward.normalized().dot(offset.normalized()))
+		limit = minf(limit, sqrt(exit_speed * exit_speed + 2.0 * brake * distance))
+	drive_speed = move_toward(drive_speed, limit, delta * (brake if limit < drive_speed else acceleration))
+	var next := world_position + Vector2.from_angle(facing) * minf(distance, drive_speed * delta)
+	var cell := Vector2i((next / tile_size).floor())
+	if not navigation.region.has_point(cell) or navigation.is_point_solid(cell):
+		drive_speed = 0.0
+		return
+	world_position = next
+	position = project(next)
+
 func advance(delta: float) -> void:
 	if dig_time > 0:
 		dig_time = maxf(0,dig_time-delta)
 		if dig_time == 0:
 			dug = true
 			queue_redraw()
-	if attack_move and target_unit and not hold_fire:
+	if is_finite(face_order) and active():
+		turn_hull(face_order, delta)
+		turret_angle = rotate_toward(turret_angle, face_order, stats.turn * delta)
+		queue_redraw()
+		if absf(angle_difference(facing, face_order)) < 0.001 and absf(angle_difference(turret_angle, face_order)) < 0.001:
+			face_order = INF
 		return
-	if not active() or route_index >= route.size():
+	if not active() or route_index >= route.size() or pause_to_fire():
+		drive_speed = 0.0
 		if walking:
 			walking = false
 			queue_redraw()
 		return
 	var target := route[route_index]
 	var offset := target - world_position
+	if stats.kind == "veh":
+		drive(offset, delta)
+		return
 	dug = false
 	var travel := speed * crew_efficiency() * delta * (0.4 if stance == "prone" else 1.0)
 	if offset.length_squared() > 0.0001:
@@ -103,12 +157,6 @@ static func project(point: Vector2) -> Vector2:
 func _draw() -> void:
 	if dug:
 		draw_arc(Vector2.ZERO,9,0,TAU,20,Color("483722"),4)
-	if hp < stats.hp or selected or Input.is_physical_key_pressed(KEY_ALT):
-		var bar := Vector2(-10, -20 if infantry else -30)
-		var track := Rect2(bar, Vector2(20, 3))
-		draw_rect(track.grow(1), Color("090b07"))
-		draw_rect(track, Color("49493e"))
-		draw_rect(Rect2(bar, Vector2(20 * hp / stats.hp, 3)), Color("97d975") if friendly else Color("ef7758"))
 	if selected:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
 		draw_arc(Vector2.ZERO, 6.0 if infantry else 13.0, 0.0, TAU, 22, Color("8cff6a"), 1.6, true)

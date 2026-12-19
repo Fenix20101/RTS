@@ -5,6 +5,10 @@ const Vehicle = preload("res://vehicle.gd")
 static func run(battle) -> bool:
 	# Synchronous tests quit before voice playback can finish.
 	AudioServer.set_bus_mute(0, true)
+	if "--auto-test" in OS.get_cmdline_user_args():
+		return auto_fire(battle)
+	if "--drive-test" in OS.get_cmdline_user_args():
+		return driving(battle)
 	if "--full-battle" in OS.get_cmdline_user_args():
 		return full_battle(battle)
 	if battle.active_id == "training":
@@ -71,8 +75,9 @@ static func obstacles(battle) -> bool:
 		if soldier.route.has((origin + goal) / 2) or soldier.route.size() == 2:
 			return false
 		tank.world_position = origin
+		tank.facing = (goal - origin).angle()
 		tank.route = PackedVector2Array([goal])
-		for i in 30:
+		for i in 90:
 			battle.simulate(0.05)
 		var path: Array = fences.grid.get_id_path(start, end)
 		print("Fence ", edge, " detour ", soldier.route.size(), " opened path ", path)
@@ -170,3 +175,67 @@ static func crews(battle) -> bool:
 		checked += 1
 	print("Crew tests: ",checked)
 	return checked == 9
+
+static func driving(battle) -> bool:
+	var tank: Vehicle = battle.vehicles[0]
+	var enemy: Vehicle = battle.vehicles[13]
+	var point: Vector2 = battle.get_canvas_transform() * (enemy.position - Vector2(0,7))
+	if not battle.hud.attack_cursor or battle.hud.cursor_at(point) != Input.CURSOR_ARROW: return false
+	enemy.show()
+	if battle.hud.cursor_at(point) != Input.CURSOR_CAN_DROP: return false
+	enemy.hide()
+	if battle.hud.cursor_at(point) != Input.CURSOR_ARROW: return false
+	var origin := tank.world_position
+	tank.selected = true
+	battle.order_move(origin + Vector2(240,0))
+	battle.plan_routes()
+	for i in 80: tank.advance(0.05)
+	var speed := tank.drive_speed
+	var before := tank.world_position
+	battle.order_move(origin)
+	battle.plan_routes()
+	tank.advance(0.05)
+	if speed < tank.speed * 0.9 or tank.drive_speed >= speed or tank.drive_speed == 0 or tank.world_position.x < before.x: return false
+	var stopped := false
+	for i in 400:
+		var old := tank.facing
+		tank.advance(0.05)
+		if absf(angle_difference(old,tank.facing)) > tank.stats.hullTurn * 0.05 + 0.0001: return false
+		if tank.drive_speed == 0 and tank.route_index < tank.route.size(): stopped = true
+		if tank.world_position.x < before.x and not stopped: return false
+	print("Reverse order: ",speed," px/s, stopped ",stopped,", final distance ",tank.world_position.distance_to(origin))
+	if not stopped or tank.world_position.distance_to(origin) > 1: return false
+	if battle.issue_test_order() != 39: return false
+	while not battle.orders.is_empty(): battle.plan_routes()
+	var arrived := 0
+	for unit: Vehicle in battle.vehicles:
+		if not unit.friendly: continue
+		for i in 5200:
+			if unit.route_index >= unit.route.size(): break
+			unit.advance(0.05)
+		if unit.route_index == unit.route.size(): arrived += 1
+		else: print("Stalled ",unit.card.name," ",unit.route_index,"/",unit.route.size()," ",unit.world_position," ",unit.route[unit.route_index])
+	print("Arrived ",arrived)
+	return arrived == 39
+
+static func auto_fire(battle) -> bool:
+	var soldier: Vehicle
+	var enemy: Vehicle
+	for unit: Vehicle in battle.vehicles:
+		if unit.infantry and unit.card.type == "rifle":
+			if unit.friendly: soldier = unit
+			else: enemy = unit
+	if not soldier or not enemy: return false
+	for unit: Vehicle in battle.vehicles:
+		if unit != soldier and unit != enemy: unit.spawn_at = 100
+	enemy.world_position = soldier.world_position + Vector2(48,0)
+	enemy.position = Vehicle.project(enemy.world_position)
+	enemy.hold_fire = true
+	soldier.route = PackedVector2Array([soldier.world_position + Vector2(0,120)])
+	var origin := soldier.world_position
+	for i in 12: battle.simulate(0.05)
+	if enemy.hp >= enemy.stats.hp or soldier.hp != soldier.stats.hp or soldier.world_position.distance_to(origin) > 5: return false
+	soldier.hold_fire = true
+	for i in 12: battle.simulate(0.05)
+	print("Infantry auto fire, enemy HP ",enemy.hp,", resumed movement ",soldier.world_position.distance_to(origin))
+	return soldier.world_position.distance_to(origin) > 5

@@ -120,5 +120,5 @@ fs.writeFileSync(path.join(output, battle.id + '.svg'),
 }
 
 fs.writeFileSync(path.join(output, 'visibility.json'), JSON.stringify(visibility));
-fs.writeFileSync(path.join(output, 'combat.version'), '3');
+fs.writeFileSync(path.join(output, 'combat.version'), '4');
 fs.writeFileSync(path.join(output, 'plants.json'), JSON.stringify({ grass: plants.grass }));

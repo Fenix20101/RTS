@@ -11,7 +11,7 @@ if not exist "%ENGINE%" (
   echo Godot executable not found: "%ENGINE%"
   goto fail
 )
-findstr /x "3" "generated\combat.version" >nul 2>nul
+findstr /x "4" "generated\combat.version" >nul 2>nul
 if errorlevel 1 (
   node export.cjs || goto fail
 )
