@@ -23,6 +23,8 @@ var settings := ConfigFile.new()
 var battle
 var fonts := {}
 var backdrop: Control
+var in_pause := false
+var status_text := ""
 
 func _ready() -> void:
 	if battle == null:
@@ -47,10 +49,17 @@ func _ready() -> void:
 		_apply_settings()
 		_background()
 	else:
+		settings.load(SETTINGS)
+		in_pause = page == "pause"
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	resized.connect(_layout)
-	_show("save" if battle != null else "root")
+	_show(page)
+	if battle == null and get_tree().has_meta("next_mission"):
+		var id = get_tree().get_meta("next_mission")
+		get_tree().remove_meta("next_mission")
+		page = "campaigns"
+		_brief(id)
 
 func _fill(node: Control) -> void:
 	add_child(node)
@@ -131,16 +140,17 @@ func _button(value: String, action: Callable, primary := true, parent: Control =
 func _layout() -> void:
 	if not is_instance_valid(panel):
 		return
-	var modal := page in ["settings","load","save"]
+	var modal := page in ["settings","load","save","pause","help","win","lose"]
 	var centered := modal or page == "brief"
 	var inset := 12.0 if size.x <= 600 else clampf(size.x * 0.05, 16, 104)
-	var width := minf(440 if modal else (680 if page == "root" else 760), size.x - inset * 2)
+	var widths := {"root":680,"pause":360,"settings":440,"load":440,"save":440,"win":480,"lose":480}
+	var width := minf(widths.get(page,760), size.x - inset * 2)
 	var pad := 18 if size.x <= 600 else (22 if modal else 30)
 	var box := panel.get_theme_stylebox("panel")
 	box.content_margin_left = pad
 	box.content_margin_right = pad
 	if is_instance_valid(logo):
-		var scale_px := 28 if centered else 46
+		var scale_px := 32 if page == "pause" else (28 if centered else 46)
 		logo.add_theme_font_size_override("font_size", mini(scale_px, maxi(18, int((width - 2*pad)/12.6))))
 	for child in column.get_children():
 		if child is Button:
@@ -167,7 +177,7 @@ func _show(target: String) -> void:
 			panel.get_parent().hide()
 	var layer := Control.new()
 	_fill(layer)
-	var modal := page in ["settings","load","save"]
+	var modal := page in ["settings","load","save","pause","help","win","lose"]
 	if page == "brief":
 		var gradient := GradientTexture2D.new()
 		gradient.gradient = Gradient.new()
@@ -182,12 +192,12 @@ func _show(target: String) -> void:
 		background.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	elif modal:
 		var shade := ColorRect.new()
-		shade.color = Color("000000b3")
+		shade.color = Color("0000008c") if page in ["pause","help","win","lose"] else Color("000000b3")
 		layer.add_child(shade)
 		shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	panel = PanelContainer.new()
 	layer.add_child(panel)
-	var box := _style("1c2018eb" if modal or page == "brief" else "191d15e8", "d9b45a" if modal else "5b6343")
+	var box := _style("1c2018eb" if modal or page == "brief" else "191d15e8", "d9b45a" if page in ["settings","save","load"] else "5b6343")
 	box.shadow_size = 32
 	box.shadow_color = Color("00000099")
 	box.shadow_offset = Vector2(0,10)
@@ -229,6 +239,33 @@ func _show(target: String) -> void:
 			_singles()
 		"settings":
 			_settings()
+		"pause":
+			_title("ПАУЗА")
+			logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_button("Продолжить", _back)
+			var row := HBoxContainer.new()
+			column.add_child(row)
+			_button("Сохранить игру",_show.bind("save"),false,row)
+			_button("Настройки",_show.bind("settings"),false,row)
+			if status_text: _label(status_text,13,GOLD)
+			_button("Выйти в меню",_quit_battle,false)
+		"help":
+			_heading("Управление")
+			var table := GridContainer.new()
+			table.columns = 2
+			table.add_theme_constant_override("h_separation",15)
+			column.add_child(table)
+			for pair in battle.hud.source.help:
+				_label(pair[0],13,GOLD,table)
+				var item := _label(pair[1],13,INK,table)
+				item.size_flags_horizontal = SIZE_EXPAND_FILL
+				item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_heading("Механика")
+			var text := _label(battle.hud.source.mechanics,12,INK)
+			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_button("Понятно",_back)
+		"win","lose":
+			_results()
 		"save", "load":
 			_slots()
 	if not modal and page != "brief":
@@ -354,7 +391,7 @@ func _settings() -> void:
 	var speed := OptionButton.new()
 	for item in ["×0,5","×1","×1,5","×2"]:
 		speed.add_item(item)
-	speed.select(SPEEDS.find(get_tree().get_meta("game_speed")))
+	speed.select(SPEEDS.find(battle.game_speed if battle != null else get_tree().get_meta("game_speed",1.0)))
 	speed.item_selected.connect(func(i): settings.set_value("game","speed",SPEEDS[i]))
 	column.add_child(speed)
 	var volume := HSlider.new()
@@ -368,6 +405,18 @@ func _settings() -> void:
 	_button("Готово", _back)
 
 func _back() -> void:
+	if battle != null:
+		if page in ["win","lose"]: return
+		if page == "settings":
+			battle.game_speed = settings.get_value("game","speed",battle.game_speed)
+			if settings.save(SETTINGS) != OK:
+				status_text = "Не удалось сохранить настройки."
+		if in_pause and page in ["settings","save"]:
+			_show("pause")
+		else:
+			get_tree().paused = false
+			queue_free()
+		return
 	match page:
 		"save":
 			get_tree().paused = false
@@ -387,7 +436,7 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_F11:
 			var window := get_window()
 			window.mode = Window.MODE_WINDOWED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
-		elif event.keycode == KEY_ESCAPE:
+		elif event.keycode == KEY_ESCAPE or (page == "pause" and event.physical_keycode in [KEY_P,KEY_PAUSE]) or (page == "help" and event.keycode == KEY_F1):
 			get_viewport().set_input_as_handled()
 			_back()
 
@@ -460,7 +509,42 @@ func _slots() -> void:
 
 func _save(slot: int, title: String, status: Label) -> void:
 	if Saves.write(slot,Saves.snapshot(battle,title)) == OK:
+		status_text = "Игра сохранена в ячейку %d." % slot
+		if not in_pause: battle.hud.message(status_text)
 		_back()
 	else:
 		status.text = "Не удалось сохранить игру."
 
+
+func _quit_battle() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://menu.tscn")
+
+func _results() -> void:
+	var win := page == "win"
+	var entries = JSON.parse_string(FileAccess.get_file_as_string("res://generated/missions.json"))
+	var sequence: Array = []
+	for entry in entries:
+		if entry.id == battle.active_id and entry.campaign:
+			sequence = entries.filter(func(m): return m.campaign == entry.campaign)
+	var next := ""
+	for i in range(sequence.size()-1):
+		if sequence[i].id == battle.active_id: next = sequence[i+1].id
+	var heading := "ПОБЕДА" if win else "ПОРАЖЕНИЕ"
+	if win and not sequence.is_empty() and not next: heading = "КАМПАНИЯ ПРОЙДЕНА"
+	var result := _label(heading,54 if heading.length()<10 else 30,Color("9fe07a") if win else Color("e0604a"))
+	result.add_theme_font_override("font",_font(900,4,true))
+	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label("Время операции: %d мин %d с" % [floori(battle.elapsed/60),int(battle.elapsed)%60])
+	_label("Уничтожено противника: %d" % battle.vehicles.filter(func(u): return not u.friendly and u.hp<=0).size())
+	_label("Наши потери: %d" % battle.vehicles.filter(func(u): return u.friendly and u.hp<=0).size())
+	_label("Захвачено точек: %d / %d" % [battle.hud.flags.filter(func(f): return f.owner=="player").size(),battle.hud.flags.size()])
+	var config: Dictionary = battle.hud.source.missions[battle.active_id]
+	var summary := _label(config.get(page,"Штаб противника захвачен, переправа в наших руках. Демо-миссия пройдена!" if win else "Наступление захлебнулось."))
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if win and next:
+		_button("Следующая миссия",func():
+			get_tree().set_meta("next_mission",next)
+			_quit_battle())
+	_button("В главное меню",_quit_battle)

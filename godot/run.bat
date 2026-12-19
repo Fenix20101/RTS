@@ -11,13 +11,20 @@ if not exist "%ENGINE%" (
   echo Godot executable not found: "%ENGINE%"
   goto fail
 )
-if not exist "generated\visibility.json" (
+findstr /x "3" "generated\combat.version" >nul 2>nul
+if errorlevel 1 (
   node export.cjs || goto fail
+)
+if not exist "generated\audio.json" (
+  node export.cjs || goto fail
+)
+if not exist "generated\hud.json" (
+  node hud_export.cjs || goto fail
 )
 if not exist "generated\menu.json" (
   node menu_export.cjs || goto fail
 )
-if not exist ".godot\imported\tank-battle.svg-*.ctex" (
+if not exist ".godot\imported\effect-radio.wav-*.sample" (
   echo Importing battlefield assets...
   "%ENGINE%" --headless --path "%CD%" --editor --import --quit --log-file "%IMPORT_LOG%" || goto fail
 )
@@ -29,4 +36,3 @@ exit /b 0
 echo Could not launch SteelFront. See "%LAUNCH_LOG%" or "%IMPORT_LOG%" if available.
 pause
 exit /b 1
-

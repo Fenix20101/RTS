@@ -9,6 +9,7 @@ var tile: float
 var hills: Array
 var opacity := PackedByteArray()
 var rays: Array = []
+var lines := {}
 var observers: Dictionary = {}
 var sight := PackedByteArray()
 var mask: Image
@@ -27,6 +28,7 @@ func setup(data: Dictionary, projection: Transform2D) -> void:
 		var offsets := PackedInt32Array()
 		for i in range(0, entry.ray.size(), 2):
 			offsets.append(entry.ray[i] + entry.ray[i + 1] * bounds.size.x)
+		lines[Vector2i(entry.dx, entry.dy)] = offsets
 		rays.append([entry.d2, Vector2i(entry.dx, entry.dy), offsets])
 	mask = Image.create_empty(data.width, data.height, false, Image.FORMAT_RGBA8)
 	mask.fill(UNKNOWN)
@@ -41,7 +43,7 @@ func refresh(units: Array[Vehicle], elapsed: float) -> void:
 		if not unit.friendly:
 			continue
 		var cell := Vector2i((unit.world_position / tile).floor())
-		if unit.spawn_at > elapsed or not bounds.has_point(cell):
+		if not unit.active() or unit.spawn_at > elapsed or not bounds.has_point(cell):
 			dirty = observers.erase(unit) or dirty
 		elif observers.get(unit) != cell:
 			observers[unit] = cell
@@ -58,7 +60,7 @@ func refresh(units: Array[Vehicle], elapsed: float) -> void:
 	for unit in units:
 		if not unit.friendly:
 			var cell := Vector2i((unit.world_position / tile).floor())
-			unit.visible = unit.spawn_at <= elapsed and bounds.has_point(cell) and sight[cell.y * bounds.size.x + cell.x] != 0
+			unit.visible = unit.hp > 0 and unit.spawn_at <= elapsed and bounds.has_point(cell) and sight[cell.y * bounds.size.x + cell.x] != 0
 
 func reveal(origin: Vector2i, radius: float) -> void:
 	var start := origin.y * bounds.size.x + origin.x
@@ -82,3 +84,19 @@ func reveal(origin: Vector2i, radius: float) -> void:
 			sight[index] = 1
 			revealed.append(index)
 			mask.set_pixelv(cell, CLEAR)
+
+func sees(observer: Vehicle, other: Vehicle) -> bool:
+	var a := Vector2i((observer.world_position / tile).floor())
+	var b := Vector2i((other.world_position / tile).floor())
+	if not bounds.has_point(a) or not bounds.has_point(b):
+		return false
+	var start := a.y * bounds.size.x + a.x
+	var radius := observer.vision + (3 if hills[start] else 0)
+	if (b - a).length_squared() > radius * radius or not lines.has(b - a):
+		return false
+	var obstruction := 0
+	for offset in lines[b - a]:
+		obstruction += opacity[start + offset]
+		if obstruction >= 3:
+			return false
+	return true

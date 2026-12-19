@@ -6,6 +6,34 @@ var speed: float
 var vision: float
 var friendly: bool
 var infantry := false
+var stats: Dictionary
+var card: Dictionary
+var squad := 0
+var reserve := 0
+var stance := ""
+var hold_fire := false
+var attack_move := false
+var dig_time := 0.0
+var dug := false
+var kills := 0
+var ground_order := Vector2.INF
+var focus_unit: Node2D
+var setup_remaining := 0.0
+var passengers: Array = []
+var boarding: Node2D
+var service_target: Node2D
+var service_timer := 0.0
+var service_repath := 0.0
+var supply := 0
+var carrier: Node2D
+var hp: float
+var passive := false
+var turret_angle: float
+var cooldown := 0.0
+var target_unit: Node2D
+var weapon: Dictionary
+var wave_time := -1.0
+var wave_cell: Vector2i
 var spawn_at := 0.0
 var walk_distance := 0.0
 var walking := false
@@ -16,18 +44,39 @@ var sprite: Dictionary
 var default_scale: float
 var selected := false:
 	set(value):
-		selected = value
+		selected = value and controllable()
 		queue_redraw()
 
+func crew_efficiency() -> float:
+	if not friendly or stats.kind != "gun":
+		return 1.0
+	if card.capacity == 2:
+		return passengers.size() * 0.5
+	return minf(1.0, passengers.size() * 0.35)
+
+func active() -> bool:
+	return hp > 0 and not passive and crew_efficiency() > 0 and carrier == null
+
+func controllable() -> bool:
+	return friendly and visible and active()
+
 func advance(delta: float) -> void:
-	if route_index >= route.size():
+	if dig_time > 0:
+		dig_time = maxf(0,dig_time-delta)
+		if dig_time == 0:
+			dug = true
+			queue_redraw()
+	if attack_move and target_unit and not hold_fire:
+		return
+	if not active() or route_index >= route.size():
 		if walking:
 			walking = false
 			queue_redraw()
 		return
 	var target := route[route_index]
 	var offset := target - world_position
-	var travel := speed * delta
+	dug = false
+	var travel := speed * crew_efficiency() * delta * (0.4 if stance == "prone" else 1.0)
 	if offset.length_squared() > 0.0001:
 		var old_direction := direction()
 		facing = offset.angle()
@@ -38,6 +87,8 @@ func advance(delta: float) -> void:
 		walking = true
 		walk_distance += world_position.distance_to(next)
 		queue_redraw()
+	if next != world_position and stats.kind == "gun":
+		setup_remaining = card.setup
 	world_position = next
 	if world_position == target:
 		route_index += 1
@@ -50,21 +101,28 @@ static func project(point: Vector2) -> Vector2:
 	return Vector2(point.x - point.y, (point.x + point.y) * 0.5)
 
 func _draw() -> void:
-	var color := Color("78b36e") if friendly else Color("b45743")
+	if dug:
+		draw_arc(Vector2.ZERO,9,0,TAU,20,Color("483722"),4)
+	if hp < stats.hp or selected or Input.is_physical_key_pressed(KEY_ALT):
+		var bar := Vector2(-10, -20 if infantry else -30)
+		draw_rect(Rect2(bar, Vector2(20, 3)), Color.BLACK)
+		draw_rect(Rect2(bar, Vector2(20 * hp / stats.hp, 3)), Color("97d975") if friendly else Color("ef7758"))
 	if selected:
-		color = Color("d9f5a0")
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
-	draw_arc(Vector2.ZERO, 13.0, 0.0, TAU, 22, color, 2.0 if selected else 1.0, true)
-	draw_set_transform(Vector2.ZERO)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
+		draw_arc(Vector2.ZERO, 6.0 if infantry else 13.0, 0.0, TAU, 22, Color("8cff6a"), 1.6, true)
+		draw_set_transform(Vector2.ZERO)
 	if infantry:
 		var phase := floori(walk_distance / 2.5) % (8 if sprite.has("w7") else 6)
 		var frames: Array = sprite.get("w%d" % phase, sprite.stand) if walking else sprite.stand
+		if stance == "prone":
+			frames = sprite.get("c%d" % (phase%4) if walking else "prone",frames)
 		draw_frame(frames[direction(frames.size())], Vector2.ZERO)
 		return
 	var hull: Array = sprite.h
 	var index := direction(hull.size())
 	draw_frame(hull[index], Vector2.ZERO)
-	if sprite.has("t") and index < sprite.t.size():
+	if sprite.has("t") and not sprite.t.is_empty():
+		index = wrapi(roundi(turret_angle * sprite.t.size() / TAU), 0, sprite.t.size())
 		var offset: Array = sprite.get("to", [0.0, 0.0])
 		draw_frame(sprite.t[index], project(Vector2(offset[0], offset[1]).rotated(facing)))
 

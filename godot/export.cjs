@@ -3,19 +3,39 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 require('./menu_export.cjs');
+require('./hud_export.cjs');
 
 const source = path.resolve(__dirname, '..');
 const output = path.join(__dirname, 'generated');
 fs.mkdirSync(output, { recursive: true });
 
-const context = vm.createContext({});
-for (const name of ['js/data.js', 'js/map.js', 'js/engine.js', 'js/ai.js', 'js/mission.js', 'js/save.js', 'js/render.js', 'assets/units.js']) {
+const { deflateSync } = require('node:zlib');
+const context = vm.createContext({ combat: require('./combat_export.cjs'), ...require('./cover.cjs'), pack: bytes => deflateSync(bytes).toString('base64') });
+for (const name of ['js/data.js', 'js/map.js', 'js/engine.js', 'js/ai.js', 'js/mission.js', 'js/save.js', 'js/render.js', 'assets/trees.js', 'assets/units.js']) {
   vm.runInContext(fs.readFileSync(path.join(source, name), 'utf8'), context, { filename: name });
 }
 
-const { visibility, battles, sprites, scale } = vm.runInContext(String.raw`
+const { plants, visibility, battles, sprites, scale } = vm.runInContext(String.raw`
   (() => {
     Math.random = () => 0.5;
+    // Sample the browser renderer's two distance fields once, in tile units.
+    function roadMask(map) {
+      R.buildRoadField();
+      const resolution = 8, width = map.W * resolution;
+      const bytes = new Uint8Array(width * map.H * resolution * 2).fill(255);
+      R.roadSegGrid.forEach((segments, i) => {
+        const tracks = R.rutSegGrid[i];
+        const left = (i % map.W) * resolution, top = Math.floor(i / map.W) * resolution;
+        for (let y = top; y < top + resolution; y++) for (let x = left; x < left + resolution; x++) {
+          const u = (x + 0.5) / resolution, v = (y + 0.5) / resolution;
+          const k = 2 * (y * width + x);
+          bytes[k] = Math.min(255, Math.round(R.roadDist(u, v, segments) * 127.5));
+          if (tracks) bytes[k + 1] = Math.min(255, Math.round(R.roadDist(u, v, tracks) * 255));
+        }
+      });
+      return { resolution, distances: pack(bytes) };
+    }
+    const plants = { bushes: TREE_ATLAS.filter(e => e.k === 'bush'), grass: grassAtlas(RNG) };
     const battles = [];
     for (const [id, mission] of SAVES.missions()) {
       G.mission = mission;
@@ -29,14 +49,14 @@ const { visibility, battles, sprites, scale } = vm.runInContext(String.raw`
       const units = G.units.map(unit => {
         const key = unit.faction + (unit.cls === 'inf' ? '_inf_' : '_') + unit.type;
         const sprite = UNIT_SPRITES.m[key] ? key : unit.faction + (unit.cls === 'inf' ? '_inf_rifle' : '_truck');
-        return { x: unit.x, y: unit.y, angle: unit.angle, speed: unit.speed, vision: unit.vision,
+        return { combat: combat(unit), x: unit.x, y: unit.y, angle: unit.angle, speed: unit.speed, vision: unit.vision,
           friendly: unit.side === 'player', sprite, infantry: unit.cls === 'inf',
           practice: !!unit.practiceTarget, name: unit.name };
       });
       for (const drop of mission.drops || []) {
         const faction = G.sides.player.faction;
         const template = unitTemplate(drop.type, faction);
-        units.push({ x: (drop.x + 0.5) * TILE, y: (drop.y + 0.5) * TILE, angle: 0,
+        units.push({ combat: combat(new Unit(drop.type, 'player', 0, 0)), x: (drop.x + 0.5) * TILE, y: (drop.y + 0.5) * TILE, angle: 0,
           vision: template.vision, speed: template.speed * TILE, friendly: true, infantry: true,
           sprite: faction + '_inf_' + drop.type, spawnAt: drop.land });
       }
@@ -47,20 +67,25 @@ const { visibility, battles, sprites, scale } = vm.runInContext(String.raw`
           : 4 + t.forestArt), !!t.deadwood]);
       battles.push({ id, title: mission.title, campaign: mission.campaign || '',
         briefing: mission.briefing(), objectives: mission.objectives,
+        cover: groundCover(map, TILE, hash2, plants.bushes, vegetation),
+        roads: roadMask(map),
+        ground: [...map.terr].map((t, i) => t === T.ROAD ? map.terrPre[i] : t),
+        fields: [...map.fieldVar].map((v, i) => v * 2 + map.fieldDir[i]),
         vegetation, width: map.W, height: map.H, tile: TILE, terrain: [...map.terr],
         hills: [...map.highGround], wire: [...map.wireT], camera: mission.camera || [22, 76],
         flags: mission.flags || [], costs: MOVE_COST, units,
         props: map.props.filter(p => p.alive).map(({k, x, y}) => ({k, x, y})),
-        buildings: map.buildings.map(({kind, style, facing, ridgeH, x, y, w, h}) =>
-          ({kind, style, facing, ridgeH, x, y, w, h})) });
+        buildings: map.buildings.map(({kind, style, facing, ridgeH, x, y, w, h, name, hp, capacity}) =>
+          ({kind, style, facing, ridgeH, x, y, w, h, name, hp, capacity})) });
     }
     VIS.init(G.map);
-    return { visibility: { rays: VIS.offs, opacity: OPACITY }, battles, sprites: UNIT_SPRITES.m, scale: UNIT_SPRITES.S };
+    return { plants, visibility: { rays: VIS.offs, opacity: OPACITY }, battles, sprites: UNIT_SPRITES.m, scale: UNIT_SPRITES.S };
   })()
 `, context);
 
 fs.cpSync(path.join(source, 'assets'), path.join(output, 'assets'), { recursive: true,
   filter: file => !file.endsWith('.import') });
+require('./audio_export.cjs')(source, output);
 for (const sprite of Object.values(sprites)) {
   sprite.f = 'res://generated/' + sprite.f;
 }
@@ -95,4 +120,5 @@ fs.writeFileSync(path.join(output, battle.id + '.svg'),
 }
 
 fs.writeFileSync(path.join(output, 'visibility.json'), JSON.stringify(visibility));
-
+fs.writeFileSync(path.join(output, 'combat.version'), '3');
+fs.writeFileSync(path.join(output, 'plants.json'), JSON.stringify({ grass: plants.grass }));

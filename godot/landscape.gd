@@ -5,16 +5,21 @@ const TERRAIN := preload("res://terrain.gdshader")
 const Vehicle := preload("res://vehicle.gd")
 
 func surface(data: Dictionary) -> Sprite2D:
-	var cells := Image.create_empty(data.width, data.height, false, Image.FORMAT_RG8)
+	var cells := Image.create_empty(data.width, data.height, false, Image.FORMAT_RGB8)
 	for y in range(data.height):
 		for x in range(data.width):
 			var i: int = y * data.width + x
-			cells.set_pixel(x, y, Color8(data.terrain[i], 255 if data.hills[i] else 0, 0))
+			cells.set_pixel(x, y, Color8(data.ground[i], 255 if data.hills[i] else 0, data.fields[i]))
 	var mat := ShaderMaterial.new()
 	mat.shader = TERRAIN
-	for kind in ["grass", "field", "forest", "water", "road", "planks", "rubble", "sand"]:
+	for kind in ["grass", "grass_worn", "field", "forest", "water", "road", "planks", "rubble", "sand"]:
 		mat.set_shader_parameter(kind, load(ASSETS + kind + ".jpg"))
 	mat.set_shader_parameter("tile", data.tile)
+	var size := Vector2i(data.width, data.height) * int(data.roads.resolution)
+	var packed := Marshalls.base64_to_raw(data.roads.distances)
+	var bytes := packed.decompress(size.x * size.y * 2, FileAccess.COMPRESSION_DEFLATE)
+	var roads := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RG8, bytes)
+	mat.set_shader_parameter("distances", ImageTexture.create_from_image(roads))
 	var ground := Sprite2D.new()
 	ground.texture = ImageTexture.create_from_image(cells)
 	ground.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -60,5 +65,3 @@ func plant(layer: Node2D, vegetation: Array) -> void:
 		plant.scale = Vector2.ONE * (width * item[2] / size.x)
 		plant.position += Vehicle.project(Vector2(item[0], item[1]))
 		layer.add_child(plant)
-
-

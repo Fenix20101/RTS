@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const elements = {};
-const context = vm.createContext({
+const context = vm.createContext({ combat: require('./combat_export.cjs'),
   window: { addEventListener() {} },
   document: {
     getElementById(id) { return elements[id] ??= {}; },
@@ -35,7 +35,7 @@ const menu = vm.runInContext(`(() => {
       const infantry = u.cls === 'inf';
       const key = u.faction + (infantry ? '_inf_' : '_') + u.type;
       const sprite = UNIT_SPRITES.m[key] ? key : u.faction + (infantry ? '_inf_rifle' : '_truck');
-      return {x:u.x, y:u.y, angle:u.angle, speed:u.speed, vision:u.vision, friendly:u.side === 'player',
+      return {combat:combat(u), x:u.x, y:u.y, angle:u.angle, speed:u.speed, vision:u.vision, friendly:u.side === 'player',
         sprite, infantry, practice:!!u.practiceTarget, name:u.name};
     });
     pairs[player + '_' + enemy] = {roster, briefing: MISSION.briefing(), units};
