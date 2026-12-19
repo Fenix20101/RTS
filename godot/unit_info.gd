@@ -108,7 +108,9 @@ func _multi() -> void:
 		var hp := 0.0
 		for member in units:
 			hp += member.hp/member.stats.hp
-		draw_rect(Rect2(x,y+43-scroll,132*hp/units.size(),3),Color("62d14a"))
+		draw_rect(Rect2(x,y+41-scroll,132,5),Color("0a0c08"))
+		draw_rect(Rect2(x+1,y+42-scroll,130,3),Color("49493e"))
+		draw_rect(Rect2(x+1,y+42-scroll,130*hp/units.size(),3),Color("62d14a"))
 		i += 1
 	max_scroll = maxi(0,34+51*ceili(float(i)/columns)-int(size.y))
 
@@ -121,6 +123,7 @@ func _card(u) -> void:
 	text(u.card.name,x,24,16,Color("e4e0cc") if u.friendly else Color("ff8a70"),true)
 	text(u.card.caption+("" if u.friendly else " · противник"),x,41,12,MUTED)
 	var ratio: float = u.hp/u.stats.hp
+	draw_rect(Rect2(x,47-scroll,bar_width,14).grow(1),Color("a7a58f"))
 	draw_rect(Rect2(x,47-scroll,bar_width,14),Color("111111"))
 	draw_rect(Rect2(x+1,48-scroll,(bar_width-2)*ratio,12),Color("62d14a") if ratio>0.6 else (Color("e5c43a") if ratio>0.3 else Color("e0442e")))
 	var hp := "%d / %d" % [ceili(u.hp),u.stats.hp]

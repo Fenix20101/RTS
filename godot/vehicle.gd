@@ -105,7 +105,9 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO,9,0,TAU,20,Color("483722"),4)
 	if hp < stats.hp or selected or Input.is_physical_key_pressed(KEY_ALT):
 		var bar := Vector2(-10, -20 if infantry else -30)
-		draw_rect(Rect2(bar, Vector2(20, 3)), Color.BLACK)
+		var track := Rect2(bar, Vector2(20, 3))
+		draw_rect(track.grow(1), Color("090b07"))
+		draw_rect(track, Color("49493e"))
 		draw_rect(Rect2(bar, Vector2(20 * hp / stats.hp, 3)), Color("97d975") if friendly else Color("ef7758"))
 	if selected:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
