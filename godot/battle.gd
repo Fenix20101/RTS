@@ -212,6 +212,8 @@ func add_map_objects(layer: Node2D, data: Dictionary, graphics: Dictionary) -> v
 		sprite.scale = Vector2.ONE * size / cell
 		var center := Vector2(building.x + building.w * 0.5, building.y + building.h * 0.5) * tile
 		sprite.position = Vehicle.project(center) + Vector2(0, 8.0 if fort else size / 4.0)
+		if not fort and building.get("style") in ["izba", "tall_izba"]:
+			preload("res://izba_base.gd").new().attach(sprite, row == 1)
 		layer.add_child(sprite)
 
 func screen_to_world(point: Vector2) -> Vector2:
