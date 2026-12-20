@@ -65,7 +65,7 @@ func _ready() -> void:
 	add_child(units_layer)
 	var atlases := {}
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BATTLE_PATH+"hud.json"))
-	hud.add_reserves(data,catalog)
+	hud.add_reserves(data,catalog,get_tree().get_meta("pair","ussr_ger"))
 	var graphics: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BATTLE_PATH + "sprites.json"))
 	for entry in data.units:
 		var vehicle := Vehicle.new()

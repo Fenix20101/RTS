@@ -792,7 +792,7 @@ func update_mission(dt: float) -> void:
 	var held := [0,0]
 	var units := []
 	for u in battle.vehicles:
-		if not u.active() or u.card.truck: continue
+		if not u.active() or u.card.truck or (u.reserve < 0 and u.spawn_at > battle.elapsed): continue
 		alive[0 if u.friendly else 1] += 1
 		if u.spawn_at > battle.elapsed: continue
 		units.append(u)
@@ -833,12 +833,73 @@ func update_mission(dt: float) -> void:
 		if alive[1]==0 or hold[0]>=15: finish(true)
 		elif hold[1]>=15: finish(false)
 	elif battle.active_id == "demo":
+		crossing_events()
 		if objectives[-1].get("done",false): finish(true)
 	elif battle.active_id == "campaign-ussr" or source.missions[battle.active_id].has("reserve"):
 		check_waves(held)
 	elif held[0] == flags.size() and not flags.is_empty(): finish(true)
 
-func add_reserves(data: Dictionary,catalog: Dictionary) -> void:
+
+# Crossing groups use negative IDs to keep them distinct from campaign waves.
+const CROSSING := [
+	["A",6,Vector2i(1,74),Vector2i(20,74),["medium","medium","rifle","rifle","rifle","rifle","truck"],"С запада прибыли два средних танка, стрелки и грузовик снабжения."],
+	["B",8,Vector2i(1,81),Vector2i(20,81),["heavy","medium","howitzer","howitzer","truck","rifle","rifle","rifle","at"],"С запада прибыли тяжёлый и средний танки, две гаубицы, пехота и грузовик."],
+	["A",45,Vector2i(126,54),Vector2i(49,70),["rifle","rifle","rifle","rifle","smg","mg","light"],"Противник контратакует переправу с востока!"],
+	["B",35,Vector2i(126,54),Vector2i(78,50),["medium","medium","rifle","rifle","rifle","rifle","smg","smg","at"],"Противник перебрасывает танки к деревне!"],
+	["B",40,Vector2i(126,84),Vector2i(80,56),["rifle","rifle","rifle","mg"],""]
+]
+
+func crossing_events() -> void:
+	for f in flags:
+		if f.id == "C": continue
+		if not f.has("captured_at"):
+			if f.owner != "player": continue
+			f.captured_at = battle.elapsed
+			message("Подкрепление прибудет через %d с." % (6 if f.id=="A" else 8),"6fd35a")
+		for n in CROSSING.size():
+			var group: Array = CROSSING[n]
+			if group[0]!=f.id or battle.elapsed < f.captured_at + group[1]: continue
+			var key := "sent_%d" % n
+			if f.get(key,false): continue
+			f[key] = true
+			var arriving = battle.deferred_units.filter(func(u): return u.reserve == -1-n)
+			var guns := []
+			var slot := 0
+			for unit in arriving:
+				unit.spawn_at = 0
+				battle.deferred_units.erase(unit)
+				if unit.friendly and unit.stats.kind=="gun": guns.append(unit)
+				if unit.friendly and unit.card.type=="rifle" and not guns.is_empty():
+					unit.carrier = guns.pop_front()
+					unit.carrier.passengers.append(unit)
+					guns.append(unit.carrier)
+					continue
+				if unit.friendly: unit.show()
+				var goal: Vector2i = group[3] + Vector2i(slot%3, floori(slot/3.0))*2
+				battle.orders.append({"vehicle":unit,"cell":goal})
+				slot += 1
+			if n < 2:
+				last_event = Vehicle.project((Vector2(group[2])+Vector2.ONE*2.5)*battle.tile)
+				battle.audio.effect("radio",battle.camera.get_screen_center_position())
+			if group[5] != "": message(group[5],"6fd35a" if n < 2 else "e5b43a")
+
+func add_reserves(data: Dictionary,catalog: Dictionary,pair: String) -> void:
+	if data.id == "demo":
+		var factions := pair.split("_")
+		for n in CROSSING.size():
+			var group: Array = CROSSING[n]
+			var friendly := n < 2
+			var faction := factions[0 if friendly else 1]
+			for i in group[4].size():
+				var kind: String = group[4][i]
+				var key := faction + "_" + kind
+				if not catalog.cards.has(key): key = faction + "_inf_" + kind
+				var c: Dictionary = catalog.cards[key]
+				var cell: Vector2i = group[2] + Vector2i(i%3, floori(i/3.0))*2
+				data.units.append({"reserve":-1-n,"sprite":key,"x":(cell.x+0.5)*data.tile,"y":(cell.y+0.5)*data.tile,
+					"angle":0 if friendly else PI,"combat":c.combat.duplicate(true),"speed":c.speed,
+					"vision":c.vision,"friendly":friendly,"infantry":c.combat.kind=="inf","spawnAt":INF})
+		return
 	var config: Dictionary = catalog.missions[data.id]
 	if not config.has("waves") and not config.has("reserve"): return
 	var groups := []

@@ -33,12 +33,48 @@ func run():
 			b.elapsed+=16
 			h.update_mission(0.1)
 			verify(h.wave==2,"second wave")
-		if entry.id=="campaign-ussr-hill":
+		if entry.id=="demo":
+			var saves = preload("res://menu_saves.gd")
+			var old = saves.snapshot(b,"legacy")
+			old.units.resize(b.vehicles.filter(func(v):return v.reserve==0).size())
+			for i in 2:
+				old.hud.flags[i].v=100
+				old.hud.flags[i].owner="player"
+			saves.restore(b,bytes_to_var(var_to_bytes(old)))
+			h.update_mission(0.0)
+			b.elapsed+=6.1
+			h.update_mission(0.0)
+			verify(b.orders.size()==7,"crossing A")
+			var saved = bytes_to_var(var_to_bytes(saves.snapshot(b,"pending")))
+			b.orders.clear()
+			saves.restore(b,saved)
+			b.elapsed+=2
+			h.update_mission(0.0)
+			verify(b.orders.size()==13,"crossing B")
+			for v in b.vehicles:
+				if v.reserve==-2 and v.card.type=="howitzer": verify(v.controllable(),"howitzer crew")
+			b.elapsed+=38
+			h.update_mission(0.0)
+			h.update_mission(0.0)
+			verify(b.orders.size()==33 and b.deferred_units.is_empty(),"crossing counterattacks once")
+			while not b.orders.is_empty(): b.plan_routes()
+			for v in b.vehicles:
+				if v.reserve<0 and not v.carrier: verify(not v.route.is_empty(),"route %s %s" % [v.card.type,v.world_position/b.tile])
+		if entry.id=="campaign-usa":
+			verify(b.deferred_units.size()==22,"airborne reserves")
+			b.elapsed=100
+			b._process(0.0)
+			verify(b.deferred_units.is_empty(),"airborne landing")
+		if entry.id in ["campaign-ussr-hill","campaign-usa-outskirts","campaign-ger-ridge"]:
 			h.flags[0].v=100; h.flags[0].owner="player"
 			h.update_mission(0.1)
 			b.elapsed+=13
 			h.update_mission(0.1)
 			verify(h.wave==1,"reserve")
+		if h.wave>0:
+			while not b.orders.is_empty(): b.plan_routes()
+			for v in b.vehicles:
+				if v.reserve==h.wave: verify(v.spawn_at==0 and not v.route.is_empty(),entry.id+" reserve route "+v.card.type)
 		if selectable.is_empty():continue
 		var u = selectable[0]
 		if entry.id=="training":

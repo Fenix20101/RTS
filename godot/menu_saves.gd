@@ -64,7 +64,8 @@ static func restore(battle, state: Dictionary) -> void:
 	if state.is_empty():
 		return
 	battle.get_tree().remove_meta("resume_game")
-	var compatible: bool = state.units.size() == battle.vehicles.size() or (not state.has("hud") and state.units.size() == battle.vehicles.filter(func(u): return u.reserve==0).size())
+	var legacy_crossing: bool = battle.active_id == "demo" and state.units.size() == battle.vehicles.filter(func(u): return u.reserve==0).size()
+	var compatible: bool = legacy_crossing or state.units.size() == battle.vehicles.size() or (not state.has("hud") and state.units.size() == battle.vehicles.filter(func(u): return u.reserve==0).size())
 	if not compatible or state.fog.size() != battle.fog.mask.get_data_size():
 		push_error("Incompatible mission version")
 		return
@@ -83,7 +84,7 @@ static func restore(battle, state: Dictionary) -> void:
 	battle.fog.dirty = true
 	for edge in state.get("broken", []):
 		battle.fences.destroy(edge)
-	var targets: Array = Array(battle.vehicles) + battle.hud.shelters
+	var targets: Array = battle.vehicles.slice(0,state.units.size()) + battle.hud.shelters
 	for i in state.units.size():
 		var unit = battle.vehicles[i]
 		var entry = state.units[i]
