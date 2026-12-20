@@ -502,46 +502,53 @@ func draw_projectile(shot: Dictionary) -> void:
 	var artillery: bool = shot.kind == "arty"
 	var fade := clampf((shot.duration + TRACE_FADE - shot.time) / TRACE_FADE, 0, 1)
 	var distance: float = maxf(1.0, shot.a.distance_to(shot.b))
-	var tail := 8.0 if rocket else (23.0 if artillery else 38.0)
+	var tail := 13.0 if rocket else (23.0 if artillery else 38.0)
 	if bullet:
 		tail = (21.0 if shot.mg else 26.0) if shot.bright else 10.0
 	var tail_phase := maxf(0.0, phase - tail * fade / distance)
-	var start := shot_point(shot, tail_phase)
+	var planar := Vehicle.project(shot.b - shot.a)
+	planar.y -= float(shot.z1 - shot.z0) + float(shot.arc) * 4.0 * (1.0 - 2.0 * phase)
+	# Motion blur follows the instantaneous screen velocity, including the arc.
+	var start := point - planar * (phase - tail_phase)
 	if start.distance_squared_to(point) > 0.01:
-		var width := 1.65
+		var width := 1.2
 		if bullet:
 			width = (0.46 if shot.mg else 0.65) if shot.bright else 0.33
 		elif rocket:
 			width = 1.15
 		var opacity := fade * (1.0 if shot.bright else 0.36)
-		draw_trace(start, point, width * 2.25, opacity * 0.22)
+		draw_trace(start, point, width * 2.15, opacity * 0.16)
 		draw_trace(start, point, width, opacity)
 	if bullet or phase >= 1:
 		return
-	if rocket:
-		draw_circle(point, 1.25, Color("fff6db"), true, -1, true)
-		return
-	var planar := Vehicle.project(shot.b - shot.a)
-	planar.y -= float(shot.z1 - shot.z0) + float(shot.arc) * 4.0 * (1.0 - 2.0 * phase)
-	var length := 8.0 if artillery else 6.5
-	draw_shell_head(point, planar.normalized(), length, 1.25 if artillery else 1.05)
+	var length := 10.5 if artillery else (8.5 if rocket else 9.0)
+	draw_shell_head(point, planar.normalized(), length, 0.93 if artillery else 0.78)
 
 func draw_trace(start: Vector2, end: Vector2, width: float, opacity: float) -> void:
-	var normal := start.direction_to(end).orthogonal() * width * 0.5
-	draw_primitive(PackedVector2Array([start + normal, end + normal, end - normal, start - normal]),
-		PackedColorArray([Color(1.0, 0.52, 0.2, 0), Color(1.0, 0.87, 0.61, opacity),
-			Color(1.0, 0.87, 0.61, opacity), Color(1.0, 0.52, 0.2, 0)]), PackedVector2Array())
+	var axis := start.direction_to(end)
+	var normal := axis.orthogonal() * width * 0.5
+	var shoulder := end - axis * minf(width * 3.5, start.distance_to(end) * 0.32)
+	var hot := Color(1.0, 0.84, 0.52, opacity)
+	var tail := Color(1.0, 0.46, 0.15, 0.0)
+	draw_primitive(PackedVector2Array([start + normal * 0.28, shoulder + normal,
+		shoulder - normal, start - normal * 0.28]), PackedColorArray([tail, hot, hot, tail]), PackedVector2Array())
+	draw_primitive(PackedVector2Array([shoulder + normal, end, shoulder - normal]),
+		PackedColorArray([hot, Color(1, 0.97, 0.82, opacity), hot]), PackedVector2Array())
 
 func draw_shell_head(point: Vector2, direction: Vector2, length: float, width: float) -> void:
 	if direction == Vector2.ZERO:
 		return
 	var forward := direction * length
 	var margin := direction.orthogonal() * width
-	var points := PackedVector2Array([point - forward * 0.62 - margin * 0.8,
-		point - forward * 0.15 - margin, point + forward * 0.13 - margin * 0.6, point + forward * 0.38,
-		point + forward * 0.13 + margin * 0.6, point - forward * 0.15 + margin, point - forward * 0.62 + margin * 0.8])
-	draw_polygon(points, PackedColorArray([Color("be743d"), Color("ffdba3"), Color("ffe6bb"),
-		Color("fff7de"), Color("fff0ca"), Color("eeb47b"), Color("be743d")]))
+	var rear := point - forward * 0.75
+	var shoulder := point - forward * 0.16
+	var tip := point + forward * 0.25
+	var warm := Color("f6ae57")
+	var hot := Color("fff3c9")
+	draw_primitive(PackedVector2Array([rear - margin * 0.55, shoulder - margin,
+		shoulder + margin, rear + margin * 0.55]), PackedColorArray([warm, hot, hot, warm]), PackedVector2Array())
+	draw_primitive(PackedVector2Array([shoulder - margin, tip, shoulder + margin]),
+		PackedColorArray([hot, Color("fffbea"), hot]), PackedVector2Array())
 
 func sprite_glow(point: Vector2, size: float, color: Color, texture: Texture2D, stretch := 1.0) -> void:
 	var dimensions := Vector2(size, size * stretch)
