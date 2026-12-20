@@ -12,6 +12,8 @@ uniform sampler2D sand : source_color, repeat_enable, filter_linear;
 uniform sampler2D grass_worn : source_color, repeat_enable, filter_linear;
 uniform sampler2D distances : repeat_disable, filter_linear;
 uniform float tile;
+uniform bool has_river = false;
+uniform sampler2D river_axis : repeat_disable, filter_linear;
 
 // Same channel normalization, contrast and crop patterns as R.paintTextured.
 vec3 tint(vec3 sample_rgb, vec3 mean, vec3 target, float contrast) {
@@ -55,6 +57,7 @@ vec3 roadway(vec3 base, vec2 world, vec2 dist, float light, float jitter) {
 
 vec3 surface(vec3 cell, vec2 world, float light) {
 	int kind = int(round(cell.r * 255.0));
+	if (has_river && (kind == 3 || kind == 8)) kind = 0;
 	vec3 c;
 	if (kind == 0) c = texture(grass, world / vec2(416.,320.)).rgb;
 	else if (kind == 1) c = crop(world, int(round(cell.b * 255.0)), light) * (0.8 + light * 0.42);
@@ -65,6 +68,22 @@ vec3 surface(vec3 cell, vec2 world, float light) {
 	else if (kind == 8) c = texture(sand, world / 256.).rgb;
 	else c = texture(rubble, world / 192.).rgb;
 	return c * ((kind == 1 || kind == 2 ? 1.0 : 1.13) + cell.g * 0.16);
+}
+
+// The river follows the exported continuous centreline in map coordinates.
+vec3 river_surface(vec3 base, vec2 p, vec2 world, float center, float road_dist) {
+	float bank_noise = sin(p.y * 1.21) * 0.10 + sin(p.y * 2.71 + p.x * 0.65) * 0.055;
+	float d = abs(p.x - center) + bank_noise;
+	float wet_band = 1.0 - smoothstep(2.35, 3.25, d);
+	float shore = (1.0 - smoothstep(3.12, 3.57, d)) * smoothstep(0.52, 0.75, road_dist);
+	vec3 bank = texture(sand, world / 256.0).rgb;
+	bank = mix(bank, bank * vec3(0.69, 0.72, 0.74), wet_band * 0.75);
+	base = mix(base, bank, shore);
+	float water_edge = 1.0 - smoothstep(2.20, 2.39, d);
+	vec3 fill = texture(water, world / 512.0).rgb;
+	float shallow = smoothstep(1.70, 2.32, d);
+	fill = mix(fill * vec3(0.89, 0.96, 1.04), mix(fill, bank, 0.18), shallow);
+	return mix(base, fill, water_edge);
 }
 
 void fragment() {
@@ -90,6 +109,11 @@ void fragment() {
 	int kind = int(round(texture(TEXTURE, UV).r * 255.0));
 	if (dist.x < 0.96 && kind != 5 && kind != 6) {
 		color = roadway(color, world, dist, light, clamp(noise.x * 0.65, -0.10, 0.10));
+	}
+	if (has_river && kind != 5) {
+		vec2 encoded = texture(river_axis, vec2(0.5, UV.y)).rg;
+		float center = encoded.r * 255.0 + encoded.g;
+		color = river_surface(color, p, world, center, dist.x);
 	}
 	COLOR = vec4(color, 1.);
 }

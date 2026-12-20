@@ -15,6 +15,16 @@ func surface(data: Dictionary) -> Sprite2D:
 	for kind in ["grass", "grass_worn", "field", "forest", "water", "road", "planks", "rubble", "sand"]:
 		mat.set_shader_parameter(kind, load(ASSETS + kind + ".jpg"))
 	mat.set_shader_parameter("tile", data.tile)
+	var river: Variant = data.get("river")
+	mat.set_shader_parameter("has_river", river != null)
+	if river != null:
+		var centers: Array = river.centers
+		var axis := Image.create_empty(1, centers.size(), false, Image.FORMAT_RG8)
+		for y in centers.size():
+			var center: float = centers[y]
+			var whole := floori(center)
+			axis.set_pixel(0, y, Color8(whole, roundi((center - whole) * 255.0), 0))
+		mat.set_shader_parameter("river_axis", ImageTexture.create_from_image(axis))
 	var size := Vector2i(data.width, data.height) * int(data.roads.resolution)
 	var packed := Marshalls.base64_to_raw(data.roads.distances)
 	var bytes := packed.decompress(size.x * size.y * 2, FileAccess.COMPRESSION_DEFLATE)

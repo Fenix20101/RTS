@@ -70,6 +70,10 @@ const { plants, visibility, battles, sprites, scale } = vm.runInContext(String.r
         briefing: deploymentBriefing(mission, id), objectives: mission.objectives,
         cover: groundCover(map, TILE, hash2, plants.bushes, vegetation),
         roads: roadMask(map),
+        river: map.hasRiver ? {
+          resolution: 8,
+          centers: Array.from({ length: map.H * 8 }, (_, i) => map.riverX((i + 0.5) / 8))
+        } : null,
         ground: [...map.terr].map((t, i) => t === T.ROAD ? map.terrPre[i] : t),
         fields: [...map.fieldVar].map((v, i) => v * 2 + map.fieldDir[i]),
         vegetation, width: map.W, height: map.H, tile: TILE, terrain: [...map.terr],
