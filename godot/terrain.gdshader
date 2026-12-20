@@ -3,7 +3,7 @@ render_mode unshaded;
 
 uniform sampler2D grass : source_color, repeat_enable, filter_linear;
 uniform sampler2D field : source_color, repeat_enable, filter_linear;
-uniform sampler2D forest : source_color, repeat_enable, filter_linear;
+uniform sampler2D forest : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D water : source_color, repeat_enable, filter_linear;
 uniform sampler2D road : source_color, repeat_enable, filter_linear;
 uniform sampler2D planks : source_color, repeat_enable, filter_linear;
@@ -61,12 +61,25 @@ vec3 surface(vec3 cell, vec2 world, float light) {
 	vec3 c;
 	if (kind == 0) c = texture(grass, world / vec2(416.,320.)).rgb;
 	else if (kind == 1) c = crop(world, int(round(cell.b * 255.0)), light) * (0.8 + light * 0.42);
-	else if (kind == 2) c = tint(texture(forest, world * (7.0 / 256.0)).rgb,
-		vec3(66,58,26), vec3(76,72,49), 0.32) * (0.68 + light * 0.36);
+	else if (kind == 2) {
+		vec2 uv = world * (14.0 / 256.0);
+		vec3 leaves = texture(forest, uv).rgb;
+		vec3 litter = texture(forest, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 1.17).rgb;
+		c = tint(mix(leaves, litter, 0.4), vec3(66,58,26), vec3(76,72,49), 0.32)
+			* (0.68 + light * 0.36);
+	}
 	else if (kind == 3) c = texture(water, world / 512.).rgb;
 	else if (kind == 5) c = texture(planks, world / 128.).rgb;
+	else if (kind == 6) {
+		vec3 yard = tint(texture(grass_worn, world / vec2(208,160)).rgb,
+			vec3(100,98,53), vec3(90,85,54), 0.58);
+		vec3 soil = tint(texture(field, world / 64.0).rgb,
+			vec3(68,54,45), vec3(88,73,53), 0.28);
+		c = mix(soil, yard, smoothstep(0.1, 0.9, light));
+	}
+	else if (kind == 7) c = texture(rubble, world / 192.).rgb;
 	else if (kind == 8) c = texture(sand, world / 256.).rgb;
-	else c = texture(rubble, world / 192.).rgb;
+	else c = texture(grass, world / vec2(416.,320.)).rgb;
 	return c * ((kind == 1 || kind == 2 ? 1.0 : 1.13) + cell.g * 0.16);
 }
 

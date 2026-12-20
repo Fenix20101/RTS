@@ -12,7 +12,10 @@ func surface(data: Dictionary) -> Sprite2D:
 			cells.set_pixel(x, y, Color8(data.ground[i], 255 if data.hills[i] else 0, data.fields[i]))
 	var mat := ShaderMaterial.new()
 	mat.shader = TERRAIN
-	for kind in ["grass", "grass_worn", "field", "forest", "water", "road", "planks", "rubble", "sand"]:
+	var forest := preload("res://generated/assets/forest.jpg").get_image()
+	forest.generate_mipmaps()
+	mat.set_shader_parameter("forest", ImageTexture.create_from_image(forest))
+	for kind in ["grass", "grass_worn", "field", "water", "road", "planks", "rubble", "sand"]:
 		mat.set_shader_parameter(kind, load(ASSETS + kind + ".jpg"))
 	mat.set_shader_parameter("tile", data.tile)
 	var river: Variant = data.get("river")
