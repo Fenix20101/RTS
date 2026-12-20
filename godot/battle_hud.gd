@@ -790,8 +790,10 @@ func add_reserves(data: Dictionary,catalog: Dictionary) -> void:
 		var types := []
 		types.resize(int(count))
 		types.fill("light")
+		types.append_array(["rifle", "rifle", "rifle", "mg", "at", "smg"])
 		groups.append(types)
-	if config.has("reserve"): groups.append(config.reserve)
+	if config.has("reserve"):
+		groups.append(config.reserve + ["rifle", "rifle", "mg", "at", "smg"])
 	for n in groups.size():
 		for i in groups[n].size():
 			var kind: String = groups[n][i]
@@ -799,7 +801,8 @@ func add_reserves(data: Dictionary,catalog: Dictionary) -> void:
 			if not catalog.cards.has(key): key = config.enemy+"_inf_"+kind
 			var c: Dictionary = catalog.cards[key]
 			var x: float = round(data.width*6/7) if config.has("waves") else (10 if config.east else data.width-11)
-			var y: float = data.flags[0].y+i*3-(3 if config.has("waves") else 5)
+			x += floori(i / 5.0) * (3 if not config.east else -3)
+			var y: float = data.flags[0].y+(i%5)*3-6
 			data.units.append({"reserve":n+1,"sprite":key,"x":(x+0.5)*data.tile,"y":(y+0.5)*data.tile,
 				"angle":0 if config.east else PI,"combat":c.combat.duplicate(true),"speed":c.speed,
 				"vision":c.vision,"friendly":false,"infantry":c.combat.kind=="inf","spawnAt":1e9})
@@ -823,7 +826,7 @@ func check_waves(held: Array) -> void:
 			unit.spawn_at = 0
 			battle.deferred_units.erase(unit)
 			battle.orders.append({"vehicle":unit,"cell":Vector2i(flag.x,flag.y)})
-		message("Волна %d из %d. Лёгкие танки идут с востока." % [wave,objectives.size()] if defense else "Противник начал контратаку.","e5b43a")
+		message("Волна %d из %d. Танки и пехота идут с востока." % [wave,objectives.size()] if defense else "Противник начал контратаку.","e5b43a")
 	elif wave>0 and not battle.vehicles.any(func(u): return u.reserve==wave and u.hp>0):
 		objectives[wave-1 if defense else -1].done = true
 		if defense and wave<objectives.size():

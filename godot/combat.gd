@@ -4,17 +4,20 @@ var scan_in := 0.0
 var sound
 
 func setup_waves(units: Array[Vehicle], flags: Array) -> void:
-	var index := 0
+	var slots := [0, 0, 0]
 	for unit in units:
 		if unit.friendly:
 			continue
-		var wing := floori(index / 13.0)
-		var slot := index % 13
+		var wing := 0
+		for i in range(1, flags.size()):
+			if absf(unit.world_position.y / unit.tile_size - flags[i].y) < absf(unit.world_position.y / unit.tile_size - flags[wing].y):
+				wing = i
+		var slot: int = slots[wing]
+		slots[wing] += 1
 		var flag: Dictionary = flags[wing]
 		unit.wave_time = 18 + 5 * wing
 		unit.wave_cell = Vector2i(flag.x, flag.y)
-		unit.wave_cell += Vector2i(11, 3) if slot == 12 else Vector2i(3 - 2 * floori(slot / 4.0), slot % 4 * 2 - 3)
-		index += 1
+		unit.wave_cell += Vector2i(11, 3) if unit.card.get("truck", false) else Vector2i(3 - 2 * floori(slot / 5.0), slot % 5 * 2 - 4)
 
 func scan(unit: Vehicle, battle) -> void:
 	unit.target_unit = null

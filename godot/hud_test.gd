@@ -26,7 +26,7 @@ func run():
 		if entry.id=="campaign-ussr":
 			b.elapsed = 19
 			h.update_mission(0.1)
-			verify(h.wave==1 and b.orders.size()==2,"first wave")
+			verify(h.wave==1 and b.orders.size()==8,"first wave: tanks and infantry")
 			for v in b.vehicles:
 				if v.reserve==1: v.hp=0
 			h.update_mission(0.1)

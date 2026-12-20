@@ -11,7 +11,7 @@ fs.mkdirSync(output, { recursive: true });
 
 const { deflateSync } = require('node:zlib');
 const context = vm.createContext({ combat: require('./combat_export.cjs'), ...require('./cover.cjs'), pack: bytes => deflateSync(bytes).toString('base64') });
-for (const name of ['js/data.js', 'js/map.js', 'js/engine.js', 'js/ai.js', 'js/mission.js', 'js/save.js', 'js/render.js', 'assets/trees.js', 'assets/units.js']) {
+for (const name of ['js/data.js', 'js/map.js', 'js/engine.js', 'js/ai.js', 'js/mission.js', 'js/save.js', 'js/render.js', 'assets/trees.js', 'assets/units.js', 'godot/mission_scale.js']) {
   vm.runInContext(fs.readFileSync(path.join(source, name), 'utf8'), context, { filename: name });
 }
 
@@ -46,6 +46,7 @@ const { plants, visibility, battles, sprites, scale } = vm.runInContext(String.r
       G.map = mission.createMap();
       PF.init(G.map);
       mission.setup();
+      expandDeployment(id);
       const units = G.units.map(unit => {
         const key = unit.faction + (unit.cls === 'inf' ? '_inf_' : '_') + unit.type;
         const sprite = UNIT_SPRITES.m[key] ? key : unit.faction + (unit.cls === 'inf' ? '_inf_rifle' : '_truck');
@@ -66,7 +67,7 @@ const { plants, visibility, battles, sprites, scale } = vm.runInContext(String.r
         t.woodlandTree ?? (t.tuft !== undefined ? 10 + Math.floor(hash2(Math.floor(t.x), Math.floor(t.y), 752) * 3)
           : 4 + t.forestArt), !!t.deadwood]);
       battles.push({ id, title: mission.title, campaign: mission.campaign || '',
-        briefing: mission.briefing(), objectives: mission.objectives,
+        briefing: deploymentBriefing(mission, id), objectives: mission.objectives,
         cover: groundCover(map, TILE, hash2, plants.bushes, vegetation),
         roads: roadMask(map),
         ground: [...map.terr].map((t, i) => t === T.ROAD ? map.terrPre[i] : t),

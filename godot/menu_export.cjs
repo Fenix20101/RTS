@@ -11,7 +11,7 @@ const context = vm.createContext({ combat: require('./combat_export.cjs'),
     querySelectorAll() { return []; }
   }
 });
-for (const name of ['js/data.js', 'js/map.js', 'js/engine.js', 'js/ai.js', 'js/mission.js', 'assets/units.js', 'js/main.js']) {
+for (const name of ['js/data.js', 'js/map.js', 'js/engine.js', 'js/ai.js', 'js/mission.js', 'assets/units.js', 'js/main.js', 'godot/mission_scale.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', name), 'utf8'), context, { filename: name });
 }
 
@@ -31,6 +31,7 @@ const menu = vm.runInContext(`(() => {
     G.map = MISSION.createMap();
     PF.init(G.map);
     MISSION.setup();
+    expandDeployment('demo');
     const units = G.units.map(u => {
       const infantry = u.cls === 'inf';
       const key = u.faction + (infantry ? '_inf_' : '_') + u.type;
@@ -38,7 +39,7 @@ const menu = vm.runInContext(`(() => {
       return {combat:combat(u), x:u.x, y:u.y, angle:u.angle, speed:u.speed, vision:u.vision, friendly:u.side === 'player',
         sprite, infantry, practice:!!u.practiceTarget, name:u.name};
     });
-    pairs[player + '_' + enemy] = {roster, briefing: MISSION.briefing(), units};
+    pairs[player + '_' + enemy] = {roster, briefing: deploymentBriefing(MISSION, 'demo'), units};
   }
   return {factions: Object.values(FACTIONS).map(({id,name}) => ({id,name})), pairs};
 })()`, context);
