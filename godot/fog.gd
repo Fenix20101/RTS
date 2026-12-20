@@ -58,9 +58,13 @@ func refresh(units: Array[Vehicle], elapsed: float) -> void:
 		texture.update(mask)
 		dirty = false
 	for unit in units:
-		if not unit.friendly:
+		var available := unit.hp > 0 and unit.carrier == null and unit.spawn_at <= elapsed
+		# Empty guns provide no vision and must be rediscovered like enemy units.
+		if not unit.friendly or (unit.stats.kind == "gun" and not unit.active()):
 			var cell := Vector2i((unit.world_position / tile).floor())
-			unit.visible = unit.hp > 0 and unit.spawn_at <= elapsed and bounds.has_point(cell) and sight[cell.y * bounds.size.x + cell.x] != 0
+			unit.visible = available and bounds.has_point(cell) and sight[cell.y * bounds.size.x + cell.x] != 0
+		else:
+			unit.visible = available
 
 func reveal(origin: Vector2i, radius: float) -> void:
 	var start := origin.y * bounds.size.x + origin.x
