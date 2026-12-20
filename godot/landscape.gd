@@ -6,12 +6,20 @@ const Vehicle := preload("res://vehicle.gd")
 
 func surface(data: Dictionary) -> Sprite2D:
 	var cells := Image.create_empty(data.width, data.height, false, Image.FORMAT_RGB8)
+	var biomes := Image.create_empty(data.width, data.height, false, Image.FORMAT_RG8)
 	for y in range(data.height):
 		for x in range(data.width):
 			var i: int = y * data.width + x
-			cells.set_pixel(x, y, Color8(data.ground[i], 255 if data.hills[i] else 0, data.fields[i]))
+			var kind := int(data.ground[i])
+			if kind == 2:
+				biomes.set_pixel(x, y, Color.RED)
+				kind = 0 # Grass beneath the independently blended forest floor.
+			elif kind == 1 and data.fields[i] < 8:
+				biomes.set_pixel(x, y, Color.GREEN)
+			cells.set_pixel(x, y, Color8(kind, 255 if data.hills[i] else 0, data.fields[i]))
 	var mat := ShaderMaterial.new()
 	mat.shader = TERRAIN
+	mat.set_shader_parameter("biomes", ImageTexture.create_from_image(biomes))
 	var forest := preload("res://generated/assets/forest.jpg").get_image()
 	forest.generate_mipmaps()
 	mat.set_shader_parameter("forest", ImageTexture.create_from_image(forest))

@@ -11,6 +11,7 @@ uniform sampler2D rubble : source_color, repeat_enable, filter_linear;
 uniform sampler2D sand : source_color, repeat_enable, filter_linear;
 uniform sampler2D grass_worn : source_color, repeat_enable, filter_linear;
 uniform sampler2D distances : repeat_disable, filter_linear;
+uniform sampler2D biomes : repeat_disable, filter_linear;
 uniform float tile;
 uniform bool has_river = false;
 uniform sampler2D river_axis : repeat_disable, filter_linear;
@@ -61,13 +62,6 @@ vec3 surface(vec3 cell, vec2 world, float light) {
 	vec3 c;
 	if (kind == 0) c = texture(grass, world / vec2(416.,320.)).rgb;
 	else if (kind == 1) c = crop(world, int(round(cell.b * 255.0)), light) * (0.8 + light * 0.42);
-	else if (kind == 2) {
-		vec2 uv = world * (14.0 / 256.0);
-		vec3 leaves = texture(forest, uv).rgb;
-		vec3 litter = texture(forest, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 1.17).rgb;
-		c = tint(mix(leaves, litter, 0.4), vec3(66,58,26), vec3(76,72,49), 0.32)
-			* (0.68 + light * 0.36);
-	}
 	else if (kind == 3) c = texture(water, world / 512.).rgb;
 	else if (kind == 5) c = texture(planks, world / 128.).rgb;
 	else if (kind == 6) {
@@ -80,7 +74,7 @@ vec3 surface(vec3 cell, vec2 world, float light) {
 	else if (kind == 7) c = texture(rubble, world / 192.).rgb;
 	else if (kind == 8) c = texture(sand, world / 256.).rgb;
 	else c = texture(grass, world / vec2(416.,320.)).rgb;
-	return c * ((kind == 1 || kind == 2 ? 1.0 : 1.13) + cell.g * 0.16);
+	return c * ((kind == 1 ? 1.0 : 1.13) + cell.g * 0.16);
 }
 
 // The river follows the exported continuous centreline in map coordinates.
@@ -99,13 +93,37 @@ vec3 river_surface(vec3 base, vec2 p, vec2 world, float center, float road_dist)
 	return mix(base, fill, water_edge);
 }
 
+// Interpolate independent offsets in map space so edges stay fixed as the camera moves.
+vec2 offset_at(vec2 cell) {
+	vec3 v = fract(cell.xyx * vec3(0.1031, 0.1030, 0.0973));
+	v += dot(v, v.yzx + 33.33);
+	return fract((v.xx + v.yz) * v.zy) - 0.5;
+}
+
+vec2 contour(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
+	return mix(mix(offset_at(i), offset_at(i + vec2(1,0)), f.x),
+		mix(offset_at(i + vec2(0,1)), offset_at(i + vec2(1,1)), f.x), f.y);
+}
+
+vec2 coverage(vec2 uv, vec2 step_uv) {
+	// Bilinear taps on both sides of the edge soften the outline over several cells.
+	vec2 d = step_uv * 0.84;
+	vec2 fringe = texture(biomes, uv + d).rg + texture(biomes, uv - d).rg
+		+ texture(biomes, uv + vec2(d.x,-d.y)).rg + texture(biomes, uv - vec2(d.x,-d.y)).rg;
+	return 0.18 * fringe + 0.28 * texture(biomes, uv).rg;
+}
+
 void fragment() {
 	vec2 p = UV / TEXTURE_PIXEL_SIZE;
 	vec2 world = p * tile;
-	// Perturb the transition inside a narrow strip along each tile boundary.
-	vec2 noise = texture(grass, world / 87.).rg - vec2(0.37);
-	vec2 q = p - 0.5 + clamp(noise * 0.55, vec2(-0.12), vec2(0.12));
-	vec2 f = smoothstep(vec2(0.26), vec2(0.74), fract(q));
+	vec2 fine = texture(grass, world / 87.).rg - vec2(0.37);
+	vec2 warp = contour(p / 3.8) * 0.93 + contour(p / 1.15) * 0.45
+		+ contour(p * 2.8) * 0.18 + clamp(fine * 0.74, vec2(-0.15), vec2(0.15));
+	int kind = int(round(texture(TEXTURE, UV).r * 255.0));
+	vec2 q = p - 0.5 + warp;
+	vec2 f = smoothstep(vec2(0.08), vec2(0.92), fract(q));
 	vec2 a = (floor(q) + 0.5) * TEXTURE_PIXEL_SIZE;
 	vec2 b = a + TEXTURE_PIXEL_SIZE;
 	vec3 tl = texture(TEXTURE, a).rgb;
@@ -118,15 +136,32 @@ void fragment() {
 		color = mix(mix(color, surface(tr, world, light), f.x),
 			mix(surface(bl, world, light), surface(br, world, light), f.x), f.y);
 	}
+	vec2 mask = coverage((p + warp) * TEXTURE_PIXEL_SIZE, TEXTURE_PIXEL_SIZE);
+	float cover = smoothstep(0.0, 0.98, mask.r);
+	// Round off open fields without shrinking the small fenced garden plots.
+	if (mask.g > 0.0 && mask.g < 0.90) {
+		float rim = 1.0 - smoothstep(0.38, 0.87, mask.g + warp.y * 0.19);
+		float field_weight = mix(mix(float(round(tl.r * 255.0) == 1.0), float(round(tr.r * 255.0) == 1.0), f.x),
+			mix(float(round(bl.r * 255.0) == 1.0), float(round(br.r * 255.0) == 1.0), f.x), f.y);
+		color = mix(color, texture(grass, world / vec2(416.,320.)).rgb * 1.13, rim * field_weight);
+	}
+	vec2 leaf_uv = world * (14.0 / 256.0);
+	if (cover > 0.0) {
+		vec3 leaves = texture(forest, leaf_uv).rgb;
+		vec3 litter = texture(forest, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * leaf_uv * 1.17).rgb;
+		vec3 floor_color = tint(mix(leaves, litter, 0.4), vec3(66,58,26), vec3(76,72,49), 0.32)
+			* (0.68 + light * 0.36 + mix(mix(tl.g, tr.g, f.x), mix(bl.g, br.g, f.x), f.y) * 0.16);
+		color = mix(color, floor_color, cover);
+	}
 	vec2 dist = texture(distances, UV).rg;
-	int kind = int(round(texture(TEXTURE, UV).r * 255.0));
+	if (kind == 5) color = texture(planks, world / 128.).rgb * 1.13;
 	if (dist.x < 0.96 && kind != 5 && kind != 6) {
-		color = roadway(color, world, dist, light, clamp(noise.x * 0.65, -0.10, 0.10));
+		color = roadway(color, world, dist, light, clamp(warp.x * 0.32, -0.15, 0.15));
 	}
 	if (has_river && kind != 5) {
 		vec2 encoded = texture(river_axis, vec2(0.5, UV.y)).rg;
 		float center = encoded.r * 255.0 + encoded.g;
-		color = river_surface(color, p, world, center, dist.x);
+		color = river_surface(color, p, world, center + warp.y * 0.38, dist.x);
 	}
 	COLOR = vec4(color, 1.);
 }
