@@ -38,6 +38,9 @@ var building
 var selection: Array = []
 var mode := ""
 var attack_cursor: ImageTexture
+var repair_cursor: ImageTexture
+var reload_cursors: Array[ImageTexture] = []
+var reload_cursor_frame := -1
 
 func setup_attack_cursor() -> void:
 	var image := Image.new()
@@ -49,16 +52,63 @@ func setup_attack_cursor() -> void:
 		attack_cursor = ImageTexture.create_from_image(image)
 		Input.set_custom_mouse_cursor(attack_cursor, Input.CURSOR_CAN_DROP, Vector2(20,20))
 
+func cursor_texture(content: String) -> ImageTexture:
+	var image := Image.new()
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' + content + '</svg>'
+	if image.load_svg_from_string(svg) != OK:
+		return null
+	return ImageTexture.create_from_image(image)
+
+func setup_service_cursors() -> void:
+	repair_cursor = cursor_texture('<path d="M7 34L19 22C15 14 21 5 29 5L25 12L29 16L36 12C37 21 30 26 23 25L12 37Q8 38 7 34Z" fill="#d2d7d0" stroke="#26291f" stroke-width="2.5" stroke-linejoin="round"/><circle cx="11" cy="33" r="2" fill="#555e54"/>')
+	if repair_cursor:
+		Input.set_custom_mouse_cursor(repair_cursor, Input.CURSOR_DRAG, Vector2(20,20))
+	for i in 4:
+		var y := 2 + i * 5
+		var magazine := '<path d="M11 20H29L27 35Q20 38 11 34Z" fill="#646e5a" stroke="#151a14" stroke-width="2"/><path d="M15 24H25M15 28H24M15 32H23" stroke="#b3b99e" stroke-width="1.6"/>'
+		var round_icon := '<g transform="translate(0,%d)"><path d="M17 0Q20 -3 23 0V12H17Z" fill="#e0b961" stroke="#29271e" stroke-width="1.6"/><path d="M17 9H23" stroke="#f4da91" stroke-width="1.4"/></g>' % y
+		var texture := cursor_texture(magazine + round_icon)
+		if texture:
+			reload_cursors.append(texture)
+	if not reload_cursors.is_empty():
+		Input.set_custom_mouse_cursor(reload_cursors[0], Input.CURSOR_HELP, Vector2(20,20))
+
+func service_cursor(target: Vehicle, clock: float) -> Input.CursorShape:
+	if not target or not target.visible or target.hp <= 0 or not target.friendly or target.card.truck:
+		return Input.CURSOR_ARROW
+	var repair := false
+	var reload := false
+	for unit: Vehicle in selection:
+		if unit == target or unit.card.type != "truck" or not unit.controllable() or unit.supply <= 0:
+			continue
+		repair = repair or (not target.infantry and target.hp < target.stats.hp and unit.supply >= 2)
+		for i in target.stats.weapons.size():
+			var weapon: Dictionary = target.stats.weapons[i]
+			if weapon.get("left") == null or weapon.left >= target.card.ammo[i]:
+				continue
+			var cost := 1 if weapon.type == "bullet" or i == target.card.mainIndex else 3
+			reload = reload or unit.supply >= cost
+	if repair and reload:
+		return Input.CURSOR_DRAG if fmod(clock, 2.4) < 1.2 else Input.CURSOR_HELP
+	if repair: return Input.CURSOR_DRAG
+	if reload: return Input.CURSOR_HELP
+	return Input.CURSOR_ARROW
+
 func cursor_at(point: Vector2) -> Input.CursorShape:
 	if not battle.dragging and not panning:
 		var hovered: Vehicle = battle.unit_at(point)
 		if hovered and not hovered.friendly and hovered.hp > 0:
 			return Input.CURSOR_CAN_DROP
+		if hovered and mode.is_empty():
+			var service := service_cursor(hovered, Time.get_ticks_msec() / 1000.0)
+			if service != Input.CURSOR_ARROW: return service
 	return Input.CURSOR_CROSS if mode else Input.CURSOR_ARROW
 
 func _exit_tree() -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	Input.set_custom_mouse_cursor(null, Input.CURSOR_CAN_DROP)
+	Input.set_custom_mouse_cursor(null, Input.CURSOR_DRAG)
+	Input.set_custom_mouse_cursor(null, Input.CURSOR_HELP)
 
 var last_group := 0
 var last_time := 0
@@ -114,6 +164,7 @@ func setup(game, data: Dictionary, catalog: Dictionary) -> void:
 		shelters.append(shelter)
 		battle.add_child(shelter)
 	setup_attack_cursor()
+	setup_service_cursors()
 	source = catalog
 	flags = data.flags
 	if game.active_id == "campaign-ussr": wave_at = 18.0
@@ -376,6 +427,11 @@ func _process(delta: float) -> void:
 	var cursor := Input.CURSOR_ARROW
 	if get_viewport().gui_get_hovered_control() == null:
 		cursor = cursor_at(get_viewport().get_mouse_position())
+	if cursor == Input.CURSOR_HELP and not reload_cursors.is_empty():
+		var frame := int(Time.get_ticks_msec() / 110.0) % reload_cursors.size()
+		if frame != reload_cursor_frame:
+			reload_cursor_frame = frame
+			Input.set_custom_mouse_cursor(reload_cursors[frame], Input.CURSOR_HELP, Vector2(20,20))
 	Input.set_default_cursor_shape(cursor)
 	remaining -= delta
 	if remaining <= 0:

@@ -61,6 +61,19 @@ func run():
 			supply.world_position = tank.world_position
 			supply.selected = true
 			h.refresh()
+			verify(h.service_cursor(tank, 0.0) == Input.CURSOR_DRAG, "combined service repair cursor")
+			verify(h.service_cursor(tank, 1.3) == Input.CURSOR_HELP, "combined service reload cursor")
+			var damaged_hp = tank.hp
+			tank.hp = tank.stats.hp
+			verify(h.service_cursor(tank, 0.0) == Input.CURSOR_HELP, "reload-only cursor")
+			tank.hp = damaged_hp
+			var remaining_ammo = tank.stats.weapons[0].left
+			tank.stats.weapons[0].left = tank.card.ammo[0]
+			verify(h.service_cursor(tank, 1.3) == Input.CURSOR_DRAG, "repair-only cursor")
+			tank.hp = tank.stats.hp
+			verify(h.service_cursor(tank, 0.0) == Input.CURSOR_ARROW, "full vehicle cursor")
+			tank.hp = damaged_hp
+			tank.stats.weapons[0].left = remaining_ammo
 			h.right_click(tank.world_position,tank)
 			h.service_step(supply,0.1)
 			verify(tank.hp==tank.stats.hp and tank.stats.weapons[0].left==tank.card.ammo[0] and supply.supply==supply.card.supply-6,"resupply")
