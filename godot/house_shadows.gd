@@ -28,6 +28,33 @@ func add_house(footprint: PackedVector2Array, projected_height: float, ridge_hor
 		contacts.append(footprint)
 	queue_redraw()
 
+var prop_material: ShaderMaterial
+
+func add_prop(sprite: Sprite2D) -> void:
+	if prop_material == null:
+		prop_material = ShaderMaterial.new()
+		prop_material.shader = preload("res://prop_shadow.gdshader")
+	var shadow := Sprite2D.new()
+	shadow.texture = sprite.texture
+	shadow.region_enabled = true
+	shadow.region_rect = sprite.region_rect
+	shadow.centered = false
+	shadow.offset = sprite.offset
+	shadow.material = prop_material
+	shadow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var scale_x := sprite.scale.x
+	var scale_y := sprite.scale.y
+	shadow.transform = Transform2D(Vector2(0.26, -0.66) * scale_x,
+		-CAST_DIRECTION * 0.62 * scale_y, sprite.position)
+	add_child(shadow)
+	var radius := sprite.region_rect.size.x * scale_x * 0.24
+	var contact := PackedVector2Array()
+	for i in range(12):
+		var angle := TAU * float(i) / 12.0
+		contact.append(sprite.position + Vector2(cos(angle), sin(angle) * 0.48) * radius)
+	contacts.append(contact)
+	queue_redraw()
+
 func _draw() -> void:
 	for hull in silhouettes:
 		draw_feathered(hull, 3.0, Color(0.075, 0.09, 0.045, 0.08))

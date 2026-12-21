@@ -16,10 +16,21 @@ func setup(cover: Dictionary) -> void:
 	blades.fix_alpha_edges()
 	blades.generate_mipmaps()
 	add_batch(cover.shadows, null)
+	add_shadow_atlas(cover.get("treeShadows"), "woodland_trees.webp")
+	add_shadow_atlas(cover.get("shrubShadows"), "forest_undergrowth.webp")
+	add_shadow_atlas(cover.get("reedShadows"), "river_reeds.webp")
 	add_batch(cover.bushes, ImageTexture.create_from_image(foliage))
 	grass = add_batch(cover.tufts, ImageTexture.create_from_image(blades))
 
-func add_batch(data: Dictionary, atlas: Texture2D) -> MultiMeshInstance2D:
+func add_shadow_atlas(data: Variant, filename: String) -> void:
+	if not data is Dictionary or data.count == 0:
+		return
+	var texture: Texture2D = load("res://generated/assets/" + filename)
+	var pixels := texture.get_image()
+	pixels.generate_mipmaps()
+	add_batch(data, ImageTexture.create_from_image(pixels), true)
+
+func add_batch(data: Dictionary, atlas: Texture2D, silhouette := false) -> MultiMeshInstance2D:
 	var layer := MultiMeshInstance2D.new()
 	add_child(layer)
 	if data.count == 0:
@@ -35,7 +46,8 @@ func add_batch(data: Dictionary, atlas: Texture2D) -> MultiMeshInstance2D:
 	batch.buffer = packed.decompress(size, FileAccess.COMPRESSION_DEFLATE).to_float32_array()
 	var mat := ShaderMaterial.new()
 	mat.shader = ATLAS_SHADER
-	mat.set_shader_parameter("shadow", atlas == null)
+	mat.set_shader_parameter("shadow", atlas == null or silhouette)
+	mat.set_shader_parameter("silhouette", silhouette)
 	layer.material = mat
 	layer.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	layer.texture = atlas

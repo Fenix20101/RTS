@@ -183,8 +183,12 @@ func add_map_objects(layer: Node2D, data: Dictionary, graphics: Dictionary) -> v
 		sprite.centered = false
 		sprite.offset = -Vector2(frame[4], frame[5])
 		sprite.scale = Vector2.ONE / factor
+		if prop.k == "well":
+			sprite.scale *= 0.68
 		sprite.position = Vehicle.project(Vector2(prop.x, prop.y))
 		layer.add_child(sprite)
+		if prop.k in ["well", "hay", "rock", "stump", "barrels", "woodpile"]:
+			house_shadows.add_prop(sprite)
 		if prop.k in ["fence_x", "fence_y"]:
 			fences.register(prop, sprite, graphics.sprites[key.replace("fence_", "fencebr_")], graphics.scale)
 	var houses: Texture2D = load(BATTLE_PATH + "assets/buildings_houses.webp")

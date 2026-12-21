@@ -17,8 +17,31 @@ function groundCover(map, tile, hash, atlas, vegetation) {
     shadows.push([r * 3, 0, 0, x - y + r * 1.25, 0, r, 0, (x + y) / 2 + r * 0.275,
       0.047, 0.086, 0.024, 0.30, 0, 0, 1, 1]);
   }
-  for (const [x, y, scale, frame, dead] of vegetation) {
-    if (!dead && frame < 10) shadow(x, y, (frame < 4 ? 9 : 4.5) * scale);
+  const treeShadows = [], shrubShadows = [], reedShadows = [];
+  function plantShadow([x, y, scale, id, dead]) {
+    if (dead) {
+      shadow(x, y, 4.0 * scale);
+      return;
+    }
+    const tree = id < 4, reed = id >= 10;
+    const frame = tree ? id : reed ? id - 10 : id - 4;
+    const columns = tree ? 2 : 3;
+    const w = tree || reed ? 192 : 256;
+    const h = tree ? 256 : reed ? 160 : 192;
+    const width = (tree ? (id < 2 ? 54 : 67) * 0.75 : reed ? 16 : 25) * scale;
+    const height = width * h / w;
+    const anchor = tree || reed ? 1 : 0.86;
+    const length = height * (tree ? 0.72 : 0.52);
+    const ox = length * 0.78, oy = length * 0.20;
+    const opacity = tree ? 0.37 : reed ? 0.24 : 0.29;
+    const item = [
+      width * 0.26, -ox, 0, x - y + ox * (anchor - 0.5),
+      -width * 0.66, -oy, 0, (x + y) / 2 + oy * (anchor - 0.5),
+      0.075, 0.09, 0.045, opacity,
+      frame % columns * w, Math.floor(frame / columns) * h, w, h
+    ];
+    (tree ? treeShadows : reed ? reedShadows : shrubShadows).push(item);
+    shadow(x, y, (tree ? 2.2 : 2.8) * scale);
   }
   const bushes = [], tufts = [];
   for (let y = 0; y < map.H; y++) for (let x = 0; x < map.W; x++) {
@@ -43,7 +66,7 @@ function groundCover(map, tile, hash, atlas, vegetation) {
         const [px, py] = point(0.5, 0.5);
         const scale = 0.55 + roll(24) * 0.3;
         vegetation.push([px, py, scale, Math.floor(roll(25) * 2), false]);
-        shadow(px, py, 7 * scale);
+
       }
     }
     for (let group = 0; group < (kind === 1 ? 1 : 2); group++) {
@@ -60,7 +83,9 @@ function groundCover(map, tile, hash, atlas, vegetation) {
       }
     }
   }
-  return { bushes: batch(bushes), tufts: batch(tufts), shadows: batch(shadows) };
+  vegetation.forEach(plantShadow);
+  return { bushes: batch(bushes), tufts: batch(tufts), shadows: batch(shadows),
+    treeShadows: batch(treeShadows), shrubShadows: batch(shrubShadows), reedShadows: batch(reedShadows) };
 }
 
 // Vector equivalent of the six upright canvas sprites in R.makeTreeSprites.
