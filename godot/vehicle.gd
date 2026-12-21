@@ -29,7 +29,11 @@ var service_target: Node2D
 var service_timer := 0.0
 var service_repath := 0.0
 var supply := 0
-var carrier: Node2D
+var carrier: Node2D:
+	set(value):
+		if carrier: carrier.queue_redraw()
+		carrier = value
+		if carrier: carrier.queue_redraw()
 var hp: float
 var passive := false
 var turret_angle: float
@@ -137,7 +141,7 @@ func advance(delta: float) -> void:
 		if old_direction != direction():
 			queue_redraw()
 	var next := world_position.move_toward(target, travel)
-	if infantry:
+	if infantry or (stats.kind == "gun" and not passengers.is_empty()):
 		walking = true
 		walk_distance += world_position.distance_to(next)
 		queue_redraw()
@@ -168,6 +172,8 @@ func _draw() -> void:
 			frames = sprite.get("c%d" % (phase%4) if walking else "prone",frames)
 		draw_frame(frames[direction(frames.size())], Vector2.ZERO)
 		return
+	if stats.kind == "gun" and not passengers.is_empty():
+		draw_crew(true)
 	var hull: Array = sprite.h
 	var index := direction(hull.size())
 	draw_frame(hull[index], Vector2.ZERO)
@@ -176,10 +182,26 @@ func _draw() -> void:
 		var offset: Array = sprite.get("to", [0.0, 0.0])
 		draw_frame(sprite.t[index], project(Vector2(offset[0], offset[1]).rotated(facing)))
 
-func draw_frame(frame: Array, anchor: Vector2) -> void:
+	if stats.kind == "gun" and not passengers.is_empty():
+		draw_crew(false)
+
+# Draw the boarded soldiers in the gun's canvas so fog and selection stay shared.
+const CREW_SLOTS := [Vector2(-0.65,-0.95), Vector2(-0.65,0.95), Vector2(-1.85,0)]
+
+func draw_crew(behind: bool) -> void:
+	for i in mini(passengers.size(), CREW_SLOTS.size()):
+		var soldier = passengers[i]
+		var offset := project(Vector2(CREW_SLOTS[i]).rotated(facing) * float(stats.radius))
+		if (offset.y < 0) != behind: continue
+		var art: Dictionary = soldier.sprite
+		var phase := (floori(walk_distance / 2.5) + i * 3) % (8 if art.has("w7") else 6)
+		var frames: Array = art.get("w%d" % phase, art.stand) if walking else art.stand
+		draw_frame(frames[direction(frames.size())], offset, soldier.atlas)
+
+func draw_frame(frame: Array, anchor: Vector2, texture: Texture2D = atlas) -> void:
 	var scale_factor: float = frame[6] if frame.size() > 6 else default_scale
 	var dimensions := Vector2(frame[2], frame[3])
 	var origin := anchor - Vector2(frame[4], frame[5]) / scale_factor
-	draw_texture_rect_region(atlas, Rect2(origin, dimensions / scale_factor),
+	draw_texture_rect_region(texture, Rect2(origin, dimensions / scale_factor),
 		Rect2(Vector2(frame[0], frame[1]), dimensions))
 
