@@ -56,11 +56,6 @@ func _draw() -> void:
 	draw_texture(battle.fog.texture,Vector2.ZERO)
 	draw_rect(Rect2(Vector2.ZERO,extent),Color("a0aa7873"),false,-1)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	for f in flags:
-		var p := matrix * Vector2(f.x+0.5,f.y+0.5)
-		var tint := Color("5fd35f") if f.owner == "player" else (Color("e05a4a") if f.owner == "enemy" else Color("dddddd"))
-		draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),tint)
-		draw_string(ThemeDB.fallback_font,p+Vector2(-3,3),f.id,HORIZONTAL_ALIGNMENT_LEFT,-1,8,Color.BLACK)
 	for v in battle.vehicles:
 		if not v.visible:
 			continue
@@ -73,3 +68,11 @@ func _draw() -> void:
 		corners.append(matrix*(battle.screen_to_world(p)/battle.tile))
 	for i in 4:
 		draw_line(corners[i],corners[i+1],Color.WHITE,1.0)
+	for f in flags:
+		var p := matrix * Vector2(f.x+0.5,f.y+0.5)
+		var tint := Color("5fd35f") if f.owner == "player" else (Color("e05a4a") if f.owner == "enemy" else Color("dddddd"))
+		var font := ThemeDB.fallback_font
+		var text_size := font.get_string_size(f.id,HORIZONTAL_ALIGNMENT_LEFT,-1,14)
+		var baseline := (p + Vector2(-text_size.x, font.get_ascent(14)-font.get_descent(14))*0.5).round()
+		draw_string_outline(font,baseline,f.id,HORIZONTAL_ALIGNMENT_LEFT,-1,14,3,Color.BLACK)
+		draw_string(font,baseline,f.id,HORIZONTAL_ALIGNMENT_LEFT,-1,14,tint)

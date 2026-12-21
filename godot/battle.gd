@@ -112,13 +112,6 @@ func _ready() -> void:
 	fog.refresh(vehicles, elapsed)
 	add_child(feedback)
 
-	for flag in data.flags:
-		var label := Label.new()
-		label.text = flag.id
-		label.position = Vehicle.project(Vector2(flag.x + 0.5, flag.y + 0.5) * tile)
-		label.add_theme_color_override("font_color", Color("ebd68a"))
-		add_child(label)
-
 	camera.position = Vehicle.project(Vector2(data.camera[0], data.camera[1]) * tile)
 	camera.zoom = Vector2.ONE * catalog.missions[active_id].zoom
 	camera.offset = Vector2(0,65)/camera.zoom
