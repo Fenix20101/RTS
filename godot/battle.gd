@@ -162,6 +162,10 @@ func configure_grid(nav: AStarGrid2D, data: Dictionary, size: Vector2i) -> void:
 				nav.set_point_weight_scale(cell, cost)
 
 func add_map_objects(layer: Node2D, data: Dictionary, graphics: Dictionary) -> void:
+	var house_shadows := preload("res://house_shadows.gd").new()
+	house_shadows.z_index = -1
+	layer.add_child(house_shadows)
+	var izba_projection := preload("res://izba_projection.gd").new()
 	var textures := {}
 	for prop in data.props:
 		var key: String = "prop_" + prop.k
@@ -214,7 +218,10 @@ func add_map_objects(layer: Node2D, data: Dictionary, graphics: Dictionary) -> v
 		var center := Vector2(building.x + building.w * 0.5, building.y + building.h * 0.5) * tile
 		sprite.position = Vehicle.project(center) + Vector2(0, 8.0 if fort else size / 4.0)
 		if individual:
-			preload("res://izba_projection.gd").new().align(sprite, building, row, column, tile)
+			izba_projection.align(sprite, building, row, column, tile)
+			var footprint := izba_projection.footprint(sprite, row, column)
+			var height := float(izba_projection.PROJECTED_HEIGHT[row][column]) * sprite.transform.x.x
+			house_shadows.add_house(footprint, height, column % 2 == 0)
 		elif not fort and building.get("style") in ["izba", "tall_izba"]:
 			preload("res://izba_base.gd").new().attach(sprite, row == 1)
 		layer.add_child(sprite)

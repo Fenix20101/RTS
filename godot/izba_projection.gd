@@ -40,3 +40,16 @@ func align(sprite: Sprite2D, building: Dictionary, row: int, column: int, tile: 
 	sprite.offset = -front
 	sprite.transform = Transform2D(Vector2(scale_x, shear), Vector2(0, scale_y),
 		Vector2(corner.x - corner.y, (corner.x + corner.y) * 0.5))
+
+func footprint(sprite: Sprite2D, row: int, column: int) -> PackedVector2Array:
+	var points: Array = FOUNDATION[row][column]
+	var left := Vector2(points[0], points[1])
+	var front := Vector2(points[2], points[3])
+	var right := Vector2(points[4], points[5])
+	var back := left + right - front
+	return PackedVector2Array([
+		sprite.transform * (left - front),
+		sprite.transform.origin,
+		sprite.transform * (right - front),
+		sprite.transform * (back - front)
+	])
