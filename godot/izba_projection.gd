@@ -10,6 +10,16 @@ const FOUNDATION := [
 	[[19, 210, 145, 246, 234, 211], [19, 217, 101, 250, 235, 219], [21, 211, 147, 247, 235, 211], [18, 215, 100, 244, 233, 214]]
 ]
 
+# Height of each aligned sprite at horizontal scale 1, measured from its visible alpha.
+# A one-storey izba occupies about 2.7 tiles of projected screen height, including its ground depth.
+const PROJECTED_HEIGHT := [
+	[307, 299, 301, 314],
+	[306, 268, 253, 305],
+	[265, 250, 287, 238],
+	[331, 302, 272, 278],
+	[358, 365, 347, 408]
+]
+
 func align(sprite: Sprite2D, building: Dictionary, row: int, column: int, tile: float) -> void:
 	var points: Array = FOUNDATION[row][column]
 	var left := Vector2(points[0], points[1])
@@ -18,8 +28,10 @@ func align(sprite: Sprite2D, building: Dictionary, row: int, column: int, tile: 
 	var descending := (front.y - left.y) / (front.x - left.x)
 	var ascending := (right.y - front.y) / (right.x - front.x)
 	# The map projects ground axes at +0.5 and -0.5. Keep vertical walls vertical.
-	var footprint_fill := 0.86
-	var scale_x: float = (float(building.w) + float(building.h)) * tile * footprint_fill / (right.x - left.x)
+	var span: float = (float(building.w) + float(building.h)) * tile
+	var max_height := tile * (3.35 if row == 4 else 2.7)
+	var scale_x := minf(span * 0.86 / (right.x - left.x), max_height / float(PROJECTED_HEIGHT[row][column]))
+	var footprint_fill := scale_x * (right.x - left.x) / span
 	var scale_y := scale_x / (descending - ascending)
 	var shear := scale_x * 0.5 - scale_y * descending
 	var front_factor := (1.0 + footprint_fill) * 0.5

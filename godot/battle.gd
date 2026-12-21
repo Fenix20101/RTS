@@ -208,6 +208,8 @@ func add_map_objects(layer: Node2D, data: Dictionary, graphics: Dictionary) -> v
 		sprite.centered = false
 		sprite.offset = Vector2(-cell / 2.0, -cell)
 		var size: float = 34.0 if fort else (building.w + building.h) * tile
+		if not fort and building.get("style") == "barrack":
+			size = minf(size, tile * 3.45)
 		sprite.scale = Vector2.ONE * size / cell
 		var center := Vector2(building.x + building.w * 0.5, building.y + building.h * 0.5) * tile
 		sprite.position = Vehicle.project(center) + Vector2(0, 8.0 if fort else size / 4.0)
