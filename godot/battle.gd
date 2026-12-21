@@ -185,14 +185,20 @@ func add_map_objects(layer: Node2D, data: Dictionary, graphics: Dictionary) -> v
 			fences.register(prop, sprite, graphics.sprites[key.replace("fence_", "fencebr_")], graphics.scale)
 	var houses: Texture2D = load(BATTLE_PATH + "assets/buildings_houses.webp")
 	var forts: Texture2D = load(BATTLE_PATH + "assets/buildings_forts.webp")
+	var izbas: Texture2D = load(BATTLE_PATH + "assets/izba_variants.webp")
 	for building in data.buildings:
 		var fort: bool = building.get("kind") in ["pillbox", "log_bunker"]
-		var atlas: Texture2D = forts if fort else houses
+		var individual: bool = not fort and building.get("style") in ["izba", "tall_izba"] and izbas != null
+		var atlas: Texture2D = forts if fort else (izbas if individual else houses)
 		var cell: float = atlas.get_width() / 4.0
 		var column: int = mini(int(building.get("facing", 0)), 3) if fort else 0
 		var row := 0
 		if fort:
 			row = 1 if building.kind == "log_bunker" else 0
+		elif individual:
+			var appearance: Dictionary = building.get("appearance", {})
+			column = clampi(int(appearance.get("view", 0 if building.get("ridgeH", true) else 1)), 0, 3)
+			row = clampi(int(appearance.get("variant", 4 if building.get("style") == "tall_izba" else 0)), 0, 4)
 		else:
 			row = 2 if building.get("style") == "barrack" else (1 if building.get("style") == "tall_izba" else 0)
 		var sprite := Sprite2D.new()
@@ -205,7 +211,7 @@ func add_map_objects(layer: Node2D, data: Dictionary, graphics: Dictionary) -> v
 		sprite.scale = Vector2.ONE * size / cell
 		var center := Vector2(building.x + building.w * 0.5, building.y + building.h * 0.5) * tile
 		sprite.position = Vehicle.project(center) + Vector2(0, 8.0 if fort else size / 4.0)
-		if not fort and building.get("style") in ["izba", "tall_izba"]:
+		if not individual and not fort and building.get("style") in ["izba", "tall_izba"]:
 			preload("res://izba_base.gd").new().attach(sprite, row == 1)
 		layer.add_child(sprite)
 

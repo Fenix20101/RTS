@@ -35,6 +35,21 @@ const { plants, visibility, battles, sprites, scale } = vm.runInContext(String.r
       });
       return { resolution, distances: pack(bytes) };
     }
+    function houseAppearance(map, building) {
+      const cx = building.x + (building.w - 1) / 2;
+      const cy = building.y + (building.h - 1) / 2;
+      const yard = map.yards.find(yard => {
+        const u = yard.dx ? cy - yard.y : cx - yard.x;
+        const v = yard.dx ? (cx - yard.x) * yard.dx : (cy - yard.y) * yard.dy;
+        return u >= 0 && u < yard.width && v >= 0 && v < yard.depth;
+      });
+      const view = yard
+        ? (yard.dx ? (yard.dx < 0 ? 1 : 3) : (yard.dy < 0 ? 0 : 2))
+        : (building.ridgeH ? 0 : 1) + (hash2(building.x, building.y, map.seed + 865) < 0.5 ? 0 : 2);
+      const variant = building.style === 'tall_izba' ? 4
+        : Math.floor(hash2(building.x, building.y, map.seed + 866) * 4);
+      return { view, variant };
+    }
     const plants = { bushes: TREE_ATLAS.filter(e => e.k === 'bush'), grass: grassAtlas(RNG) };
     const battles = [];
     for (const [id, mission] of SAVES.missions()) {
@@ -80,8 +95,11 @@ const { plants, visibility, battles, sprites, scale } = vm.runInContext(String.r
         hills: [...map.highGround], wire: [...map.wireT], camera: mission.camera || [22, 76],
         flags: mission.flags || [], costs: MOVE_COST, units,
         props: map.props.filter(p => p.alive).map(({k, x, y}) => ({k, x, y})),
-        buildings: map.buildings.map(({kind, style, facing, ridgeH, x, y, w, h, name, hp, capacity}) =>
-          ({kind, style, facing, ridgeH, x, y, w, h, name, hp, capacity})) });
+        buildings: map.buildings.map(building => {
+          const {kind, style, facing, ridgeH, x, y, w, h, name, hp, capacity} = building;
+          return {kind, style, facing, ridgeH, x, y, w, h, name, hp, capacity,
+            appearance: houseAppearance(map, building)};
+        }) });
     }
     VIS.init(G.map);
     return { plants, visibility: { rays: VIS.offs, opacity: OPACITY }, battles, sprites: UNIT_SPRITES.m, scale: UNIT_SPRITES.S };
