@@ -35,6 +35,35 @@ const { plants, visibility, battles, sprites, scale } = vm.runInContext(String.r
       });
       return { resolution, distances: pack(bytes) };
     }
+    // Match the projected height of adult woodland trees to the scale of houses and infantry.
+    // The exported scale drives both the sprite and its matching shadow.
+    function woodlandScale(map, tree) {
+      const frame = tree.woodlandTree;
+      if (frame === undefined) return tree.s;
+      const base = frame < 2 ? 54 : 67;
+      const mature = [80, 74, 96, 104][frame];
+      const roll = hash2(Math.round(tree.x * 4), Math.round(tree.y * 4), map.seed + 879);
+      const age = hash2(Math.round(tree.x * 4), Math.round(tree.y * 4), map.seed + 880);
+      const x = tree.tx, y = tree.ty;
+      let height;
+      if (map.yardTiles[map.idx(x, y)]) {
+        height = 28 + roll * 14;
+      } else if (map.get(x, y) === T.FOREST) {
+        let neighbors = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if ((dx || dy) && map.get(x + dx, y + dy) === T.FOREST) neighbors++;
+        }
+        const interior = neighbors >= 7;
+        if (age < (interior ? 0.08 : 0.26)) {
+          height = 38 + roll * 22;
+        } else {
+          height = mature * (0.87 + roll * 0.26) * (interior ? 1.05 : 0.93);
+        }
+      } else {
+        height = age < 0.30 ? 34 + roll * 18 : mature * (0.80 + roll * 0.27);
+      }
+      return height / base;
+    }
     function houseAppearance(map, building) {
       const cx = building.x + (building.w - 1) / 2;
       const cy = building.y + (building.h - 1) / 2;
@@ -78,7 +107,7 @@ const { plants, visibility, battles, sprites, scale } = vm.runInContext(String.r
       }
       const { map } = G;
       R.collectTrees();
-      const vegetation = R.trees.map(t => [t.x, t.y, t.s,
+      const vegetation = R.trees.map(t => [t.x, t.y, woodlandScale(map, t),
         t.woodlandTree ?? (t.tuft !== undefined ? 10 + Math.floor(hash2(Math.floor(t.x), Math.floor(t.y), 752) * 3)
           : 4 + t.forestArt), !!t.deadwood]);
       battles.push({ id, title: mission.title, campaign: mission.campaign || '',
