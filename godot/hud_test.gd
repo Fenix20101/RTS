@@ -121,9 +121,11 @@ func run():
 			h.right_click(truck.world_position,truck)
 			h.update_passenger(soldier)
 			verify(soldier.carrier==truck and not soldier.visible,"transport")
+			verify(h.infantry_count(truck)==1,"one passenger icon")
 			truck.selected = true
 			h.command("exit")
 			verify(soldier.visible and not soldier.carrier,"exit")
+			verify(h.infantry_count(truck)==0,"passenger icon removed")
 			truck.selected = false
 			var shelter = h.shelters[0]
 			soldier.selected = true

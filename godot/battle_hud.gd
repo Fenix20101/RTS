@@ -400,16 +400,51 @@ func open_dialog(page: String) -> void:
 	popup.page = page
 	get_parent().add_child(popup)
 
+func draw_garrison(shelter: Shelter, view: Transform2D, zoom: float) -> void:
+	if shelter.hp <= 0 or shelter.passengers.is_empty(): return
+	var house := shelter.card
+	var wall := 19.0
+	if house.get("kind") in ["pillbox","log_bunker"]: wall = 10.0
+	elif house.get("style") == "tall_izba": wall = 32.0
+	elif house.get("style") == "barrack": wall = 16.0
+	var corner := Vector2(shelter.bounds.position.x,shelter.bounds.end.y)
+	var left := view * Vehicle.project(corner * float(battle.tile))
+	var pos := (left - Vector2(17,wall*zoom+4)).round()
+	var count := 0
+	for soldier in shelter.passengers:
+		if not soldier.friendly or soldier.hp <= 0: continue
+		var fraction := clampf(soldier.hp / soldier.stats.hp,0,1)
+		draw_rect(Rect2(pos,Vector2(15,4)),Color("261f19"))
+		draw_rect(Rect2(pos+Vector2.ONE,Vector2(maxf(1,roundf(13*fraction)),2)),
+			Color("8fd354") if fraction>0.35 else Color("dc694e"))
+		pos.y += 5
+		count += 1
+	if count > 0:
+		var roof := (view*shelter.position - Vector2(13,38*zoom)).round()
+		draw_rect(Rect2(roof,Vector2(26,4)),Color("261f19"))
+		draw_rect(Rect2(roof+Vector2.ONE,Vector2(24*shelter.hp/house.hp,2)),Color("b7cc8e"))
+
+func infantry_count(unit: Vehicle) -> int:
+	if not unit.friendly or unit.stats.kind != "veh": return 0
+	var count := 0
+	for passenger in unit.passengers:
+		if passenger.infantry and passenger.hp > 0: count += 1
+	return count
+
 func _draw() -> void:
 	# Keep the outline pixel-aligned above terrain, foliage and unit sprites.
 	var show_all := Input.is_physical_key_pressed(KEY_ALT)
 	var view: Transform2D = battle.get_canvas_transform()
 	var zoom := view.x.length()
+	for shelter in shelters:
+		draw_garrison(shelter,view,zoom)
 	for unit: Vehicle in battle.vehicles:
-		if not unit.visible or unit.hp <= 0 or not (unit.selected or show_all or unit.hp < unit.stats.hp):
-			continue
+		if not unit.visible or unit.hp <= 0: continue
+		var riders := infantry_count(unit)
+		if not (unit.selected or show_all or unit.hp < unit.stats.hp or riders > 0): continue
 		var anchor := view * unit.position
 		var lift := maxf(13, (20 if unit.infantry else 30) * zoom)
+		if riders > 0: lift = maxf(lift,12*zoom+15+7*(ceili(riders/6.0)-1))
 		var width := roundf(clampf(22 * zoom, 14, 36))
 		var pos := (anchor - Vector2(width / 2, lift)).round()
 		var track := Rect2(pos, Vector2(width, 3))
@@ -420,6 +455,12 @@ func _draw() -> void:
 		draw_rect(track, Color("49493e"))
 		track.size.x = clampf(roundf(width * unit.hp / unit.stats.hp), 1, width)
 		draw_rect(track, Color("97d975") if unit.friendly else Color("ef7758"))
+		for i in riders:
+			var row := floori(i/6.0)
+			var columns := mini(6,riders-row*6)
+			var center := Vector2(anchor.x+(i%6-(columns-1)*0.5)*7,pos.y+10+row*7).round()
+			draw_circle(center,3.3,Color("090b07"),true,-1,true)
+			draw_circle(center,2.3,Color("8fd354"),true,-1,true)
 
 func _process(delta: float) -> void:
 	if get_tree().paused: return
