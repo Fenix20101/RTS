@@ -319,11 +319,19 @@ func vehicle_effects(unit: Vehicle, before: Vector2, dt: float) -> void:
 	if state.distance >= 6.0:
 		state.distance = fmod(state.distance, 6.0)
 		var surface := surface_at(point)
+		var tracked: bool = unit.stats.get("tracked", unit.stats.get("radio", false))
 		if surface != WATER and surface != BRIDGE:
-			var tracked: bool = unit.stats.get("tracked", unit.stats.get("radio", false))
 			add_mark("tracks", point, maxf(3.0, unit.stats.radius * (0.67 if tracked else 0.54)), unit.facing)
-			if surface == 4 or surface == SAND:
-				emit_particle("dust", before, randf_range(3.5, 5.0), 0.65, DUST, 0, 6)
+		var dust_origin := before
+		if tracked:
+			# The -45 degree hull frame faces screen-right. Its pivot measures the rear overhang.
+			var side: Array = unit.sprite.h[roundi(unit.sprite.h.size() * 0.875)]
+			var scale_factor: float = side[6] if side.size() > 6 else unit.default_scale
+			var rear_distance: float = side[4] / (scale_factor * sqrt(2.0))
+			dust_origin = point - Vector2.from_angle(unit.facing) * rear_distance
+			surface = surface_at(dust_origin)
+		if (surface == 4 or surface == SAND) and seen(dust_origin):
+			emit_particle("dust", dust_origin, randf_range(3.5, 5.0), 0.65, DUST, 0, 6)
 	state.smoke -= dt
 	if unit.hp < unit.stats.hp * 0.35 and state.smoke <= 0.0:
 		state.smoke = 0.3
