@@ -945,6 +945,16 @@ def main():
     exec(open(os.path.join(here, 'blender_props.py'), encoding='utf-8').read(), globals())
     exec(open(os.path.join(here, 'blender_infantry.py'), encoding='utf-8').read(), globals())
     global S
+    if ONLY == ['gun_crew']:
+        S = 5.0
+        for fac in ('ussr', 'ger', 'usa'):
+            sc = setup_scene(200, 184, 24)
+            MATS.clear()
+            root = make_root('obj')
+            root.scale = (0.8, 0.8, 0.8 * SQ)
+            build_soldier(fac, 'rifle', 'kneel', root)
+            render_set(sc, root, fac + '_inf_crew_kneel', True, IDIRS)
+        return
     meta_path = os.path.join(OUT, 'meta.json')
     meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
     for name, kind, fac, arg in models():

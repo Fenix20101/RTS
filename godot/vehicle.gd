@@ -49,6 +49,8 @@ var walk_distance := 0.0
 var walking := false
 var route := PackedVector2Array()
 var route_index := 0
+var kneel_frames: Array
+var kneel_atlas: Texture2D
 var crew_sprite: Dictionary
 var crew_atlas: Texture2D
 var atlas: Texture2D
@@ -216,8 +218,18 @@ const CREW_SLOTS := [Vector2(-0.65,-0.95), Vector2(-0.65,0.95), Vector2(-1.85,0)
 
 func draw_crew(behind: bool) -> void:
 	for i in mini(crew_count(), CREW_SLOTS.size()):
-		var offset := project(Vector2(CREW_SLOTS[i]).rotated(facing) * float(stats.radius))
+		var working := not walking and i < 2
+		var slot: Vector2 = CREW_SLOTS[i]
+		if working:
+			slot.x = -0.52
+			slot.y = signf(slot.y) * 0.56
+		var offset := project(slot.rotated(facing) * float(stats.radius))
 		if (offset.y < 0) != behind: continue
+		if working:
+			var angle := facing + (1.31 if i == 0 else -1.31)
+			var index := wrapi(roundi(angle * kneel_frames.size() / TAU), 0, kneel_frames.size())
+			draw_frame(kneel_frames[index], offset, kneel_atlas)
+			continue
 		var art: Dictionary = passengers[i].sprite if friendly else crew_sprite
 		var texture: Texture2D = passengers[i].atlas if friendly else crew_atlas
 		var phase := (floori(walk_distance / 2.5) + i * 3) % (8 if art.has("w7") else 6)

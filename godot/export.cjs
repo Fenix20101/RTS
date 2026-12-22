@@ -140,6 +140,11 @@ const { plants, visibility, battles, sprites, scale } = vm.runInContext(String.r
 fs.cpSync(path.join(source, 'assets'), path.join(output, 'assets'), { recursive: true,
   filter: file => !file.endsWith('.import') });
 require('./audio_export.cjs')(source, output);
+const crew = vm.runInNewContext(fs.readFileSync(path.join(source, 'assets/crew/units.js'), 'utf8') + '\nUNIT_SPRITES.m');
+for (const [key, sprite] of Object.entries(crew)) {
+  sprite.f = sprite.f.replace('assets/units/', 'assets/crew/units/');
+  sprites[key] = sprite;
+}
 for (const sprite of Object.values(sprites)) {
   sprite.f = 'res://generated/' + sprite.f;
 }
@@ -174,4 +179,4 @@ fs.writeFileSync(path.join(output, battle.id + '.svg'),
 }
 
 fs.writeFileSync(path.join(output, 'visibility.json'), JSON.stringify(visibility));
-fs.writeFileSync(path.join(output, 'combat.version'), '4');
+fs.writeFileSync(path.join(output, 'combat.version'), '5');

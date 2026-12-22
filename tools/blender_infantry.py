@@ -190,13 +190,23 @@ def build_soldier(fac, wt, pose, root):
         return out
 
     # ------------------------------------------------------------ скелет по позе
+    kneel = pose == 'kneel'
     prone = pose == 'prone'
     crawl = pose.startswith('c')
     walk = pose.startswith('w')
     low = prone or crawl
     ph = (int(pose[1]) / 8.0) if walk else ((int(pose[1]) + 0.5) / 4.0 if crawl else 0.0)
     twist = 0.0
-    if low:
+    if kneel:
+        # Left foot planted, right knee down, back boot balanced on the toe.
+        pelvis = V(0, 0, 3.18)
+        lean = math.radians(21)
+        twist = math.radians(-8)
+        legs = [
+            (V(0, -0.62, 3.08), V(2.56, -1.02, 2.98), V(2.22, -1.04, 0.43), 0, -1),
+            (V(0, 0.62, 3.08), V(0.35, 0.96, 0.50), V(-2.15, 1.02, 1.04), math.radians(80), 1),
+        ]
+    elif low:
         lean = math.radians(84)
         sway = math.sin(ph * 2 * math.pi) * 0.25 if crawl else 0.0
         pelvis = V(-2.4, sway, 1.0)
@@ -576,7 +586,11 @@ def build_soldier(fac, wt, pose, root):
     def bx(name, t0, t1, u0, u1, s0, s1, mat, bev=0.03):
         B.hull(name, [W_(t, u, s) for t in (t0, t1) for u in (u0, u1) for s in (s0, s1)], mat, bev)
 
-    if tube_at:
+    if kneel:
+        # Reach towards the gun with both hands, without a personal weapon.
+        grip_r = sh_r + V(2.65, -0.48, -1.44)
+        grip_l = sh_l + V(3.12, 0.34, -0.92)
+    elif tube_at:
         r = 0.3 if fac == 'ger' else 0.22
         limb('tube', W_(-0.5), W_(L), r, r, m_helm if fac == 'ger' else mat_paint('bazooka', '#4a4a30', 0.6, 0.15), 14)
         limb('tubeb', W_(L - 0.4), W_(L), r + 0.07, r + 0.07, m_metal, 14)

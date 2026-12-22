@@ -11,7 +11,7 @@ if not exist "%ENGINE%" (
   echo Godot executable not found: "%ENGINE%"
   goto fail
 )
-findstr /x "4" "generated\combat.version" >nul 2>nul
+findstr /x "5" "generated\combat.version" >nul 2>nul
 if errorlevel 1 (
   node export.cjs || goto fail
 )
@@ -24,10 +24,12 @@ if not exist "generated\hud.json" (
 if not exist "generated\menu.json" (
   node menu_export.cjs || goto fail
 )
-if not exist ".godot\imported\effect-radio.wav-*.sample" (
+if not exist ".godot\imported\ussr_inf_crew.webp-*.ctex" goto import_assets
+if exist ".godot\imported\effect-radio.wav-*.sample" goto launch
+:import_assets
   echo Importing battlefield assets...
   "%ENGINE%" --headless --path "%CD%" --editor --import --quit --log-file "%IMPORT_LOG%" || goto fail
-)
+:launch
 start "" /wait "%ENGINE%" --path "%CD%" --log-file "%LAUNCH_LOG%"
 if not "%ERRORLEVEL%"=="0" goto fail
 exit /b 0

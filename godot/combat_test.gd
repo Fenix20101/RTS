@@ -50,6 +50,7 @@ static func obstacles(battle) -> bool:
 			soldier = unit
 	for gun: Vehicle in battle.vehicles:
 		if gun.stats.kind != "gun" or gun.friendly or gun.passive: continue
+		if not gun.kneel_atlas or gun.kneel_frames.size() != 24: return false
 		if gun.crew_count() != gun.card.capacity or not gun.crew_atlas or not gun.crew_sprite.has("stand"): return false
 	if not empty or not tank or not soldier:
 		return false
@@ -129,6 +130,7 @@ static func crews(battle) -> bool:
 	var checked := 0
 	for gun: Vehicle in battle.vehicles:
 		if gun.stats.kind != "gun" or not gun.friendly: continue
+		if not gun.kneel_atlas or gun.kneel_frames.size() != 24: return false
 		if gun.controllable() or not gun.stats.empty: return false
 		var capacity := int(gun.card.capacity)
 		if capacity != (2 if gun.card.type == "mounted_mg" else 3): return false

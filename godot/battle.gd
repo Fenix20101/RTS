@@ -96,6 +96,13 @@ func _ready() -> void:
 		vehicle.friendly = entry.friendly
 		vehicle.infantry = entry.infantry
 		vehicle.spawn_at = entry.get("spawnAt", 0.0)
+		if vehicle.stats.kind == "gun" and not vehicle.passive:
+			var crew_key: String = vehicle.stats.faction + "_inf_crew"
+			var pose: Dictionary = graphics.sprites[crew_key]
+			if not atlases.has(crew_key):
+				atlases[crew_key] = load(pose.f)
+			vehicle.kneel_atlas = atlases[crew_key]
+			vehicle.kneel_frames = pose.kneel
 		if vehicle.stats.kind == "gun" and not vehicle.friendly and not vehicle.passive:
 			var rifle: String = vehicle.stats.faction + "_inf_rifle"
 			vehicle.crew_sprite = graphics.sprites[rifle]
