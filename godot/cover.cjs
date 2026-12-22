@@ -91,7 +91,7 @@ function groundCover(map, tile, hash, atlas, vegetation, roadDistance, noise) {
       const frame = height === 2 ? 5 : height === 1 ? 3 + Math.floor(roll(903) * 2) : Math.floor(roll(903) * 3);
       const rect = frames[frame];
       const width = (17 + roll(904) * 4) * (yard ? 0.8 : 1);
-      const h = width * rect[3] / rect[2];
+      const h = width * rect[3] / rect[2] * (height === 0 ? 0.92 : 0.80);
       const px = u * tile, py = v * tile;
       const shade = 0.89 + roll(905) * 0.08;
       const flip = roll(906) < 0.5 ? -1 : 1;

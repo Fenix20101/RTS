@@ -4,6 +4,7 @@ const Vehicle = preload("res://vehicle.gd")
 const BATTLE_PATH := "res://generated/"
 
 var landscape := preload("res://landscape.gd").new()
+var cover := preload("res://ground_cover.gd").new()
 var fog := preload("res://fog.gd").new()
 var feedback := preload("res://order_markers.gd").new()
 var grid := AStarGrid2D.new()
@@ -56,13 +57,12 @@ func _ready() -> void:
 	var ground_sprite := landscape.surface(data)
 	add_child(ground_sprite)
 
-	var cover := preload("res://ground_cover.gd").new()
 	add_child(cover)
 
 	var units_layer := Node2D.new()
 	units_layer.y_sort_enabled = true
 	add_child(units_layer)
-	cover.setup(data.cover, units_layer)
+	cover.setup(data.cover, units_layer, map_size, tile)
 	var atlases := {}
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BATTLE_PATH+"hud.json"))
 	hud.add_reserves(data,catalog,get_tree().get_meta("pair","ussr_ger"))
@@ -110,6 +110,7 @@ func _ready() -> void:
 		combat.setup_waves(vehicles, data.flags)
 	add_child(fog)
 	fog.refresh(vehicles, elapsed)
+	cover.refresh_clearance(vehicles, 0.0)
 	add_child(feedback)
 
 	camera.position = Vehicle.project(Vector2(data.camera[0], data.camera[1]) * tile)
@@ -367,6 +368,7 @@ func simulate(dt: float) -> void:
 				if combat.seen(breach):
 					combat.surface_hit(breach, 0.55, before.direction_to(unit.world_position))
 	fog.refresh(vehicles, elapsed)
+	cover.refresh_clearance(vehicles, dt)
 	combat.step(self, dt)
 
 func _draw() -> void:

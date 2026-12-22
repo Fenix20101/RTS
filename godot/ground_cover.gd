@@ -4,8 +4,12 @@ const ATLAS_SHADER := preload("res://cover.gdshader")
 const FLOATS_PER_PLANT := 16
 var grass: Node2D
 var grass_material: ShaderMaterial
+var clearance: Image
+var clearance_texture: ImageTexture
+var clearance_step: float
+var clearance_timer := 0.0
 
-func setup(cover: Dictionary, sorted_layer: Node2D) -> void:
+func setup(cover: Dictionary, sorted_layer: Node2D, map_size: Vector2i, tile_size: float) -> void:
 	var blades := preload("res://generated/assets/meadow_grass.png").get_image()
 	var bushes := preload("res://generated/assets/trees.png")
 	var foliage := bushes.get_image()
@@ -23,10 +27,36 @@ func setup(cover: Dictionary, sorted_layer: Node2D) -> void:
 	grass_material = ShaderMaterial.new()
 	grass_material.shader = ATLAS_SHADER
 	grass_material.set_shader_parameter("meadow", true)
+	clearance_step = tile_size / 4.0
+	clearance = Image.create_empty(map_size.x * 4, map_size.y * 4, false, Image.FORMAT_R8)
+	clearance_texture = ImageTexture.create_from_image(clearance)
+	grass_material.set_shader_parameter("unit_clearance", clearance_texture)
+	grass_material.set_shader_parameter("map_world_size", Vector2(map_size) * tile_size)
 	var meadow_texture := ImageTexture.create_from_image(blades)
 	for band in cover.grassBands:
 		var strip := add_batch(band, meadow_texture, false, grass, grass_material)
 		strip.position.y = band.y
+
+# Fade only the foreground grass around visible units. Keep the meadow continuous at their feet.
+func refresh_clearance(units: Array, delta: float) -> void:
+	clearance_timer -= delta
+	if clearance_timer > 0.0:
+		return
+	clearance_timer = 0.10
+	clearance.fill(Color.BLACK)
+	var bounds := Rect2i(Vector2i.ZERO, clearance.get_size())
+	for kind in ["inf", "veh", "gun"]:
+		for unit in units:
+			if not unit.visible or unit.hp <= 0 or unit.carrier != null or unit.stats.kind != kind:
+				continue
+			var radius: float = float(unit.stats.radius) + (9.0 if kind == "gun" else 3.0)
+			var center := Vector2i(((unit.world_position - Vector2.ONE * 3.0) / clearance_step).floor())
+			var extent := Vector2i.ONE * ceili(radius / clearance_step)
+			var stamp := Rect2i(center - extent, extent * 2 + Vector2i.ONE).intersection(bounds)
+			if stamp.has_area():
+				var strength := 0.28 if kind == "inf" else (0.78 if kind == "gun" else 0.50)
+				clearance.fill_rect(stamp, Color(strength, 0, 0))
+	clearance_texture.update(clearance)
 
 func add_shadow_atlas(data: Variant, filename: String) -> void:
 	if not data is Dictionary or data.count == 0:
