@@ -2,6 +2,7 @@ shader_type canvas_item;
 render_mode unshaded;
 
 uniform sampler2D grass : source_color, repeat_enable, filter_linear;
+uniform sampler2D grass_detail : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D field : source_color, repeat_enable, filter_linear;
 uniform sampler2D forest : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D water : source_color, repeat_enable, filter_linear;
@@ -19,6 +20,14 @@ uniform sampler2D river_axis : repeat_disable, filter_linear;
 // Same channel normalization, contrast and crop patterns as R.paintTextured.
 vec3 tint(vec3 sample_rgb, vec3 mean, vec3 target, float contrast) {
 	return target * (1.0 + contrast * (sample_rgb * 255.0 / mean - 1.0)) / 255.0;
+}
+
+vec3 meadow(vec2 world) {
+	vec3 broad = texture(grass, world / vec2(416.0, 320.0)).rgb;
+	vec3 blades = texture(grass_detail, world / 110.0).rgb;
+	vec3 green = tint(blades, vec3(65,94,34), vec3(76,100,47), 0.94);
+	float patches = dot(broad, vec3(0.25, 0.5, 0.25)) - 0.33;
+	return green * (0.95 + clamp(patches * 1.15, -0.12, 0.12));
 }
 
 vec3 crop(vec2 world, int code, float light) {
@@ -60,7 +69,7 @@ vec3 surface(vec3 cell, vec2 world, float light) {
 	int kind = int(round(cell.r * 255.0));
 	if (has_river && (kind == 3 || kind == 8)) kind = 0;
 	vec3 c;
-	if (kind == 0) c = texture(grass, world / vec2(416.,320.)).rgb;
+	if (kind == 0) c = meadow(world);
 	else if (kind == 1) c = crop(world, int(round(cell.b * 255.0)), light) * (0.8 + light * 0.42);
 	else if (kind == 3) c = texture(water, world / 512.).rgb;
 	else if (kind == 5) c = texture(planks, world / 128.).rgb;
@@ -73,7 +82,7 @@ vec3 surface(vec3 cell, vec2 world, float light) {
 	}
 	else if (kind == 7) c = texture(rubble, world / 192.).rgb;
 	else if (kind == 8) c = texture(sand, world / 256.).rgb;
-	else c = texture(grass, world / vec2(416.,320.)).rgb;
+	else c = meadow(world);
 	return c * ((kind == 1 ? 1.0 : 1.13) + cell.g * 0.16);
 }
 
@@ -143,7 +152,7 @@ void fragment() {
 		float rim = 1.0 - smoothstep(0.38, 0.87, mask.g + warp.y * 0.19);
 		float field_weight = mix(mix(float(round(tl.r * 255.0) == 1.0), float(round(tr.r * 255.0) == 1.0), f.x),
 			mix(float(round(bl.r * 255.0) == 1.0), float(round(br.r * 255.0) == 1.0), f.x), f.y);
-		color = mix(color, texture(grass, world / vec2(416.,320.)).rgb * 1.13, rim * field_weight);
+		color = mix(color, meadow(world) * 1.13, rim * field_weight);
 	}
 	vec2 leaf_uv = world * (14.0 / 256.0);
 	if (cover > 0.0) {

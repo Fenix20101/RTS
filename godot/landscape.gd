@@ -23,6 +23,10 @@ func surface(data: Dictionary) -> Sprite2D:
 	var forest := preload("res://generated/assets/forest.jpg").get_image()
 	forest.generate_mipmaps()
 	mat.set_shader_parameter("forest", ImageTexture.create_from_image(forest))
+	var blades: Texture2D = load(ASSETS + "grass_detail.jpg")
+	var grass_image := blades.get_image()
+	grass_image.generate_mipmaps()
+	mat.set_shader_parameter("grass_detail", ImageTexture.create_from_image(grass_image))
 	for kind in ["grass", "grass_worn", "field", "water", "road", "planks", "rubble", "sand"]:
 		mat.set_shader_parameter(kind, load(ASSETS + kind + ".jpg"))
 	mat.set_shader_parameter("tile", data.tile)
