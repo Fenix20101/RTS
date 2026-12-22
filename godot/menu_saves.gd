@@ -8,7 +8,8 @@ static func snapshot(battle, title: String) -> Dictionary:
 	for v in battle.vehicles:
 		units.append([v.world_position, v.facing, v.selected, v.route, v.route_index, v.walk_distance,
 			v.hp, v.turret_angle, v.cooldown, v.wave_time,
-			{"squad":v.squad,"hold_fire":v.hold_fire,"stance":v.stance,"dug":v.dug,
+			{"squad":v.squad,"hold_fire":v.hold_fire,"stance":v.stance,
+			"reaction_delay":v.reaction_delay,"under_fire":v.under_fire,"dug":v.dug,
 			"dig_time":v.dig_time,"attack_move":v.attack_move,"ground_order":v.ground_order,
 			"drive":v.drive_speed,"face":v.face_order,"setup":v.setup_remaining,"kills":v.kills,"spawn_at":v.spawn_at,"carrier":targets.find(v.carrier),
 			"boarding":targets.find(v.boarding),"focus_unit":targets.find(v.focus_unit),
@@ -108,6 +109,8 @@ static func restore(battle, state: Dictionary) -> void:
 			var extra = entry[10]
 			unit.drive_speed = extra.get("drive", 0.0)
 			unit.face_order = extra.get("face", INF)
+			unit.reaction_delay = extra.get("reaction_delay", 0.0)
+			unit.under_fire = extra.get("under_fire", 0.0)
 			unit.setup_remaining = extra.get("setup", 0.0)
 			for key in ["squad","hold_fire","stance","dug","dig_time","attack_move","ground_order","kills","spawn_at"]:
 				unit.set(key,extra[key])

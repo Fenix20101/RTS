@@ -88,7 +88,7 @@ func launch(unit: Vehicle, weapon: Dictionary, destination: Vector2, target: Veh
 		kind = "rocket"
 	var direction := unit.world_position.direction_to(destination)
 	var start := unit.world_position
-	var z := 1.5 if unit.stance == "prone" else 6.5
+	var z := 1.5 if unit.is_prone() else 6.5
 	if kind != "grenade":
 		if unit.infantry:
 			start += direction * 7
@@ -117,6 +117,7 @@ func launch(unit: Vehicle, weapon: Dictionary, destination: Vector2, target: Veh
 		arc = 18.0
 		z = 4.0
 	var end_z := 0.0 if target == null else (4.0 if target.infantry else 6.0)
+	if target and target.is_prone(): end_z = 1.5
 	if kind == "arty":
 		end_z = 0.0
 	var target_kind: String = "" if target == null else target.stats.kind
@@ -249,7 +250,7 @@ func build_casualty_sprite(unit: Vehicle, destroyed: bool) -> Node2D:
 	wreck.position = Vehicle.project(unit.world_position)
 	var tint := Color("696056") if destroyed else Color.WHITE
 	if unit.infantry:
-		var frames: Array = unit.sprite.get("prone", unit.sprite.stand) if destroyed or unit.stance == "prone" else unit.sprite.stand
+		var frames: Array = unit.sprite.get("prone", unit.sprite.stand) if destroyed or unit.is_prone() else unit.sprite.stand
 		add_wreck_frame(wreck, unit, frames[unit.direction(frames.size())], Vector2.ZERO, tint)
 		return wreck
 	var hull: Array = unit.sprite.h

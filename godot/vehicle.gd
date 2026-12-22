@@ -15,6 +15,8 @@ var card: Dictionary
 var squad := 0
 var reserve := 0
 var stance := ""
+var reaction_delay := 0.0
+var under_fire := 0.0
 var hold_fire := false
 var attack_move := false
 var dig_time := 0.0
@@ -109,7 +111,24 @@ func drive(offset: Vector2, delta: float) -> void:
 	world_position = next
 	position = project(next)
 
+func is_prone() -> bool:
+	return infantry and (stance == "prone" or (stance == "" and under_fire > 0 and reaction_delay <= 0))
+
+func react_to_fire() -> void:
+	if not infantry or not active():
+		return
+	# A second hit extends suppression without restarting the reaction delay.
+	if under_fire <= 0:
+		reaction_delay = 0.3
+	under_fire = 4.0
+
 func advance(delta: float) -> void:
+	if under_fire > 0:
+		var was_prone := is_prone()
+		reaction_delay = maxf(0, reaction_delay - delta)
+		under_fire = maxf(0, under_fire - delta)
+		if was_prone != is_prone():
+			queue_redraw()
 	if dig_time > 0:
 		dig_time = maxf(0,dig_time-delta)
 		if dig_time == 0:
@@ -134,7 +153,7 @@ func advance(delta: float) -> void:
 		drive(offset, delta)
 		return
 	dug = false
-	var travel := speed * crew_efficiency() * delta * (0.4 if stance == "prone" else 1.0)
+	var travel := speed * crew_efficiency() * delta * (0.4 if is_prone() else 1.0)
 	if offset.length_squared() > 0.0001:
 		var old_direction := direction()
 		facing = offset.angle()
@@ -168,7 +187,7 @@ func _draw() -> void:
 	if infantry:
 		var phase := floori(walk_distance / 2.5) % (8 if sprite.has("w7") else 6)
 		var frames: Array = sprite.get("w%d" % phase, sprite.stand) if walking else sprite.stand
-		if stance == "prone":
+		if is_prone():
 			frames = sprite.get("c%d" % (phase%4) if walking else "prone",frames)
 		draw_frame(frames[direction(frames.size())], Vector2.ZERO)
 		return

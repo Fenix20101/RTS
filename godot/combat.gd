@@ -109,7 +109,10 @@ func apply_hit(unit: Vehicle, enemy: Vehicle, damage: float, shot := {}) -> void
 	if enemy.hp <= 0:
 		return
 	if enemy.dug: damage *= 0.5
+	elif enemy.is_prone() and shot.get("kind") == "bullet" and unit.world_position.distance_to(enemy.world_position) > 2 * enemy.tile_size:
+		damage *= 0.75
 	enemy.hp = maxf(0, enemy.hp - damage)
+	enemy.react_to_fire()
 	enemy.queue_redraw()
 	if enemy.hp <= 0:
 		unit.kills += 1

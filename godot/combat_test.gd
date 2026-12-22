@@ -41,6 +41,7 @@ static func obstacles(battle) -> bool:
 	var tank: Vehicle
 	var soldier: Vehicle
 	for unit: Vehicle in battle.vehicles:
+		if unit.spawn_at > battle.elapsed: continue
 		if unit.stats.empty:
 			empty = unit
 		if unit.stats.turret and unit.friendly:
@@ -222,7 +223,7 @@ static func auto_fire(battle) -> bool:
 	var soldier: Vehicle
 	var enemy: Vehicle
 	for unit: Vehicle in battle.vehicles:
-		if unit.infantry and unit.card.type == "rifle":
+		if unit.infantry and unit.card.type == "rifle" and unit.spawn_at <= battle.elapsed:
 			if unit.friendly: soldier = unit
 			else: enemy = unit
 	if not soldier or not enemy: return false
@@ -233,9 +234,34 @@ static func auto_fire(battle) -> bool:
 	enemy.hold_fire = true
 	soldier.route = PackedVector2Array([soldier.world_position + Vector2(0,120)])
 	var origin := soldier.world_position
-	for i in 12: battle.simulate(0.05)
-	if enemy.hp >= enemy.stats.hp or soldier.hp != soldier.stats.hp or soldier.world_position.distance_to(origin) > 5: return false
+	battle.simulate(0.05)
+	if soldier.weapon.is_empty() or enemy.is_prone() or enemy.hp != enemy.stats.hp - soldier.weapon.dmg: return false
+	for i in 11: battle.simulate(0.05)
+	if not enemy.is_prone() or enemy.hp >= enemy.stats.hp or soldier.hp != soldier.stats.hp or soldier.world_position.distance_to(origin) > 5: return false
 	soldier.hold_fire = true
 	for i in 12: battle.simulate(0.05)
 	print("Infantry auto fire, enemy HP ",enemy.hp,", resumed movement ",soldier.world_position.distance_to(origin))
-	return soldier.world_position.distance_to(origin) > 5
+	if soldier.world_position.distance_to(origin) <= 5: return false
+	enemy.hold_fire = false
+	for i in 10: battle.simulate(0.05)
+	if soldier.hp >= soldier.stats.hp or not enemy.is_prone(): return false
+	enemy.hold_fire = true
+	soldier.stance = "stand"
+	soldier.advance(0.5)
+	if soldier.is_prone(): return false
+	soldier.stance = ""
+	if not soldier.is_prone(): return false
+	enemy.world_position = soldier.world_position + Vector2(96,0)
+	var before := enemy.hp
+	battle.combat.apply_hit(soldier, enemy, 8, {"kind":"bullet"})
+	if enemy.hp != before - 6: return false
+	enemy.world_position = soldier.world_position + Vector2(24,0)
+	battle.combat.apply_hit(soldier, enemy, 8, {"kind":"bullet"})
+	if enemy.hp != before - 14: return false
+	enemy.advance(3.9)
+	if not enemy.is_prone(): return false
+	enemy.advance(0.2)
+	if enemy.is_prone(): return false
+	print("Prone recovery, return fire, range and stance checks passed")
+	battle.combat.apply_hit(soldier, enemy, enemy.hp)
+	return enemy.hp == 0 and not enemy.visible and enemy.under_fire == 0

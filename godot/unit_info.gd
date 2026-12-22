@@ -160,7 +160,8 @@ func _card(u) -> void:
 		if u.setup_remaining > 0: status = "Развёртывание · %.1f с" % u.setup_remaining
 		if u.stats.kind == "gun" and u.passengers.is_empty(): status = "Нужен расчёт · выберите пехоту и нажмите ПКМ по орудию"
 		if u.hold_fire: status += ", не стреляет"
-		if u.stance: status += ", лежит" if u.stance == "prone" else ", стоит"
+		if u.is_prone(): status += ", залёг под огнём" if u.stance == "" else ", лежит"
+		elif u.stance == "stand": status += ", стоит"
 		rows.append("Состояние: %s · Уничтожено: %d" % [status,u.kills])
 	var y := 78
 	for row in rows:
