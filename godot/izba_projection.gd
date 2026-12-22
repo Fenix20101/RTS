@@ -41,6 +41,31 @@ func align(sprite: Sprite2D, building: Dictionary, row: int, column: int, tile: 
 	sprite.transform = Transform2D(Vector2(scale_x, shear), Vector2(0, scale_y),
 		Vector2(corner.x - corner.y, (corner.x + corner.y) * 0.5))
 
+	# Compress the upright part of each facade around its foundation. Both bases
+	# remain on the map axes while windows and roof retain natural proportions.
+	var wall_scale := minf(scale_y, scale_x * 1.03)
+	sprite.self_modulate.a = 0.0
+	add_facade(sprite, front, 0.0, front.x, scale_x, wall_scale,
+		scale_x * 0.5 - wall_scale * descending)
+	add_facade(sprite, front, front.x, sprite.region_rect.size.x - front.x, scale_x, wall_scale,
+		-scale_x * 0.5 - wall_scale * ascending)
+	var ground_depth := (right.x - left.x) * scale_x * 0.5
+	var old_height := float(PROJECTED_HEIGHT[row][column]) * scale_x
+	sprite.set_meta("projected_height", ground_depth + (old_height - ground_depth) * wall_scale / scale_y)
+
+func add_facade(parent: Sprite2D, front: Vector2, start: float, width: float,
+		scale_x: float, scale_y: float, shear: float) -> void:
+	var facade := Sprite2D.new()
+	facade.texture = parent.texture
+	facade.region_enabled = true
+	facade.region_rect = Rect2(parent.region_rect.position + Vector2(start, 0),
+		Vector2(width, parent.region_rect.size.y))
+	facade.centered = false
+	facade.offset = Vector2(start - front.x, -front.y)
+	var projected := Transform2D(Vector2(scale_x, shear), Vector2(0, scale_y), parent.position)
+	facade.transform = parent.transform.affine_inverse() * projected
+	parent.add_child(facade)
+
 func footprint(sprite: Sprite2D, row: int, column: int) -> PackedVector2Array:
 	var points: Array = FOUNDATION[row][column]
 	var left := Vector2(points[0], points[1])

@@ -224,7 +224,7 @@ func add_map_objects(layer: Node2D, data: Dictionary, graphics: Dictionary) -> v
 		if individual:
 			izba_projection.align(sprite, building, row, column, tile)
 			var footprint := izba_projection.footprint(sprite, row, column)
-			var height := float(izba_projection.PROJECTED_HEIGHT[row][column]) * sprite.transform.x.x
+			var height: float = sprite.get_meta("projected_height")
 			house_shadows.add_house(footprint, height, column % 2 == 0)
 		elif not fort and building.get("style") in ["izba", "tall_izba"]:
 			preload("res://izba_base.gd").new().attach(sprite, row == 1)
