@@ -10,7 +10,7 @@ function batch(items) {
   return { count: items.length, buffer: deflateSync(Buffer.from(floats.buffer)).toString('base64') };
 }
 
-function groundCover(map, tile, hash, atlas, vegetation) {
+function groundCover(map, tile, hash, atlas, vegetation, roadDistance, noise) {
   const tones = [[0.8,0.8,0.8], [0.69,0.66,0.61], [0.70,0.75,0.72]];
   const shadows = [];
   function shadow(x, y, r) {
@@ -43,7 +43,7 @@ function groundCover(map, tile, hash, atlas, vegetation) {
     (tree ? treeShadows : reed ? reedShadows : shrubShadows).push(item);
     shadow(x, y, (tree ? 2.2 : 2.8) * scale);
   }
-  const bushes = [], tufts = [];
+  const bushes = [], grassBands = new Map();
   for (let y = 0; y < map.H; y++) for (let x = 0; x < map.W; x++) {
     const kind = map.scrub[y * map.W + x];
     if (kind !== 1 && kind !== 2) continue;
@@ -69,43 +69,43 @@ function groundCover(map, tile, hash, atlas, vegetation) {
 
       }
     }
-    for (let group = 0; group < (kind === 1 ? 1 : 2); group++) {
-      const salt = group * 9;
-      const u = 0.15 + roll(salt + 41) * 0.7, v = 0.15 + roll(salt + 42) * 0.7;
-      const count = 2 + Math.floor(roll(salt + 43) * 2);
-      for (let k = 0; k < count; k++) {
-        const s = salt + k;
-        const frame = roll(s + 44) < 0.25 ? 4 + (k & 1) : (group + k) % 4;
-        const [px, py] = point(u + (roll(s + 50) - 0.5) * 0.3, v + (roll(s + 51) - 0.5) * 0.3);
-        const scale = 0.7 + roll(s + 52) * 0.5;
-        tufts.push([12 * scale, 0, 0, px - py, 0, 10.5 * scale, 0, (px + py) / 2 - 4.515 * scale,
-          1, 1, 1, 1, frame * 64, 0, 64, 56]);
-      }
+  }
+  // Each image has a shallow footprint as well as standing blades. Use the same
+  // projected scale for the roots and vary blade height with habitat.
+  const frames = [[8,210,496,222], [520,210,496,222], [1032,210,496,222],
+    [8,620,496,294], [520,612,496,302], [1032,528,496,394]];
+  for (let y = 0; y < map.H; y++) for (let x = 0; x < map.W; x++) {
+    const index = y * map.W + x;
+    if (map.terr[index] !== 0 || map.deco[index]) continue;
+    const yard = map.yardTiles[index];
+    const scrub = map.scrub[index];
+    for (let k = 0; k < 12; k++) {
+      const roll = salt => hash(x, y, map.seed + k * 19 + salt);
+      const u = x + (k % 4 + 0.12 + roll(901) * 0.76) / 4;
+      const v = y + (Math.floor(k / 4) + 0.12 + roll(902) * 0.76) / 3;
+      const dist = roadDistance(u, v, index);
+      if (dist < 0.92 || (map.hasRiver && Math.abs(u - map.riverX(v)) < 3.65)) continue;
+      const growth = noise(u * 0.13, v * 0.13, map.seed + 526);
+      const edge = dist < 1.65;
+      const height = yard || edge ? 0 : growth + (scrub === 2 ? 0.17 : 0) > 0.68 ? 2 : growth > 0.43 || scrub ? 1 : 0;
+      const frame = height === 2 ? 5 : height === 1 ? 3 + Math.floor(roll(903) * 2) : Math.floor(roll(903) * 3);
+      const rect = frames[frame];
+      const width = (17 + roll(904) * 4) * (yard ? 0.8 : 1);
+      const h = width * rect[3] / rect[2];
+      const px = u * tile, py = v * tile;
+      const shade = 0.89 + roll(905) * 0.08;
+      const flip = roll(906) < 0.5 ? -1 : 1;
+      const groundY = (px + py) / 2;
+      // Sort at the forward edge of the shallow root footprint.
+      const band = Math.floor(groundY / 4) * 4 + 3;
+      if (!grassBands.has(band)) grassBands.set(band, []);
+      grassBands.get(band).push([width * flip, 0, 0, px - py, 0, h, 0, groundY - band - h * (height === 2 ? 0.34 : height === 1 ? 0.25 : 0.15),
+        shade, shade, shade, edge ? 0.73 : 0.86, ...rect]);
     }
   }
   vegetation.forEach(plantShadow);
-  return { bushes: batch(bushes), tufts: batch(tufts), shadows: batch(shadows),
+  return { bushes: batch(bushes), grassBands: [...grassBands].map(([y, items]) => ({ y, ...batch(items) })), shadows: batch(shadows),
     treeShadows: batch(treeShadows), shrubShadows: batch(shrubShadows), reedShadows: batch(reedShadows) };
 }
 
-// Vector equivalent of the six upright canvas sprites in R.makeTreeSprites.
-function grassAtlas(RNG) {
-  const green = ['#4a6428', '#5a7530', '#3d5422', '#6a8238', '#33481c', '#7a8c44'];
-  const dry = ['#7f7a44', '#8c8448', '#6d7238', '#9a9054', '#5d6230', '#a89c5c'];
-  let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="384" height="56">';
-  const f = n => (n * 2).toFixed(2);
-  for (let frame = 0; frame < 6; frame++) {
-    const rng = RNG(frame < 4 ? 301 + frame : 311 + frame - 4);
-    const palette = frame < 4 ? green : dry;
-    for (let i = 0; i < 34; i++) {
-      const x = frame * 32 + 16 + (rng() - 0.5) * 20, y = 26 + (rng() - 0.5) * 3;
-      const h = 9 + rng() * 8, lean = (rng() - 0.5) * 9;
-      const color = palette[Math.floor(rng() * palette.length)];
-      svg += '<path fill="none" stroke="' + color + '" stroke-linecap="round" stroke-width="' + f(0.6 + rng() * 0.7)
-        + '" d="M' + f(x) + ' ' + f(y) + 'q' + f(lean * 0.2) + ' ' + f(-h * 0.6) + ' ' + f(lean) + ' ' + f(-h) + '"/>';
-    }
-  }
-  return svg + '</svg>';
-}
-
-module.exports = { groundCover, grassAtlas };
+module.exports = { groundCover };

@@ -79,7 +79,7 @@ const { plants, visibility, battles, sprites, scale } = vm.runInContext(String.r
         : Math.floor(hash2(building.x, building.y, map.seed + 866) * 4);
       return { view, variant };
     }
-    const plants = { bushes: TREE_ATLAS.filter(e => e.k === 'bush'), grass: grassAtlas(RNG) };
+    const plants = { bushes: TREE_ATLAS.filter(e => e.k === 'bush') };
     const battles = [];
     for (const [id, mission] of SAVES.missions()) {
       G.mission = mission;
@@ -110,10 +110,12 @@ const { plants, visibility, battles, sprites, scale } = vm.runInContext(String.r
       const vegetation = R.trees.map(t => [t.x, t.y, woodlandScale(map, t),
         t.woodlandTree ?? (t.tuft !== undefined ? 10 + Math.floor(hash2(Math.floor(t.x), Math.floor(t.y), 752) * 3)
           : 4 + t.forestArt), !!t.deadwood]);
+      const roads = roadMask(map);
+      const roadDistance = (u, v, index) => R.roadDist(u, v, R.roadSegGrid[index] || []);
       battles.push({ id, title: mission.title, campaign: mission.campaign || '',
         briefing: deploymentBriefing(mission, id), objectives: mission.objectives,
-        cover: groundCover(map, TILE, hash2, plants.bushes, vegetation),
-        roads: roadMask(map),
+        cover: groundCover(map, TILE, hash2, plants.bushes, vegetation, roadDistance, fbm),
+        roads,
         river: map.hasRiver ? {
           resolution: 8,
           centers: Array.from({ length: map.H * 8 }, (_, i) => map.riverX((i + 0.5) / 8))
@@ -173,4 +175,3 @@ fs.writeFileSync(path.join(output, battle.id + '.svg'),
 
 fs.writeFileSync(path.join(output, 'visibility.json'), JSON.stringify(visibility));
 fs.writeFileSync(path.join(output, 'combat.version'), '4');
-fs.writeFileSync(path.join(output, 'plants.json'), JSON.stringify({ grass: plants.grass }));

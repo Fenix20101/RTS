@@ -24,8 +24,10 @@ vec3 tint(vec3 sample_rgb, vec3 mean, vec3 target, float contrast) {
 
 vec3 meadow(vec2 world) {
 	vec3 broad = texture(grass, world / vec2(416.0, 320.0)).rgb;
-	vec3 blades = texture(grass_detail, world / 110.0).rgb;
-	vec3 green = tint(blades, vec3(65,94,34), vec3(76,100,47), 0.94);
+	vec2 projected = vec2(world.x - world.y, (world.x + world.y) * 0.5);
+	vec2 meadow_uv = abs(fract(projected / 320.0) * 2.0 - 1.0);
+	vec3 blades = texture(grass_detail, meadow_uv).rgb;
+	vec3 green = tint(blades, vec3(77,95,33), vec3(88,96,50), 0.57);
 	float patches = dot(broad, vec3(0.25, 0.5, 0.25)) - 0.33;
 	return green * (0.95 + clamp(patches * 1.15, -0.12, 0.12));
 }

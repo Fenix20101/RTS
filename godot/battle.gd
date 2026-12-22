@@ -57,12 +57,12 @@ func _ready() -> void:
 	add_child(ground_sprite)
 
 	var cover := preload("res://ground_cover.gd").new()
-	cover.setup(data.cover)
 	add_child(cover)
 
 	var units_layer := Node2D.new()
 	units_layer.y_sort_enabled = true
 	add_child(units_layer)
+	cover.setup(data.cover, units_layer)
 	var atlases := {}
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BATTLE_PATH+"hud.json"))
 	hud.add_reserves(data,catalog,get_tree().get_meta("pair","ussr_ger"))
