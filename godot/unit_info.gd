@@ -137,7 +137,7 @@ func _card(u) -> void:
 			var capacity: int = u.card.supply
 			rows[i] = rows[i].replace("%d / %d" % [capacity,capacity],"%d / %d" % [u.supply,capacity])
 		if rows[i].begins_with("Расчёт"):
-			rows[i] = "Расчёт: %d / %d · темп %d%%" % [u.passengers.size() if u.friendly else int(u.card.capacity), u.card.capacity, roundi(100 * u.crew_efficiency())]
+			rows[i] = "Расчёт: %d / %d · темп %d%%" % [u.crew_count(), u.card.capacity, roundi(100 * u.crew_efficiency()) if not u.passive else 0]
 		if rows[i].begins_with("Пехота "):
 			rows[i] = "Пехота %d / %d" % [u.passengers.size(),u.card.capacity]
 		if not rows[i].begins_with("•"): continue

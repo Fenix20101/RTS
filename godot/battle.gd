@@ -96,6 +96,12 @@ func _ready() -> void:
 		vehicle.friendly = entry.friendly
 		vehicle.infantry = entry.infantry
 		vehicle.spawn_at = entry.get("spawnAt", 0.0)
+		if vehicle.stats.kind == "gun" and not vehicle.friendly and not vehicle.passive:
+			var rifle: String = vehicle.stats.faction + "_inf_rifle"
+			vehicle.crew_sprite = graphics.sprites[rifle]
+			if not atlases.has(rifle):
+				atlases[rifle] = load(vehicle.crew_sprite.f)
+			vehicle.crew_atlas = atlases[rifle]
 		vehicles.append(vehicle)
 		units_layer.add_child(vehicle)
 		if vehicle.spawn_at > 0.0:

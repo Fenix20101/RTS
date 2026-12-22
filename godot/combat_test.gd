@@ -48,6 +48,9 @@ static func obstacles(battle) -> bool:
 			tank = unit
 		if unit.infantry and unit.friendly:
 			soldier = unit
+	for gun: Vehicle in battle.vehicles:
+		if gun.stats.kind != "gun" or gun.friendly or gun.passive: continue
+		if gun.crew_count() != gun.card.capacity or not gun.crew_atlas or not gun.crew_sprite.has("stand"): return false
 	if not empty or not tank or not soldier:
 		return false
 	empty.selected = true
@@ -122,6 +125,7 @@ static func crews(battle) -> bool:
 	var saves = preload("res://menu_saves.gd")
 	var soldiers: Array = battle.vehicles.filter(func(u): return u.infantry and u.controllable())
 	var dummy: Vehicle = battle.vehicles.filter(func(u): return u.passive and u.stats.kind == "gun")[0]
+	if dummy.crew_count() != 0: return false
 	var checked := 0
 	for gun: Vehicle in battle.vehicles:
 		if gun.stats.kind != "gun" or not gun.friendly: continue
@@ -138,7 +142,7 @@ static func crews(battle) -> bool:
 			for tick in 160:
 				if soldier.carrier: break
 				battle.simulate(0.05)
-			if soldier.visible or soldier.carrier != gun or not gun.controllable(): return false
+			if soldier.visible or soldier.carrier != gun or not gun.controllable() or gun.crew_count() != i + 1: return false
 			var rate := (i + 1) * 0.5 if capacity == 2 else minf(1, (i + 1) * 0.35)
 			if not is_equal_approx(gun.crew_efficiency(), rate): return false
 			if i == 0 and capacity == 2 and gun.setup_remaining <= 0: return false
